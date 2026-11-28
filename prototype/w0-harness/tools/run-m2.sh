@@ -166,9 +166,11 @@ if [ -n "$TAP" ]; then
 else
   adb shell input keyevent 23 >/dev/null 2>&1 || true # OK -> Restore (initial focus = Restore button)
 fi
-sleep 10
-echo "::notice::run-m2 restore-events: $(grep -o '"event":"[A-Z_]*"' "$OUT/m2-restore.txt" 2>/dev/null | grep -E 'RESTORE|PREVIOUS_SESSION|ACTIVITY_NEW_INTENT|SESSION_SAVED' | sort | uniq -c | tr '\n' ' ')"
+sleep 3
+log_dump "m2-restore-early.txt"   # capture BEFORE the restored page's chromium flood rotates the buffer
+sleep 7
 log_dump "m2-restore.txt"
+echo "::notice::run-m2 restore-events: $(cat "$OUT/m2-restore-early.txt" "$OUT/m2-restore.txt" 2>/dev/null | grep -o '"event":"[A-Z_]*"' | grep -E 'RESTORE|PREVIOUS_SESSION|ACTIVITY_NEW_INTENT|SESSION_SAVED' | sort | uniq -c | tr '\n' ' ')"
 
 # ---------------------------------------------------------------- 6. fullscreen (local page)
 hook -e w0h.action open_tab -e w0h.url "https://appassets.androidplatform.net/assets/m2-fullscreen.html"
@@ -206,7 +208,15 @@ expect "m2-crash-1.txt" '"event":"RECOVERY_COMPLETE"' "RECOVERY_COMPLETE after c
 expect "m2-terminate.txt" '"event":"RENDERER_TERMINATE_REQUESTED"' "RENDERER_TERMINATE_REQUESTED (terminate_renderer)"
 expect "m2-terminate.txt" '"didCrash":false' "terminate path reports didCrash=false"
 expect "m2-crash-guard.txt" '"event":"CRASH_GUARD_TRIPPED"' "CRASH_GUARD_TRIPPED (3rd trigger in window)"
-expect "m2-restore.txt" '"event":"RESTORE_APPLIED"' "RESTORE_APPLIED after am kill + cold start"
+{ grep -q '"event":"RESTORE_APPLIED"' "$OUT/m2-restore-early.txt" 2>/dev/null || grep -q '"event":"RESTORE_APPLIED"' "$OUT/m2-restore.txt" 2>/dev/null; }
+RESTORE_RC=$?
+if [ "$RESTORE_RC" = "0" ]; then
+  echo "  PASS RESTORE_APPLIED after am kill + cold start"
+else
+  echo "  FAIL RESTORE_APPLIED after am kill + cold start"
+  echo "::error::run-m2 [m2-restore-early] RESTORE_APPLIED missing; events: $(cat "$OUT/m2-restore-early.txt" 2>/dev/null | grep -o '"event":"[A-Z_]*"' | sort | uniq -c | tr '\n' ' ' | head -c 300)"
+  MISSES=$((MISSES + 1))
+fi
 expect "m2-fullscreen.txt" '"event":"FULLSCREEN_SHOW"' "FULLSCREEN_SHOW (local page)"
 expect "m2-fullscreen.txt" '"event":"FULLSCREEN_HIDE"' "FULLSCREEN_HIDE (BACK)"
 if [ -s "$OUT/meminfo.txt" ]; then
