@@ -99,9 +99,10 @@ fresh_start() {
 }
 
 # Hook delivery WITHOUT force-stop: the live singleTask browser receives it as
-# onNewIntent (this also verifies the M2 relaunch path).
+# onNewIntent (this also verifies the M2 relaunch path). The am start output is
+# captured so a failed delivery is visible in the evidence bundle.
 hook_live() {
-  adb shell am start -n "$ACTIVITY" "$@" >/dev/null 2>&1 || true
+  { echo "== hook $(date -u +%H:%M:%S) am start $* =="; adb shell am start -n "$ACTIVITY" "$@" 2>&1; } >> "$OUT/hook-am-start.log" || true
 }
 
 note "# M2 emulator acceptance (B1-B8)" ; note ""
@@ -110,7 +111,8 @@ note ""
 
 # ================================================================ B1: tab_open hook
 fresh_start
-adb shell am start -n "$ACTIVITY" -e w0h.action open_tab -e w0h.url "https://example.com/" >/dev/null 2>&1 || true
+sleep 3 # let the cold start settle: an am start fired INTO the launch is dropped
+{ echo "== hook $(date -u +%H:%M:%S) am start B1 =="; adb shell am start -n "$ACTIVITY" -e w0h.action open_tab -e w0h.url "https://example.com/" 2>&1; } >> "$OUT/hook-am-start.log" || true
 sleep 9
 logcat_dump "$OUT/b1-tab-open.txt"
 grep -q '"event":"TAB_OPENED"' "$OUT/b1-tab-open.txt" && grep -q '"url":"https://example.com/"' "$OUT/b1-tab-open.txt"

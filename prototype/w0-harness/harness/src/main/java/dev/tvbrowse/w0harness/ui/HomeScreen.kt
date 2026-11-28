@@ -247,12 +247,9 @@ private fun RestoreSessionDialog(
             .background(Color.Black.copy(alpha = 0.6f)),
         contentAlignment = Alignment.Center,
     ) {
-        Surface(
-            onClick = {},
-            colors = TvFocus.surfaceColors(),
-            scale = TvFocus.surfaceScale(),
-            border = TvFocus.surfaceBorder(),
-        ) {
+        // Non-clickable Surface on purpose: it must not take focus away from
+        // the Restore button (M1.1 D-1: initial focus lands on an action).
+        Surface(colors = TvFocus.surfaceColorsStatic()) {
             Column(
                 Modifier.padding(24.dp).widthIn(min = 480.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
