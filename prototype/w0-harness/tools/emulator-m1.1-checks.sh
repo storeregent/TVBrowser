@@ -337,8 +337,9 @@ check "A7" "Back at Home logged (BACK_DISPATCH handledBy=activity_finish)" $?
 check "A7" "Back at Home falls through to the system: process exited (pid after poll='$PID_AFTER', gone=$PID_GONE; isFinishing:true accepted)" $?
 
 # ================================================================= evidence bundle: pull session logs
-adb pull "/sdcard/Android/data/$PKG/files/w0logs/" "$OUT/w0logs/" >/dev/null 2>&1 || true
-adb logcat -d -b crash > "$OUT/crash-buffer.txt" 2>/dev/null || true
+# timeout-wrapped: a wedged system must not hang past the checks already recorded.
+timeout 60 adb pull "/sdcard/Android/data/$PKG/files/w0logs/" "$OUT/w0logs/" >/dev/null 2>&1 || true
+timeout 60 adb logcat -d -b crash > "$OUT/crash-buffer.txt" 2>/dev/null || true
 
 note ""
 note "Checks passed: $PASS, failed: $FAIL"

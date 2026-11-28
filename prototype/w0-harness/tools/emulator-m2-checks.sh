@@ -279,9 +279,11 @@ grep -q '"event":"FULLSCREEN_HIDE"' "$OUT/b8-video-hide.txt"
 check "B8d" "BACK exits video fullscreen (FULLSCREEN_HIDE)" $?
 
 # ================================================================ evidence bundle
-adb pull "/sdcard/Android/data/$PKG/files/w0logs/" "$OUT/w0logs/" >/dev/null 2>&1 || true
-adb shell rm -f "$STATE" >/dev/null 2>&1 || true
-adb logcat -d -b crash > "$OUT/crash-buffer.txt" 2>/dev/null || true
+# timeout-wrapped: a wedged system (seen after the B8d video-fullscreen BACK on
+# swiftshader) must not hang the script past the checks it already recorded.
+timeout 60 adb pull "/sdcard/Android/data/$PKG/files/w0logs/" "$OUT/w0logs/" >/dev/null 2>&1 || true
+timeout 60 adb shell rm -f "$STATE" >/dev/null 2>&1 || true
+timeout 60 adb logcat -d -b crash > "$OUT/crash-buffer.txt" 2>/dev/null || true
 
 note ""
 note "Checks passed: $PASS, failed: $FAIL"

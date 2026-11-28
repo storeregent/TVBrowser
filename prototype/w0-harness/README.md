@@ -473,11 +473,14 @@ after the M1.1 A1–A8 suite, and uploads both evidence bundles as
 | B8c/d | bundled **video** page (CC BY 3.0 Big Buck Bunny wrapper, preload=none) → `FULLSCREEN_SHOW`; BACK → `FULLSCREEN_HIDE` |
 
 The same CI job also (F4, M2.1): lints every `tools/*.sh` with `bash -n` +
-shellcheck, executes `tools/run-m2.sh` end-to-end against the booted emulator
-(marker assertions included; its evidence lands under
-`acceptance-out-m2/run-m2/` inside the artifact), and installs the **R8
-`.bench` standard APK**, cold-starts it 3× and asserts
-`COLD_START_FIRST_FRAME` each time.
+shellcheck; installs the **R8 `.bench` standard APK** on the freshly booted
+emulator, cold-starts it 3× and asserts `COLD_START_FIRST_FRAME` each time;
+and executes `tools/run-m2.sh` end-to-end **before** the B-suite (marker
+assertions included; its evidence lands under `acceptance-out-m2/run-m2/`
+inside the artifact). Every stage is timeout-bounded, and the pass gate reads
+the SUMMARY files (0 `**FAIL**`, expected check counts 18/20), so a late
+emulator wedge (observed once after the B8d video-fullscreen BACK under
+swiftshader) cannot mask checks that already completed.
 
 It is **emulator evidence only** — no W0 test (T-xx/P-x) is marked PASS by it;
 device statuses come only from the founder's runs. The hook-delivery channel

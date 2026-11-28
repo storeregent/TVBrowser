@@ -135,7 +135,7 @@ sleep 6
   || echo "(meminfo.sh failed; sampling skipped)" >> "$OUT/meminfo-error.txt"
 
 # ---------------------------------------------------------------- 8. pull logs
-adb pull "/sdcard/Android/data/$APP_ID/files/w0logs/" "$OUT/w0logs/" >/dev/null 2>&1 || true
+timeout 60 adb pull "/sdcard/Android/data/$APP_ID/files/w0logs/" "$OUT/w0logs/" >/dev/null 2>&1 || true
 
 # ---------------------------------------------------------------- 9. assert log markers (F1)
 echo ""
