@@ -28,7 +28,7 @@
 **Qualitative only (NOT a score source):** `canyoublockit.com` — live Simple / eXtreme / Advanced suites, but qualitative pass-fail, no single numeric %. Retained only as a complementary qualitative check per FR-21; no % is claimed from it.
 
 **Rejected / not proposed (for the record):**
-- `adblocktester.pages.dev` (KristopherKubicki/adblock-tester) — **DROPPED as secondary: unverified provenance and licence.** An earlier draft proposed it; removed pending founder/lead confirmation of its MIT claim and independent origin. Not used.
+- `adblocktester.pages.dev` — **DROPPED as secondary: unverified provenance and licence.** An earlier draft proposed it; removed pending founder/lead confirmation of its licence claim and independent origin. Not used.
 - `adblock-tester.com` (the /100 site, "v3.1.1", 11 services/22 checks) — live & numeric, **but affiliate-monetized (Total Adblock referral links)** → undisclosed commercial bias; not suitable as a neutral QA benchmark. (Its ToS at adblock-testers.com states results are "informational only, not a measure of effectiveness.")
 - `blockads.fivefilters.org` — live but **boolean** (blocking enabled / partial / none), no numeric %.
 - `d3ward.github.io` — **archived / dead**, no score. (The reason for this proposal.)
@@ -38,9 +38,11 @@
 2. **Network control (plain-WebView reference):** on the device, set **Private DNS = OFF** so the measurement isolates *browser-level* blocking and is not skewed by device/network DNS filtering. Document the Wi-Fi / DNS provider used each run.
 3. Apps: BrowseHere, TV Bro (pinned Play/GitHub build versions), + one plain WebView reference (harness blocklist **OFF** = plain-WebView reference, per `prototype/HARNESS_BRIEF.md` §5.7).
 4. **3 runs each** on `https://adblock.turtlecute.org`; record score + screenshot + variance log.
-5. **Per run, record the upstream commit SHA** the benchmark is built from (the `d3ward/toolz` commit the fork is currently based on) so each result is tied to a known, reproducible benchmark version.
+5. **Per run, record the benchmark commit SHA** — the `Turtlecute33/adblocktest` commit the page is built from (currently `5be43eb`) — so each result is tied to a known, reproducible benchmark version.
 6. Note failing categories (network / cosmetic / popup / first-party / per-service) from the site's own breakdown.
 7. Raw logs + screenshots → `W0/logs/` (evidence root, F-12); path in `validation-results.md` Section B.
+
+**Control-score interpretation:** the plain-WebView reference is the *control* (browser-level blocking only, harness blocklist OFF). If that control scores **well above 0%**, it signals network/DNS-level filtering is already blocking ads/trackers on this device/network — i.e. the score reflects filtering *outside* the browser, not the app. Such a result **must not be compared across different Wi-Fi / networks** (Private DNS and provider DNS differ). Re-run on a neutral network if the control is unexpectedly high.
 
 **Open validity question (flag for founder/lead — do NOT resolve in this PR):**
 - **`shouldInterceptRequest` / empty-200 caveat.** TVBrowser (and some TV browsers) block via `WebViewClient.shouldInterceptRequest`, which can return an *empty 200 response* instead of letting the request fail. The benchmark detects "Blocked" only when the connection actually fails; with an empty-200 shim the request *succeeds*, so the page may report those items as **Not Blocked** even though the ad was suppressed. This could *understate* the true block rate and make cross-app comparison invalid. Decision needed: does the benchmark's failure-detection work against our interception method, or should we add a probe that distinguishes an empty-200 shim from a real block? **UNRESOLVED.**
