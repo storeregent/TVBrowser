@@ -13,6 +13,7 @@ import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.ListItemDefaults
+import androidx.tv.material3.SurfaceDefaults
 
 /**
  * Focus-visible defaults for every interactive element (M1.1 D-3):
@@ -58,6 +59,13 @@ object TvFocus {
         focusedContentColor = HarnessColors.OnFocusContainer,
         pressedContainerColor = HarnessColors.FocusContainer,
         pressedContentColor = HarnessColors.OnFocusContainer,
+    )
+
+    /** For NON-clickable surfaces (dialogs): never focusable, never focus-styled. */
+    @Composable
+    fun surfaceColorsStatic() = SurfaceDefaults.colors(
+        containerColor = HarnessColors.SurfaceRaised,
+        contentColor = HarnessColors.OnSurface,
     )
 
     @Composable

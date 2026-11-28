@@ -11,7 +11,7 @@
 set -euo pipefail
 
 APP_ID="${1:-dev.tvbrowse.w0harness}"
-ACTIVITY="${APP_ID}/.EntryActivity"
+ACTIVITY="${APP_ID}/dev.tvbrowse.w0harness.EntryActivity"
 OUT="m1-run-$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$OUT"
 REMOTE_LOGS="/sdcard/Android/data/$APP_ID/files/w0logs/"

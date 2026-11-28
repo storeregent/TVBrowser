@@ -14,7 +14,7 @@
 set -uo pipefail
 
 PKG="${1:-dev.tvbrowse.w0harness}"
-ACTIVITY="${PKG}/.EntryActivity"
+ACTIVITY="${PKG}/dev.tvbrowse.w0harness.EntryActivity"
 OUT="${2:-acceptance-out}"
 mkdir -p "$OUT"
 
@@ -128,7 +128,13 @@ navigate_to_url_entry() { # from initial focus: UP -> button row, LEFT x4 -> Dev
 
 fresh_launch() {
   adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-  sleep 2
+  sleep 1
+  # M2: wipe ALL app data so no persisted tab state can raise a session-restore
+  # offer mid-check (T-12 covers the offer explicitly in the M2 script).
+  adb shell pm clear "$PKG" >/dev/null 2>&1 || true
+  adb shell rm -f "/sdcard/Android/data/$PKG/files/tabs-state.json" >/dev/null 2>&1 || true
+  sleep 1
+  adb logcat -c >/dev/null 2>&1 || true
   adb shell am start -n "$ACTIVITY" >/dev/null 2>&1 || true
   wait_boot_or_app
 }
@@ -145,8 +151,8 @@ dumpui a1_home_initial
 FOCUSED="$(focused_node "$OUT/a1_home_initial.xml")"
 FOCUSED_TEXT="${FOCUSED%%|*}"; FOCUSED_CLASS="${FOCUSED##*|}"
 IME_SHOWN="$(adb shell dumpsys input_method 2>/dev/null | grep -c 'mInputShown=true' | tr -d '\r')"
-[ "$IME_SHOWN" = "0" ]; check "A1" "fresh launch: IME not open (mInputShown=$IME_SHOWN)" $?
-[ "$FOCUSED_CLASS" != "android.widget.EditText" ] && [ "$FOCUSED_CLASS" != "androidx.compose.ui.platform.ComposeView" ]; check "A1" "initial focus is a non-text element (focused: '$FOCUSED_TEXT' class=$FOCUSED_CLASS)" $?
+if [ "$IME_SHOWN" = "0" ]; then RC=0; else RC=1; fi; check "A1" "fresh launch: IME not open (mInputShown=$IME_SHOWN)" "$RC"
+if [ "$FOCUSED_CLASS" != "android.widget.EditText" ] && [ "$FOCUSED_CLASS" != "androidx.compose.ui.platform.ComposeView" ]; then RC=0; else RC=1; fi; check "A1" "initial focus is a non-text element (focused: '$FOCUSED_TEXT' class=$FOCUSED_CLASS)" "$RC"
 
   # A2: record the pre-keypress initial focus as step0 (Example.com coverage).
   dumpui a2_step0
@@ -196,8 +202,8 @@ COVERAGE_BAD=0
 for want in "Go" "Device Info" "Logs" "Settings" "Tests" "Mark step" "Example.com" "URL"; do
   grep -q "$want" "$OUT/a2-focus-traversal.txt" || { COVERAGE_BAD=1; note "   (A2: '$want' never focused)"; }
 done
-grep -q "EditText" "$OUT/a2-focus-traversal.txt"; [ $? -ne 0 ]; check "A2" "D-pad reaches every Home element, never traps in a text field" $?
-[ "$COVERAGE_BAD" = "0" ]; check "A2" "coverage: URL/Go/buttons/first list item all reached" $?
+! grep -q "EditText" "$OUT/a2-focus-traversal.txt"; RC=$?; check "A2" "D-pad reaches every Home element, never traps in a text field" "$RC"
+if [ "$COVERAGE_BAD" = "0" ]; then RC=0; else RC=1; fi; check "A2" "coverage: URL/Go/buttons/first list item all reached" "$RC"
 
 # ================================================================= A3: URL entry edit modes
 adb logcat -c >/dev/null 2>&1 || true
@@ -211,8 +217,7 @@ shot a3_edit_mode
 dumpui a3_edit_mode
 F="$(focused_node "$OUT/a3_edit_mode.xml")"; FC="${F##*|}"
 ET="$(focused_edittext "$OUT/a3_edit_mode.xml")"
-{ [ "$FC" = "android.widget.EditText" ] || [ "$ET" = "yes" ]; }
-check "A3" "OK on URL entry switches to edit mode (focused: $F)" $?
+if { [ "$FC" = "android.widget.EditText" ] || [ "$ET" = "yes" ]; }; then RC=0; else RC=1; fi; check "A3" "OK on URL entry switches to edit mode (focused: $F)" "$RC"
 adb shell input text "example.com" >/dev/null 2>&1 || true
 sleep 1
 adb shell input keyevent 66 >/dev/null 2>&1 || true   # ENTER = IME Done -> commit
@@ -247,8 +252,8 @@ F="$(focused_node "$OUT/a3_down_exit.xml")"; FC="${F##*|}"
 logcat_dump "$OUT/a3-down-logcat.txt"
 EXIT_LOGGED=0
 grep -q "url_edit_exit" "$OUT/a3-down-logcat.txt" && EXIT_LOGGED=1
-[ "$FC" != "android.widget.EditText" ]; check "A3" "edit mode exits without committing (focused class=$FC, exit-logged=$EXIT_LOGGED)" $?
-grep -q "LOAD_URL" "$OUT/a3-down-logcat.txt"; [ $? -ne 0 ]; check "A3" "Down-exit does NOT load a page" $?
+if [ "$FC" != "android.widget.EditText" ]; then RC=0; else RC=1; fi; check "A3" "edit mode exits without committing (focused class=$FC, exit-logged=$EXIT_LOGGED)" "$RC"
+! grep -q "LOAD_URL" "$OUT/a3-down-logcat.txt"; RC=$?; check "A3" "Down-exit does NOT load a page" "$RC"
 grep -q "url_edit_exit" "$OUT/a3-down-logcat.txt"; check "A3" "BACK_DISPATCH/exit logged (handledBy=url_edit_exit path)" $?
 
 # ================================================================= A5: adb hooks
@@ -300,10 +305,7 @@ grep -q '"variant":"unlocked"' "$OUT/a5-hook-unlocked.txt"
 check "A5" "am start --ez w0h.locked false -> Unlocked variant used" $?
 
 # ================================================================= A6: StrictMode / no main-thread file I/O in SessionLog
-adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-sleep 2
-adb logcat -c >/dev/null 2>&1 || true
-adb shell am start -n "$ACTIVITY" >/dev/null 2>&1 || true
+fresh_launch || true
 sleep 10
 adb shell input keyevent 20 >/dev/null 2>&1 || true
 sleep 2
@@ -311,15 +313,14 @@ adb shell input keyevent 20 >/dev/null 2>&1 || true
 sleep 2
 logcat_dump "$OUT/a6-strictmode.txt"
 VIOLATIONS="$(grep -A 25 "StrictModeDiskWriteViolation" "$OUT/a6-strictmode.txt" 2>/dev/null | grep -c "dev.tvbrowse.w0harness" || true)"
-[ "${VIOLATIONS:-0}" = "0" ]
-check "A6" "no StrictMode disk-write violations from harness classes ($VIOLATIONS found)" $?
+if [ "${VIOLATIONS:-0}" = "0" ]; then RC=0; else RC=1; fi; check "A6" "no StrictMode disk-write violations from harness classes ($VIOLATIONS found)" "$RC"
 note "  - full StrictMode excerpt: a6-strictmode.txt (harness-related violations only fail this check)"
 
 # ================================================================= A7: standard-flavor Back at Home
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 sleep 2
 adb logcat -c >/dev/null 2>&1 || true
-adb shell am start -n "$ACTIVITY" >/dev/null 2>&1 || true
+adb shell am start -n "$ACTIVITY" > "$OUT/a7-am-start.txt" 2>&1 || true
 sleep 10
 adb shell input keyevent 4 >/dev/null 2>&1 || true   # BACK at Home
 PID_GONE=0
@@ -336,8 +337,9 @@ check "A7" "Back at Home logged (BACK_DISPATCH handledBy=activity_finish)" $?
 check "A7" "Back at Home falls through to the system: process exited (pid after poll='$PID_AFTER', gone=$PID_GONE; isFinishing:true accepted)" $?
 
 # ================================================================= evidence bundle: pull session logs
-adb pull "/sdcard/Android/data/$PKG/files/w0logs/" "$OUT/w0logs/" >/dev/null 2>&1 || true
-adb logcat -d -b crash > "$OUT/crash-buffer.txt" 2>/dev/null || true
+# timeout-wrapped: a wedged system must not hang past the checks already recorded.
+timeout 60 adb pull "/sdcard/Android/data/$PKG/files/w0logs/" "$OUT/w0logs/" >/dev/null 2>&1 || true
+timeout 60 adb logcat -d -b crash > "$OUT/crash-buffer.txt" 2>/dev/null || true
 
 note ""
 note "Checks passed: $PASS, failed: $FAIL"
