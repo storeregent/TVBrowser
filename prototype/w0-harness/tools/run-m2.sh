@@ -180,6 +180,14 @@ else
 fi
 sleep 3
 log_dump "m2-restore-early.txt"   # capture BEFORE the restored page's chromium flood rotates the buffer
+if ! grep -q '"event":"RESTORE_APPLIED"' "$OUT/m2-restore-early.txt" 2>/dev/null; then
+  # The dump proved the Restore button holds focus; if the touch missed, a
+  # plain OK on the focused button is the second attempt.
+  echo "::notice::run-m2 tap did not restore; trying OK key on the focused Restore button"
+  adb shell input keyevent 23 >/dev/null 2>&1 || true
+  sleep 3
+  log_dump "m2-restore-early.txt"
+fi
 sleep 7
 log_dump "m2-restore.txt"
 echo "::notice::run-m2 restore-events: $(cat "$OUT/m2-restore-early.txt" "$OUT/m2-restore.txt" 2>/dev/null | grep -o '"event":"[A-Z_]*"' | grep -E 'RESTORE|PREVIOUS_SESSION|ACTIVITY_NEW_INTENT|SESSION_SAVED' | sort | uniq -c | tr '\n' ' ')"
@@ -226,7 +234,7 @@ if [ "$RESTORE_RC" = "0" ]; then
   echo "  PASS RESTORE_APPLIED after am kill + cold start"
 else
   echo "  FAIL RESTORE_APPLIED after am kill + cold start"
-  echo "::error::run-m2 [m2-restore-early] RESTORE_APPLIED missing; events: $(cat "$OUT/m2-restore-early.txt" 2>/dev/null | grep -o '"event":"[A-Z_]*"' | sort | uniq -c | tr '\n' ' ' | head -c 300)"
+  echo "::error::run-m2 [m2-restore-early] RESTORE_APPLIED missing; events: $(cat "$OUT/m2-restore-early.txt" 2>/dev/null | grep -o '"event":"[A-Z_]*"' | sort | uniq -c | tr '\n' ' ' | head -c 900)"
   MISSES=$((MISSES + 1))
 fi
 expect "m2-fullscreen.txt" '"event":"FULLSCREEN_SHOW"' "FULLSCREEN_SHOW (local page)"
