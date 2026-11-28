@@ -118,6 +118,8 @@ if adb shell pidof "$APP_ID" 2>/dev/null | tr -d '\r' | grep -q .; then
     sleep 2
   fi
 fi
+adb shell cat "$STATE" > "$OUT/state-before-restore.txt" 2>/dev/null || true
+echo "::notice::run-m2 restore pre-start: pidof=[$(adb shell pidof "$APP_ID" 2>/dev/null | tr -d '\r' | tr '\n' ' ')] notes=[$(head -c 150 "$OUT/run-m2-notes.txt" 2>/dev/null | tr '\n' ' ')] state-head=[$(head -c 150 "$OUT/state-before-restore.txt" 2>/dev/null | tr '\n' ' ')]"
 adb shell am start -n "$ACTIVITY" >/dev/null 2>&1   # cold start -> Restore session?
 sleep 12
 adb exec-out screencap -p > "$OUT/restore-offer.png" 2>/dev/null || true
@@ -164,6 +166,7 @@ else
   adb shell input keyevent 23 >/dev/null 2>&1 || true # OK -> Restore (initial focus = Restore button)
 fi
 sleep 10
+echo "::notice::run-m2 restore-events: $(grep -o '"event":"[A-Z_]*"' "$OUT/m2-restore.txt" 2>/dev/null | grep -E 'RESTORE|PREVIOUS_SESSION|ACTIVITY_NEW_INTENT|SESSION_SAVED' | sort | uniq -c | tr '\n' ' ')"
 log_dump "m2-restore.txt"
 
 # ---------------------------------------------------------------- 6. fullscreen (local page)
