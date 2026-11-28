@@ -32,6 +32,24 @@ probe and cursor mode remain **M3** placeholders.
 
 ## 2. Install
 
+```bash
+adb uninstall dev.tvbrowse.w0harness      # uninstall old standard build (removes its data/logs)
+adb install harness-standard-debug.apk  # install new standard build from the extracted artifact
+adb shell am start -n dev.tvbrowse.w0harness/.EntryActivity
+```
+
+Pull any needed logs **before uninstalling**. For alt, use
+`dev.tvbrowse.w0harness.alt` and `harness-alt-debug.apk` (launch with the fully
+qualified class `dev.tvbrowse.w0harness.EntryActivity`). If no old package is
+installed, skip the uninstall command.
+
+`INSTALL_FAILED_UPDATE_INCOMPATIBLE` means the installed package and the new
+APK have different signing certificates; `adb install -r` cannot replace it.
+Uninstall that package first, then install the new APK (app data is lost).
+CI artifacts use the first seven characters of the **PR head SHA**, not the
+synthetic merge SHA; push/manual runs use their checked-out SHA. Match the
+artifact suffix to the PR head before downloading. Never commit a keystore.
+
 ### 2.1 Via adb (recommended)
 
 1. On the Google TV device: **Settings → System → About →** click *Android TV OS build* 7× to enable Developer options.
@@ -111,7 +129,8 @@ adb shell am start -n dev.tvbrowse.w0harness/.EntryActivity --ez w0h.locked true
 
 ### 2.4.1 M2 adb hooks (v0.2.0-m2)
 
-M2 adds tab/crash/standby triggers. They exist in two delivery channels:
+M2 adds tab/crash/standby triggers and M2.2 adds restore decisions. They exist
+in two delivery channels:
 
 * **Launch hooks** — the extras below on a **cold** `am start` (force-stop
   first). Verified path: on the API 34 TV emulator a warm `am start` against
@@ -137,7 +156,15 @@ M2 adds tab/crash/standby triggers. They exist in two delivery channels:
 | `-e w0h.action crash_active` | Load `chrome://crash` in the active tab → real renderer crash → recovery (§5.4) |
 | `-e w0h.action terminate_renderer` | `WebViewRenderProcess.terminate()` on the active renderer → clean `RENDER_PROCESS_GONE didCrash=false` |
 | `-e w0h.action set_standby -e w0h.value prewarm\|mru\|none` | Set the standby mode (§5.3); logs `STANDBY_MODE_SET` |
+| `-e w0h.action restore_session` | **In-process broadcast only, after `RESTORE_OFFERED`**: accept the visible `AppState.restoreOffer` via the same path as the Restore button; logs `RESTORE_APPLIED` |
+| `-e w0h.action start_fresh` | **In-process broadcast only, after `RESTORE_OFFERED`**: same path as Start fresh; logs `RESTORE_DISCARDED` |
 | `-e w0h.screen tabs` | Open the Tabs screen (list, switch-on-enter, live counts) |
+
+Both restore decisions log `ADB_HOOKS_IGNORED` with `reason=no_restore_offer`
+when no offer is visible. Do not cold-launch with these actions: launch hooks
+suppress the restore offer. Cold-start without extras, wait for
+`RESTORE_OFFERED`, then broadcast **one** decision. B7 still tests OK on the
+focused Restore button; `run-m2.sh` uses the deterministic in-process hook.
 
 ```bash
 # Cold-start launch hook: open a tab
@@ -147,6 +174,10 @@ adb shell am start -n dev.tvbrowse.w0harness/.EntryActivity -e w0h.action open_t
 # In-process broadcast hooks: crash the active renderer three times (guard trips on the 3rd)
 adb shell am broadcast -a dev.tvbrowse.w0harness.ADB_HOOK -p dev.tvbrowse.w0harness -e w0h.action crash_active   # x3
 adb shell am broadcast -a dev.tvbrowse.w0harness.ADB_HOOK -p dev.tvbrowse.w0harness -e w0h.action set_standby -e w0h.value mru
+
+# With Restore session visible: choose ONE of these decisions
+adb shell am broadcast -a dev.tvbrowse.w0harness.ADB_HOOK -p dev.tvbrowse.w0harness -e w0h.action restore_session
+adb shell am broadcast -a dev.tvbrowse.w0harness.ADB_HOOK -p dev.tvbrowse.w0harness -e w0h.action start_fresh
 ```
 
 **`tools/run-m1.sh`** runs the full M1 sequence non-interactively where

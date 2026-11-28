@@ -71,6 +71,24 @@ class AdbExtrasTest {
     }
 
     @Test
+    fun `restore decisions parse without launch steering extras`() {
+        for ((raw, action) in mapOf(
+            "restore_session" to AdbAction.RESTORE_SESSION,
+            " RESTORE_SESSION " to AdbAction.RESTORE_SESSION,
+            "start_fresh" to AdbAction.START_FRESH,
+            " START_FRESH " to AdbAction.START_FRESH,
+        )) {
+            val parsed = AdbExtras.parse(mapOf(AdbExtras.KEY_ACTION to raw))
+            assertTrue(parsed.hasAny)
+            assertEquals(action, parsed.action)
+            assertNull(parsed.url)
+            assertNull(parsed.screen)
+            assertNull(parsed.value)
+            assertTrue(parsed.ignored.isEmpty())
+        }
+    }
+
+    @Test
     fun `w0h value carries switch and standby arguments`() {
         val switch = AdbExtras.parse(mapOf(AdbExtras.KEY_ACTION to "switch_tab", AdbExtras.KEY_VALUE to "2"))
         assertEquals(AdbAction.SWITCH_TAB, switch.action)

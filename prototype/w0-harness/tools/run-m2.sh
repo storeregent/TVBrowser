@@ -127,70 +127,34 @@ sleep 1
 adb shell cat "$STATE" > "$OUT/state-before-restore.txt" 2>/dev/null || true
 echo "::notice::run-m2 restore pre-start: pidof=[$(adb shell pidof "$APP_ID" 2>/dev/null | tr -d '\r' | tr '\n' ' ')] notes=[$(head -c 150 "$OUT/run-m2-notes.txt" 2>/dev/null | tr '\n' ' ')] state-head=[$(head -c 150 "$OUT/state-before-restore.txt" 2>/dev/null | tr '\n' ' ')]"
 adb logcat -c >/dev/null 2>&1 || true   # B's session alone in the buffer (crash-chain logs would otherwise rotate it out)
+adb logcat -v time -s W0H:I '*:S' > "$OUT/m2-restore-early.txt" 2>&1 &
+RESTORE_LOG_PID=$!
+trap 'kill "$RESTORE_LOG_PID" 2>/dev/null || true; wait "$RESTORE_LOG_PID" 2>/dev/null || true' EXIT
 adb shell am start -n "$ACTIVITY" >/dev/null 2>&1   # cold start -> Restore session?
-sleep 12
-adb exec-out screencap -p > "$OUT/restore-offer.png" 2>/dev/null || true
-# Activate the Restore button deterministically: locate it in the UI dump and
-# tap it (a blind OK can lose the initial-focus race on the offer dialog).
-adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
-DUMP_OK=0
-for _ in 1 2 3; do
-  if adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; then DUMP_OK=1; break; fi
-  sleep 1
-done
-adb pull /sdcard/ui.xml "$OUT/restore-offer.xml" >/dev/null 2>&1 || true
-TAP=""
-DIAG="dump=$DUMP_OK"
-if command -v python3 >/dev/null 2>&1 && [ -s "$OUT/restore-offer.xml" ]; then
-  read -r TAPRAW DIAG <<EOF
-$(python3 - "$OUT/restore-offer.xml" <<'PY'
-import re, sys
-tap = "|"
-diag = "dump=pulled"
-try:
-    xml = open(sys.argv[1], encoding="utf-8", errors="ignore").read()
-    diag += " restore-text=" + str("Restore session?" in xml)
-    m = re.search(r' text="Restore"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml)
-    if m:
-        x = (int(m.group(1)) + int(m.group(3))) // 2
-        y = (int(m.group(2)) + int(m.group(4))) // 2
-        tap = str(x) + "|" + str(y)
-        diag += " restore-button=yes"
-    else:
-        diag += " restore-button=no"
-    f = re.search(r' focused="true"[^>]*', xml)
-    diag += " focused-node=" + (f.group(0)[:120] if f else "none")
-except Exception as e:
-    diag += " parse-error=" + type(e).__name__
-print(tap + "|" + diag)
-PY
-)" || true
-EOF
+# Capture early and continuously: page-load log floods must not evict the
+# restore markers before we assert them. No taps, key retries or UI-dump race.
+# The capture is started before launch above; wait only for explicit app events.
+wait_restore_marker() {
+  local marker="$1" deadline=$((SECONDS + 30))
+  while ! grep -q "\"event\":\"$marker\"" "$OUT/m2-restore-early.txt"; do
+    if ! kill -0 "$RESTORE_LOG_PID" 2>/dev/null || (( SECONDS >= deadline )); then
+      echo "::error::run-m2 restore timed out waiting for $marker"
+      return 1
+    fi
+    sleep 1
+  done
+}
+if ! wait_restore_marker RESTORE_OFFERED; then
+  exit 1
 fi
-TAP_X="${TAPRAW%%|*}"
-TAP_Y="${TAPRAW#*|}"
-TAP_Y="${TAP_Y%%|*}"
-TAP=""
-if [ -n "${TAP_X:-}" ] && [ -n "${TAP_Y:-}" ]; then TAP="$TAP_X $TAP_Y"; fi
-echo "::notice::run-m2 restore diag: $DIAG tap=[$TAP]"
-if [ -n "$TAP" ]; then
-  adb shell input tap $TAP >/dev/null 2>&1 || true
-else
-  adb shell input keyevent 23 >/dev/null 2>&1 || true # OK -> Restore (initial focus = Restore button)
+hook -e w0h.action restore_session
+if ! wait_restore_marker RESTORE_APPLIED; then
+  exit 1
 fi
-sleep 3
-log_dump "m2-restore-early.txt"   # capture BEFORE the restored page's chromium flood rotates the buffer
-if ! grep -q '"event":"RESTORE_APPLIED"' "$OUT/m2-restore-early.txt" 2>/dev/null; then
-  # The dump proved the Restore button holds focus; if the touch missed, a
-  # plain OK on the focused button is the second attempt.
-  echo "::notice::run-m2 tap did not restore; trying OK key on the focused Restore button"
-  adb shell input keyevent 23 >/dev/null 2>&1 || true
-  sleep 3
-  log_dump "m2-restore-early.txt"
-fi
-sleep 7
+kill "$RESTORE_LOG_PID" 2>/dev/null || true
+wait "$RESTORE_LOG_PID" 2>/dev/null || true
+trap - EXIT
 log_dump "m2-restore.txt"
-echo "::notice::run-m2 restore-events: $(cat "$OUT/m2-restore-early.txt" "$OUT/m2-restore.txt" 2>/dev/null | grep -o '"event":"[A-Z_]*"' | grep -E 'RESTORE|PREVIOUS_SESSION|ACTIVITY_NEW_INTENT|SESSION_SAVED' | sort | uniq -c | tr '\n' ' ')"
 
 # ---------------------------------------------------------------- 6. fullscreen (local page)
 hook -e w0h.action open_tab -e w0h.url "https://appassets.androidplatform.net/assets/m2-fullscreen.html"
