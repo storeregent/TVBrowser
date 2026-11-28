@@ -45,6 +45,7 @@ expect() { # expect <file> <grep-pattern> <label>
     echo "  PASS $3"
   else
     echo "  FAIL $3 (pattern '$2' missing from $OUT/$1)"
+    echo "::error::run-m2 [$1] pattern '$2' missing; tail: $(tail -c 250 "$OUT/$1" 2>/dev/null | tr '\n' ' ')"
     MISSES=$((MISSES + 1))
   fi
 }
@@ -56,6 +57,7 @@ expect_at_least() { # expect_at_least <file> <grep-pattern> <min-count> <label>
     echo "  PASS $4 (found $N)"
   else
     echo "  FAIL $4 (found $N, need >= $3 of '$2' in $OUT/$1)"
+    echo "::error::run-m2 [$1] found $N (< $3) of '$2'; tail: $(tail -c 250 "$OUT/$1" 2>/dev/null | tr '\n' ' ')"
     MISSES=$((MISSES + 1))
   fi
 }
@@ -154,9 +156,11 @@ if [ -s "$OUT/meminfo.txt" ]; then
   echo "  PASS meminfo sampling wrote $OUT/meminfo.txt"
 else
   echo "  FAIL meminfo sampling produced no output"
+  echo "::error::run-m2 meminfo sampling produced no output; stderr: $(head -c 250 "$OUT/meminfo-error.txt" 2>/dev/null | tr '\n' ' ')"
   MISSES=$((MISSES + 1))
 fi
 
+echo "::notice::run-m2 assertion misses=$MISSES"
 echo ""
 if [ "$MISSES" -ne 0 ]; then
   echo "== M2 run INCOMPLETE: $MISSES marker(s) missing. Artifacts in $OUT/ =="
