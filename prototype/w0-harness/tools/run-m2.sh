@@ -142,17 +142,19 @@ adb pull /sdcard/ui.xml "$OUT/restore-offer.xml" >/dev/null 2>&1 || true
 TAP=""
 DIAG="dump=$DUMP_OK"
 if command -v python3 >/dev/null 2>&1 && [ -s "$OUT/restore-offer.xml" ]; then
-  read -r TAP DIAG <<EOF
+  read -r TAPRAW DIAG <<EOF
 $(python3 - "$OUT/restore-offer.xml" <<'PY'
 import re, sys
-tap = ""
+tap = "|"
 diag = "dump=pulled"
 try:
     xml = open(sys.argv[1], encoding="utf-8", errors="ignore").read()
     diag += " restore-text=" + str("Restore session?" in xml)
     m = re.search(r' text="Restore"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml)
     if m:
-        tap = str((int(m.group(1)) + int(m.group(3))) // 2) + " " + str((int(m.group(2)) + int(m.group(4))) // 2)
+        x = (int(m.group(1)) + int(m.group(3))) // 2
+        y = (int(m.group(2)) + int(m.group(4))) // 2
+        tap = str(x) + "|" + str(y)
         diag += " restore-button=yes"
     else:
         diag += " restore-button=no"
@@ -165,7 +167,11 @@ PY
 )" || true
 EOF
 fi
-TAP="${TAP%%|*}"
+TAP_X="${TAPRAW%%|*}"
+TAP_Y="${TAPRAW#*|}"
+TAP_Y="${TAP_Y%%|*}"
+TAP=""
+if [ -n "${TAP_X:-}" ] && [ -n "${TAP_Y:-}" ]; then TAP="$TAP_X $TAP_Y"; fi
 echo "::notice::run-m2 restore diag: $DIAG tap=[$TAP]"
 if [ -n "$TAP" ]; then
   adb shell input tap $TAP >/dev/null 2>&1 || true
