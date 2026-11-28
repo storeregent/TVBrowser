@@ -121,7 +121,30 @@ fi
 adb shell am start -n "$ACTIVITY" >/dev/null 2>&1   # cold start -> Restore session?
 sleep 10
 adb exec-out screencap -p > "$OUT/restore-offer.png" 2>/dev/null || true
-adb shell input keyevent 23 >/dev/null 2>&1   # OK -> Restore (initial focus = Restore button)
+# Activate the Restore button deterministically: locate it in the UI dump and
+# tap it (a blind OK can lose the initial-focus race on the offer dialog).
+adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+adb pull /sdcard/ui.xml "$OUT/restore-offer.xml" >/dev/null 2>&1 || true
+TAP=""
+if command -v python3 >/dev/null 2>&1 && [ -s "$OUT/restore-offer.xml" ]; then
+  TAP="$(python3 - "$OUT/restore-offer.xml" <<'PY'
+import re, sys
+try:
+    xml = open(sys.argv[1], encoding="utf-8", errors="ignore").read()
+    m = re.search(r'text="Restore"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml)
+    if m:
+        print((int(m.group(1)) + int(m.group(3))) // 2, (int(m.group(2)) + int(m.group(4))) // 2)
+except Exception:
+    pass
+PY
+)"
+fi
+if [ -n "$TAP" ]; then
+  adb shell input tap $TAP >/dev/null 2>&1 || true
+else
+  adb shell input keyevent 23 >/dev/null 2>&1 || true # OK -> Restore (initial focus = Restore button)
+fi
 sleep 10
 log_dump "m2-restore.txt"
 

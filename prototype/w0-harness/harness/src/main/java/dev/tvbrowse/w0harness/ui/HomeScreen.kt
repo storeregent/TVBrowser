@@ -244,8 +244,13 @@ private fun RestoreSessionDialog(
     val restoreFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) {
         // D-1: the dialog's initial focus lands on the Restore action so the
-        // first OK activates it (no focus fight with the Home content behind).
-        runCatching { restoreFocus.requestFocus() }
+        // first OK activates it. The dialog composes ASYNC (the offer arrives
+        // after Home) and can lose the initial-focus race with the Home
+        // content behind it — retry until the button reliably holds focus.
+        repeat(10) {
+            runCatching { restoreFocus.requestFocus() }
+            kotlinx.coroutines.delay(100)
+        }
     }
     Box(
         Modifier
