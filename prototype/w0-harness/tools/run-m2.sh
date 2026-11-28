@@ -22,7 +22,7 @@ set -uo pipefail
 APP_ID="${1:-dev.tvbrowse.w0harness}"
 OUT="${2:-m2-run-$(date +%Y%m%d-%H%M%S)}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ACTIVITY="${APP_ID}/.EntryActivity"
+ACTIVITY="${APP_ID}/dev.tvbrowse.w0harness.EntryActivity"
 STATE="/sdcard/Android/data/$APP_ID/files/tabs-state.json"
 HOOK_ACTION="dev.tvbrowse.w0harness.ADB_HOOK"
 mkdir -p "$OUT"

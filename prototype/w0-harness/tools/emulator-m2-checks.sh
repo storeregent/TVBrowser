@@ -14,7 +14,7 @@
 set -uo pipefail
 
 PKG="${1:-dev.tvbrowse.w0harness}"
-ACTIVITY="${PKG}/.EntryActivity"
+ACTIVITY="${PKG}/dev.tvbrowse.w0harness.EntryActivity"
 OUT="${2:-acceptance-out-m2}"
 mkdir -p "$OUT"
 
