@@ -276,6 +276,9 @@ abstract class BrowserActivityBase : ComponentActivity() {
      * exported dynamic receiver; it dispatches the exact same extras surface as
      * the launch hooks (`w0h.action` / `w0h.url` / `w0h.value` / ...).
      */
+    /** Permission a sender must hold to fire the M2 hook receiver (F3). */
+    private val hookReceiverPermission = "android.permission.DUMP"
+
     private val hookReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             val adb = AdbExtras.parse(adbExtrasMap(intent))
@@ -290,11 +293,29 @@ abstract class BrowserActivityBase : ComponentActivity() {
 
     private fun registerHookReceiver() {
         val filter = IntentFilter(AdbExtras.BROADCAST_ACTION)
-        if (Build.VERSION.SDK_INT >= 33) {
-            registerReceiver(hookReceiver, filter, Context.RECEIVER_EXPORTED)
-        } else {
-            @Suppress("UnspecifiedRegisterReceiverFlag")
-            registerReceiver(hookReceiver, filter)
+        // F3 (M2.1 hardening): only senders holding android.permission.DUMP may
+        // trigger this receiver. The adb shell uid holds DUMP; third-party apps
+        // cannot be granted it (signature|privileged), so other installed apps
+        // cannot fire crash/navigation triggers — including against the
+        // non-debuggable .bench build. API 34+ takes the overload that carries
+        // BOTH the permission and the export flag; API 33 has no such overload,
+        // so it gets the export flag only (export-state enforcement starts
+        // there, and our supported devices — emulator CI and the Android 14
+        // Haier — are all >= 34).
+        when {
+            Build.VERSION.SDK_INT >= 34 ->
+                registerReceiver(hookReceiver, filter, hookReceiverPermission, null, Context.RECEIVER_EXPORTED)
+            Build.VERSION.SDK_INT >= 33 ->
+                androidx.core.content.ContextCompat.registerReceiver(
+                    this,
+                    hookReceiver,
+                    filter,
+                    androidx.core.content.ContextCompat.RECEIVER_EXPORTED,
+                )
+            else -> {
+                @Suppress("UnspecifiedRegisterReceiverFlag")
+                registerReceiver(hookReceiver, filter, hookReceiverPermission, null)
+            }
         }
     }
 

@@ -156,6 +156,18 @@ jobs:
       - name: Build standard debug APK
         run: ./gradlew --no-daemon assembleStandardDebug
 
+      - name: Build benchmark APK (R8 sanity, F4c)
+        run: ./gradlew --no-daemon assembleStandardBenchmark
+
+      - name: Lint tools scripts (bash -n + shellcheck, F4a)
+        run: |
+          FAIL=0
+          for f in tools/*.sh; do
+            bash -n "$f" || { echo "::error::bash -n failed for $f"; FAIL=1; }
+            shellcheck -S warning "$f" || { echo "::error::shellcheck failed for $f"; FAIL=1; }
+          done
+          [ "$FAIL" = "0" ] || exit 1
+
       - name: Run A1-A8 acceptance checks on API 34 TV emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -170,7 +182,8 @@ jobs:
             adb install -r prototype/w0-harness/harness/build/outputs/apk/standard/debug/harness-standard-debug.apk || { echo "::error::install-standard-apk-failed rc=$?"; exit 1; }
             adb install -r prototype/w0-harness/harness/build/outputs/apk/alt/debug/harness-alt-debug.apk || echo "::error::alt-apk-install-failed (best-effort only; standard checks continue)"
             adb shell rm -f /sdcard/Android/data/dev.tvbrowse.w0harness/files/tabs-state.json || true
-            cd prototype/w0-harness && { tools/emulator-m1.1-checks.sh dev.tvbrowse.w0harness acceptance-out; R1=$?; tools/emulator-m2-checks.sh dev.tvbrowse.w0harness acceptance-out-m2; R2=$?; echo "::notice::m1.1-checks-rc=$R1 m2-checks-rc=$R2"; [ "$R1" = "0" ] && [ "$R2" = "0" ] || { echo "::error::acceptance-checks-failed rc1=$R1 rc2=$R2"; exit 1; }; }
+            cd prototype/w0-harness && { tools/emulator-m1.1-checks.sh dev.tvbrowse.w0harness acceptance-out; R1=$?; tools/emulator-m2-checks.sh dev.tvbrowse.w0harness acceptance-out-m2; R2=$?; tools/run-m2.sh dev.tvbrowse.w0harness "$PWD/acceptance-out-m2/run-m2"; R3=$?; echo "::notice::m1.1-checks-rc=$R1 m2-checks-rc=$R2 run-m2-rc=$R3"; [ "$R1" = "0" ] && [ "$R2" = "0" ] && [ "$R3" = "0" ] || { echo "::error::acceptance-checks-failed rc1=$R1 rc2=$R2 rc3=$R3"; exit 1; }; }
+            PKG=dev.tvbrowse.w0harness.bench; adb install -r prototype/w0-harness/harness/build/outputs/apk/standard/benchmark/harness-standard-benchmark.apk || { echo "::error::bench-apk-install-failed rc=$?"; exit 1; }; BS=0; for N in 1 2 3; do adb shell am force-stop "$PKG" || true; sleep 2; adb logcat -c || true; adb shell am start -n "$PKG/.EntryActivity" || true; sleep 7; adb logcat -d | grep -q COLD_START_FIRST_FRAME && echo "::notice::bench cold-start $N ok" || { echo "::error::bench-cold-start-$N missing COLD_START_FIRST_FRAME (R8 sanity)"; BS=1; }; done; exit $BS
 
       - name: Report check failures as annotations
         if: failure()

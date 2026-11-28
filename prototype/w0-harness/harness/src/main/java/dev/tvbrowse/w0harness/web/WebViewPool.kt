@@ -265,7 +265,19 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
                 )
             }
             savedBundles[tabId]?.let { bundle ->
-                SessionLog.log("SAVE_STATE_STORED", jsonObject("tabId" to tabId, "approxBytes" to bundleApproxBytes(bundle)))
+                // N2 (T-24): the Parcel.marshall size probe can itself hit the
+                // binder limit (TransactionTooLargeException) on a huge
+                // saveState bundle — that is logged, never fatal. An uncaught
+                // TTLE elsewhere would surface as PREVIOUS_SESSION_DIED on the
+                // next launch (see README §6).
+                runCatching {
+                    SessionLog.log("SAVE_STATE_STORED", jsonObject("tabId" to tabId, "approxBytes" to bundleApproxBytes(bundle)))
+                }.onFailure { t ->
+                    SessionLog.log(
+                        "SAVE_STATE_FAILED",
+                        jsonObject("tabId" to tabId, "errorClass" to t.javaClass.name, "stage" to "size_logging"),
+                    )
+                }
             }
         }
         runCatching { wv.clearHistory() }

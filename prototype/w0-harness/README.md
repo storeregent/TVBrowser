@@ -119,11 +119,16 @@ M2 adds tab/crash/standby triggers. They exist in two delivery channels:
   "intent has been delivered to currently running top-most instance" and the
   app receives nothing), so warm-launch hooks are NOT reliable.
 * **In-process broadcast hooks** — `adb shell am broadcast -a
-  dev.tvbrowse.w0harness.ADB_HOOK` with the same extras. The live browser
-  activity registers an exported dynamic receiver, so repeated triggers hit
-  the SAME process — required for the crash-loop guard window and the
-  switch-latency measurement. The receiver exists only while the activity is
-  alive; deliver via cold `am start` first if the app is not running.
+  dev.tvbrowse.w0harness.ADB_HOOK -p dev.tvbrowse.w0harness` with the same
+  extras. The live browser activity registers an exported dynamic receiver,
+  so repeated triggers hit the SAME process — required for the crash-loop
+  guard window and the switch-latency measurement. The receiver exists only
+  while the activity is alive; deliver via cold `am start` first if the app
+  is not running. **Permission gate (M2.1):** the receiver requires the
+  sender to hold `android.permission.DUMP` — the adb shell uid holds it,
+  third-party apps cannot be granted it, so other installed apps cannot fire
+  crash/navigation triggers (this also covers the non-debuggable `.bench`
+  build). `-p <appId>` directs the broadcast at the harness package.
 
 | Extra | Effect (M2) |
 |---|---|
@@ -140,8 +145,8 @@ adb shell am force-stop dev.tvbrowse.w0harness
 adb shell am start -n dev.tvbrowse.w0harness/.EntryActivity -e w0h.action open_tab -e w0h.url "https://example.com/"
 
 # In-process broadcast hooks: crash the active renderer three times (guard trips on the 3rd)
-adb shell am broadcast -a dev.tvbrowse.w0harness.ADB_HOOK -e w0h.action crash_active   # x3
-adb shell am broadcast -a dev.tvbrowse.w0harness.ADB_HOOK -e w0h.action set_standby -e w0h.value mru
+adb shell am broadcast -a dev.tvbrowse.w0harness.ADB_HOOK -p dev.tvbrowse.w0harness -e w0h.action crash_active   # x3
+adb shell am broadcast -a dev.tvbrowse.w0harness.ADB_HOOK -p dev.tvbrowse.w0harness -e w0h.action set_standby -e w0h.value mru
 ```
 
 **`tools/run-m1.sh`** runs the full M1 sequence non-interactively where
@@ -220,7 +225,7 @@ tools/logcat.sh
 | `logcat.sh` | `adb logcat -v time W0H:V ActivityManager:I chromium:W *:S` into a timestamped file |
 | `pull-logs.sh [appId]` | Pulls the `w0logs/` directory (pass `dev.tvbrowse.w0harness.alt` for the alt flavor) |
 | `device-props.sh` | `getprop ro.config.low_ram`, `ro.product.cpu.abilist`, `ro.build.fingerprint`, `ps -A | grep -i sandboxed` (T-01 cross-check) |
-| `meminfo.sh <interval_s> <count>` | Samples `dumpsys meminfo` for the **host PID and every renderer PID** with timestamps (corrected P3 method; used from M2 on) |
+| `meminfo.sh <interval_s> <count> [appId] [out_file]` | Samples `dumpsys meminfo` for the **host PID and renderer PIDs** with timestamps (corrected P3 method; used from M2 on). Renderers are matched to the app via PPID where possible; the device-wide `sandboxed_process` list still includes OTHER apps' renderers — **force-stop other WebView apps first** for clean device runs, and cross-match against the app's renderer PIDs in the Device Info export |
 | `run-m2.sh [appId]` | Full M2 scenario driver: standby-mode sweeps, crash-recovery chains, tab-open/switch loops + `meminfo.sh` sampling; pulls evidence into `./m2-run-<timestamp>/` |
 
 ---
@@ -288,7 +293,11 @@ nav: `savedAtMs`, `savedPid`, `trigger`, `payloadBytes`), `RESTORE_OFFER_SHOWN`,
 `RESTORE_OFFER_DISMISSED` (`via`), `RESTORE_APPLIED`, `SESSION_RESTORE_BUNDLE`
 (`bundleApproxBytes`), `FULLSCREEN_SHOW`, `FULLSCREEN_HIDE`,
 `STACK_NAV` (app-owned back/forward walk), `ADB_BROADCAST` (M2 in-process
-hook receipt).
+hook receipt). `SAVE_STATE_FAILED` is also written when the T-24 size probe
+(`Parcel.marshall`) hits the binder limit (`stage=size_logging`): a
+`TransactionTooLargeException` that escaped uncaught would kill the process
+and surface as `PREVIOUS_SESSION_DIED` on the next launch — that is the
+observable signature to look for, not a silent drop.
 
 ---
 
@@ -434,6 +443,16 @@ CI debug-signing so it installs next to the debug APK. The `.bench` APKs are
   `https://appassets.androidplatform.net/assets/`, served by
   `WebViewAssetLoader` — zero network traffic) that drives
   `requestFullscreen()` from a D-pad-reachable button.
+* **HTML5 video (P1/FR-14, F5):** `test-urls.json` gained
+  **Big Buck Bunny** — `https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4`
+  — © Blender Foundation / Peach open movie, licensed **CC BY 3.0**
+  (peach.blender.org); **host:** the Google GTV sample bucket
+  (`commondatastorage.googleapis.com`); ~10 min and loopable via the player's
+  loop control. A second bundled wrapper page `assets/m2-video.html` embeds the
+  same video with `preload="none"` (fetches nothing until the tester presses
+  Play) plus a D-pad-reachable **Fullscreen** button
+  (`video.requestFullscreen()`) so the video fullscreen path is verifiable
+  without any traffic.
 
 ### 9.5 Emulator evidence (B1–B8)
 
@@ -451,6 +470,14 @@ after the M1.1 A1–A8 suite, and uploads both evidence bundles as
 | B6a–c | `set_standby mru` → `STANDBY_MODE_SET`, 2 live WebViews; `none` → `WEBVIEW_DESTROY reason=standby_mode_none` |
 | B7a–c | HOME → `am kill` → cold start offers Restore → Restore → `RESTORE_APPLIED` + active tab reload |
 | B8a/b | bundled fullscreen page → `FULLSCREEN_SHOW`; BACK → `FULLSCREEN_HIDE` |
+| B8c/d | bundled **video** page (CC BY 3.0 Big Buck Bunny wrapper, preload=none) → `FULLSCREEN_SHOW`; BACK → `FULLSCREEN_HIDE` |
+
+The same CI job also (F4, M2.1): lints every `tools/*.sh` with `bash -n` +
+shellcheck, executes `tools/run-m2.sh` end-to-end against the booted emulator
+(marker assertions included; its evidence lands under
+`acceptance-out-m2/run-m2/` inside the artifact), and installs the **R8
+`.bench` standard APK**, cold-starts it 3× and asserts
+`COLD_START_FIRST_FRAME` each time.
 
 It is **emulator evidence only** — no W0 test (T-xx/P-x) is marked PASS by it;
 device statuses come only from the founder's runs. The hook-delivery channel

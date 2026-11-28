@@ -107,7 +107,7 @@ fresh_start() {
 # the SAME live process anyway. Launch-hook delivery (extras on a COLD
 # `am start`, the proven M1.1 A5 path) is exercised separately in B1.
 hook() {
-  { echo "== hook $(date -u +%H:%M:%S) broadcast $* =="; adb shell am broadcast -a dev.tvbrowse.w0harness.ADB_HOOK "$@" 2>&1; } >> "$OUT/hooks.log" || true
+  { echo "== hook $(date -u +%H:%M:%S) broadcast $* =="; adb shell am broadcast -a dev.tvbrowse.w0harness.ADB_HOOK -p "$PKG" "$@" 2>&1; } >> "$OUT/hooks.log" || true
 }
 
 note "# M2 emulator acceptance (B1-B8)" ; note ""
@@ -176,7 +176,7 @@ fresh_start
 sleep 3
 hook -e w0h.action open_tab -e w0h.url "https://example.com/"
 sleep 6
-for i in 1 2 3; do
+for _ in 1 2 3; do
   hook -e w0h.action crash_active
   sleep 8
 done
@@ -254,6 +254,29 @@ sleep 3
 logcat_dump "$OUT/b8-fullscreen-hide.txt"
 grep -q '"event":"FULLSCREEN_HIDE"' "$OUT/b8-fullscreen-hide.txt"
 check "B8b" "BACK exits fullscreen (FULLSCREEN_HIDE)" $?
+
+# ================================================================ B8c/d: HTML5 video fullscreen (P1, F5)
+# Bundled wrapper page (asset origin; preload="none" -> zero traffic until the
+# tester presses Play) embedding the openly licensed Big Buck Bunny MP4
+# ((c) Blender Foundation | Peach, CC BY 3.0; host: commondatastorage.google
+# apis.com). The Fullscreen button calls video.requestFullscreen().
+hook -e w0h.action open_tab -e w0h.url "https://appassets.androidplatform.net/assets/m2-video.html"
+sleep 9
+adb shell input keyevent 82 >/dev/null 2>&1 || true # MENU hides HUD, focuses the page
+sleep 2
+adb shell input keyevent 20 >/dev/null 2>&1 || true # DOWN -> Fullscreen button
+sleep 1
+adb shell input keyevent 23 >/dev/null 2>&1 || true # OK -> video.requestFullscreen()
+sleep 4
+logcat_dump "$OUT/b8-video-fullscreen.txt"
+grep -q '"event":"FULLSCREEN_SHOW"' "$OUT/b8-video-fullscreen.txt"
+check "B8c" "HTML5 video page (CC BY 3.0 asset wrapper) -> onShowCustomView (FULLSCREEN_SHOW)" $?
+shot b8_video_fullscreen
+adb shell input keyevent 4 >/dev/null 2>&1 || true  # BACK exits video fullscreen
+sleep 3
+logcat_dump "$OUT/b8-video-hide.txt"
+grep -q '"event":"FULLSCREEN_HIDE"' "$OUT/b8-video-hide.txt"
+check "B8d" "BACK exits video fullscreen (FULLSCREEN_HIDE)" $?
 
 # ================================================================ evidence bundle
 adb pull "/sdcard/Android/data/$PKG/files/w0logs/" "$OUT/w0logs/" >/dev/null 2>&1 || true

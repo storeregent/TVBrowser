@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
 # W0 harness tools (M2): drive the M2 scenarios non-interactively where possible,
-# using the `am start` hooks documented in the README ("adb automation").
+# using the adb hooks documented in README §2.4/§2.4.1:
+#   - LAUNCH hooks: extras on a COLD `am start` (F1: a warm `am start` on the
+#     live singleTask task is silently dropped by the system — README §2.4.1),
+#   - IN-PROCESS triggers: `am broadcast -a dev.tvbrowse.w0harness.ADB_HOOK
+#     -p "$APP_ID"` (the proven B2–B6 path; the receiver is permission-gated by
+#     android.permission.DUMP, which the adb shell uid holds).
+# Every trigger's expected log marker is ASSERTED at the end; the script exits
+# non-zero if any marker is missing (same discipline as emulator-m2-checks.sh).
 #
 # Usage: ./run-m2.sh [application_id] [out_dir]
 #   application_id defaults to dev.tvbrowse.w0harness (pass ...w0harness.alt for the alt flavor).
@@ -8,17 +15,50 @@
 #
 # Sequence: device props -> tab open/switch hooks -> standby modes -> renderer
 # crash + terminate triggers -> crash-loop guard -> session restore (am kill) ->
-# fullscreen local page -> meminfo sampling -> pull logs.
+# fullscreen local page -> meminfo sampling -> pull logs -> assert markers.
 # Outputs land in ./<out_dir>/ (default m2-run-<ts>/).
 set -uo pipefail
 
 APP_ID="${1:-dev.tvbrowse.w0harness}"
 OUT="${2:-m2-run-$(date +%Y%m%d-%H%M%S)}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ACTIVITY="${APP_ID}/.EntryActivity"
 STATE="/sdcard/Android/data/$APP_ID/files/tabs-state.json"
+HOOK_ACTION="dev.tvbrowse.w0harness.ADB_HOOK"
 mkdir -p "$OUT"
 
 log_dump() { adb logcat -d -v time | grep -E "W0H|StrictMode" > "$OUT/$1" || true; }
+
+hook() { # F1: in-process trigger -> the live activity's permission-gated hook receiver
+  adb shell am broadcast -a "$HOOK_ACTION" -p "$APP_ID" "$@" >/dev/null 2>&1 || true
+}
+
+cold_open() { # launch hook -> cold start (the proven A5/B1 delivery path)
+  adb shell am force-stop "$APP_ID" >/dev/null 2>&1 || true
+  sleep 2
+  adb shell am start -n "$ACTIVITY" "$@" >/dev/null 2>&1 || true
+}
+
+MISSES=0
+expect() { # expect <file> <grep-pattern> <label>
+  if grep -q "$2" "$OUT/$1" 2>/dev/null; then
+    echo "  PASS $3"
+  else
+    echo "  FAIL $3 (pattern '$2' missing from $OUT/$1)"
+    MISSES=$((MISSES + 1))
+  fi
+}
+
+expect_at_least() { # expect_at_least <file> <grep-pattern> <min-count> <label>
+  N="$(grep -c "$2" "$OUT/$1" 2>/dev/null || true)"
+  N="${N:-0}"
+  if [ "$N" -ge "$3" ]; then
+    echo "  PASS $4 (found $N)"
+  else
+    echo "  FAIL $4 (found $N, need >= $3 of '$2' in $OUT/$1)"
+    MISSES=$((MISSES + 1))
+  fi
+}
 
 echo "== M2 run for $APP_ID -> $OUT/ =="
 
@@ -26,40 +66,39 @@ echo "== M2 run for $APP_ID -> $OUT/ =="
 {
   echo "== getprop ro.product.cpu.abilist =="
   adb shell getprop ro.product.cpu.abilist
-  echo "== renderer processes (ps -A | grep -i sandboxed) =="
+  echo "== renderer processes (ps -A | grep -i sandboxed; DEVICE-WIDE, see meminfo.sh N1) =="
   adb shell "ps -A | grep -i sandboxed" || echo "(none yet)"
 } > "$OUT/device-props.txt" 2>&1
 
 # ---------------------------------------------------------------- 2. tabs: open two, switch back
-adb shell am force-stop "$APP_ID" >/dev/null 2>&1 || true; sleep 2
 adb shell rm -f "$STATE" >/dev/null 2>&1 || true
 adb logcat -c >/dev/null 2>&1 || true
-adb shell am start -n "$ACTIVITY" -e w0h.action open_tab -e w0h.url "https://example.com/" >/dev/null 2>&1
+cold_open -e w0h.action open_tab -e w0h.url "https://example.com/"
 sleep 8
-adb shell am start -n "$ACTIVITY" -e w0h.action open_tab -e w0h.url "https://www.wikipedia.org/" >/dev/null 2>&1
+hook -e w0h.action open_tab -e w0h.url "https://www.wikipedia.org/"
 sleep 8
-adb shell am start -n "$ACTIVITY" -e w0h.action switch_tab -e w0h.value 1 >/dev/null 2>&1
+hook -e w0h.action switch_tab -e w0h.value 1
 sleep 8
 log_dump "m2-tabs.txt"
 
 # ---------------------------------------------------------------- 3. standby modes
-adb shell am start -n "$ACTIVITY" -e w0h.action set_standby -e w0h.value prewarm >/dev/null 2>&1; sleep 4
-adb shell am start -n "$ACTIVITY" -e w0h.action set_standby -e w0h.value mru >/dev/null 2>&1; sleep 4
-adb shell am start -n "$ACTIVITY" -e w0h.action set_standby -e w0h.value none >/dev/null 2>&1; sleep 4
+hook -e w0h.action set_standby -e w0h.value prewarm; sleep 4
+hook -e w0h.action set_standby -e w0h.value mru; sleep 4
+hook -e w0h.action set_standby -e w0h.value none; sleep 4
 log_dump "m2-standby.txt"
 
 # ---------------------------------------------------------------- 4. renderer triggers + crash-loop guard
-adb shell am start -n "$ACTIVITY" -e w0h.action crash_active >/dev/null 2>&1; sleep 10
+hook -e w0h.action open_tab -e w0h.url "https://example.com/"
+sleep 6
+hook -e w0h.action crash_active; sleep 10
 log_dump "m2-crash-1.txt"
-adb shell am start -n "$ACTIVITY" -e w0h.action terminate_renderer >/dev/null 2>&1; sleep 10
+hook -e w0h.action terminate_renderer; sleep 10
 log_dump "m2-terminate.txt"
-adb shell am start -n "$ACTIVITY" -e w0h.action crash_active >/dev/null 2>&1; sleep 10
+hook -e w0h.action crash_active; sleep 10
 log_dump "m2-crash-guard.txt"
 
 # ---------------------------------------------------------------- 5. session restore (am kill)
-adb shell am force-stop "$APP_ID" >/dev/null 2>&1 || true; sleep 2
-adb shell rm -f "$STATE" >/dev/null 2>&1 || true
-adb shell am start -n "$ACTIVITY" -e w0h.action open_tab -e w0h.url "https://example.com/" >/dev/null 2>&1
+cold_open -e w0h.action open_tab -e w0h.url "https://example.com/"
 sleep 8
 adb shell input keyevent 3 >/dev/null 2>&1   # HOME -> background
 sleep 3
@@ -68,12 +107,12 @@ sleep 3
 adb shell am start -n "$ACTIVITY" >/dev/null 2>&1   # cold start -> Restore session?
 sleep 8
 adb exec-out screencap -p > "$OUT/restore-offer.png" 2>/dev/null || true
-adb shell input keyevent 23 >/dev/null 2>&1   # OK -> Restore
+adb shell input keyevent 23 >/dev/null 2>&1   # OK -> Restore (initial focus = Restore button)
 sleep 10
 log_dump "m2-restore.txt"
 
 # ---------------------------------------------------------------- 6. fullscreen (local page)
-adb shell am start -n "$ACTIVITY" -e w0h.url "https://appassets.androidplatform.net/assets/m2-fullscreen.html" >/dev/null 2>&1
+hook -e w0h.action open_tab -e w0h.url "https://appassets.androidplatform.net/assets/m2-fullscreen.html"
 sleep 9
 adb shell input keyevent 82 >/dev/null 2>&1   # MENU -> page focus
 sleep 2
@@ -87,19 +126,40 @@ sleep 3
 log_dump "m2-fullscreen.txt"
 
 # ---------------------------------------------------------------- 7. memory sampling (P3 method, brief §6)
-adb shell am start -n "$ACTIVITY" -e w0h.url "https://www.wikipedia.org/" >/dev/null 2>&1
+# F2: call by absolute script dir, pass APP_ID, write straight into $OUT.
+hook -e w0h.action open_tab -e w0h.url "https://www.wikipedia.org/"
 sleep 6
-./meminfo.sh 5 6 || echo "(meminfo.sh failed; sampling skipped)" | tee -a "$OUT/meminfo-error.txt"
-mv w0h-meminfo-*.txt "$OUT/" 2>/dev/null || true
+"$SCRIPT_DIR/meminfo.sh" 5 6 "$APP_ID" "$OUT/meminfo.txt" \
+  || echo "(meminfo.sh failed; sampling skipped)" >> "$OUT/meminfo-error.txt"
 
 # ---------------------------------------------------------------- 8. pull logs
 adb pull "/sdcard/Android/data/$APP_ID/files/w0logs/" "$OUT/w0logs/" >/dev/null 2>&1 || true
 
+# ---------------------------------------------------------------- 9. assert log markers (F1)
 echo ""
-echo "== M2 run complete. Artifacts in $OUT/ =="
-echo "   Key log markers to check manually:"
-echo "   - m2-tabs.txt: TAB_OPENED x2, TAB_SWITCH, TAB_SWITCH_COMPLETE (latencyMs)"
-echo "   - m2-standby.txt: STANDBY_MODE_SET x3"
-echo "   - m2-crash-guard.txt: RENDER_PROCESS_GONE, CRASH_GUARD_TRIPPED"
-echo "   - m2-restore.txt: RESTORE_OFFERED, RESTORE_APPLIED"
-echo "   - m2-fullscreen.txt: FULLSCREEN_SHOW, FULLSCREEN_HIDE"
+echo "== Marker assertions =="
+expect_at_least "m2-tabs.txt" '"event":"TAB_OPENED"' 2 "TAB_OPENED x2 (open_tab launch hook + broadcast)"
+expect "m2-tabs.txt" '"event":"TAB_SWITCH"' "TAB_SWITCH (switch_tab broadcast)"
+expect "m2-tabs.txt" '"event":"TAB_SWITCH_COMPLETE"' "TAB_SWITCH_COMPLETE with latencyMs"
+expect_at_least "m2-standby.txt" '"event":"STANDBY_MODE_SET"' 3 "STANDBY_MODE_SET x3 (prewarm|mru|none)"
+expect "m2-crash-1.txt" '"event":"RENDER_PROCESS_GONE"' "RENDER_PROCESS_GONE (crash_active #1)"
+expect "m2-crash-1.txt" '"event":"RECOVERY_COMPLETE"' "RECOVERY_COMPLETE after crash #1"
+expect "m2-terminate.txt" '"event":"RENDERER_TERMINATE_REQUESTED"' "RENDERER_TERMINATE_REQUESTED (terminate_renderer)"
+expect "m2-terminate.txt" '"didCrash":false' "terminate path reports didCrash=false"
+expect "m2-crash-guard.txt" '"event":"CRASH_GUARD_TRIPPED"' "CRASH_GUARD_TRIPPED (3rd trigger in window)"
+expect "m2-restore.txt" '"event":"RESTORE_APPLIED"' "RESTORE_APPLIED after am kill + cold start"
+expect "m2-fullscreen.txt" '"event":"FULLSCREEN_SHOW"' "FULLSCREEN_SHOW (local page)"
+expect "m2-fullscreen.txt" '"event":"FULLSCREEN_HIDE"' "FULLSCREEN_HIDE (BACK)"
+if [ -s "$OUT/meminfo.txt" ]; then
+  echo "  PASS meminfo sampling wrote $OUT/meminfo.txt"
+else
+  echo "  FAIL meminfo sampling produced no output"
+  MISSES=$((MISSES + 1))
+fi
+
+echo ""
+if [ "$MISSES" -ne 0 ]; then
+  echo "== M2 run INCOMPLETE: $MISSES marker(s) missing. Artifacts in $OUT/ =="
+  exit 1
+fi
+echo "== M2 run complete, all markers found. Artifacts in $OUT/ =="
