@@ -241,6 +241,12 @@ private fun RestoreSessionDialog(
         SessionLog.log("RESTORE_OFFER_DISMISSED", jsonObject("via" to "back_key"))
         AppState.restoreOffer = null
     }
+    val restoreFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        // D-1: the dialog's initial focus lands on the Restore action so the
+        // first OK activates it (no focus fight with the Home content behind).
+        runCatching { restoreFocus.requestFocus() }
+    }
     Box(
         Modifier
             .fillMaxSize()
@@ -262,7 +268,7 @@ private fun RestoreSessionDialog(
                     color = LocalContentColor.current.copy(alpha = 0.85f),
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TvButton(onClick = onRestore) { Text("Restore") }
+                    TvButton(onClick = onRestore, focusRequester = restoreFocus) { Text("Restore") }
                     TvButton(onClick = onStartFresh) { Text("Start fresh") }
                 }
             }

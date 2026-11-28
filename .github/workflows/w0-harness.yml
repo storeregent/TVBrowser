@@ -183,10 +183,13 @@ jobs:
           A7T="[a7] $(tail -c 300 acceptance-out/a7-back.txt 2>/dev/null | tr '\n' ' ')"
           B1T="[b1] $(tail -c 300 acceptance-out-m2/b1-tab-open.txt 2>/dev/null | tr '\n' ' ')"
           B8T="[b8] $(tail -c 300 acceptance-out-m2/b8-fullscreen.txt 2>/dev/null | tr '\n' ' ')"
+          B6T="[b6] $(tail -c 400 acceptance-out-m2/b6-none.txt 2>/dev/null | tr '\n' ' ')"
+          B7T="[b7] $(tail -c 400 acceptance-out-m2/b7-restored.txt 2>/dev/null | tr '\n' ' ')"
           HK="[hooks] $(tail -c 700 acceptance-out-m2/hooks.log 2>/dev/null | tr '\n' ' ')"
           CR="[m2-crashbuf] $(head -c 300 acceptance-out-m2/crash-buffer.txt 2>/dev/null | tr '\n' ' ')"
           echo "::error::$A7T $B1T"
           echo "::error::$B8T $CR"
+          echo "::error::$B6T $B7T"
           echo "::error::$HK"
 
       - name: Publish check summary

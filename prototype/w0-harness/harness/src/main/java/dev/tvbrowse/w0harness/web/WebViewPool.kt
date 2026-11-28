@@ -443,7 +443,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
     fun setStandbyMode(mode: StandbyMode, trigger: String) {
         manager.standbyMode = mode
         SessionLog.log("STANDBY_MODE_SET", jsonObject("mode" to mode.id, "trigger" to trigger))
-        evictToLiveSet("standby_mode_$mode")
+        evictToLiveSet("standby_mode_${mode.id}")
         updateHudCounts()
         persistTabState("standby_mode")
     }
@@ -681,7 +681,12 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
         }
         SessionLog.log(
             "RESTORE_APPLIED",
-            jsonObject("tabs" to manager.tabCount, "activeTabId" to manager.activeTabId),
+            jsonObject(
+                "tabs" to manager.tabCount,
+                "activeTabId" to manager.activeTabId,
+                "url" to loaded.activeUrl,
+                "savedPid" to loaded.savedPid,
+            ),
         )
         AppState.restoreOffer = null
         manager.activeTabId?.let { rebuildTab(it, reason = "session_restore") }
