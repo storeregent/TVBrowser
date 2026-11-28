@@ -1,5 +1,7 @@
 # Handoff — W0 Harness M2 (PR #12) → Backup Android agent
 
+> **STATUS 2026-11-29: NOT EXECUTED.** The Primary kept working and reached a green PR run at `142a3d4` (run 46199465635: build + emulator, `run-m2-rc=0`), so no takeover happened. That green run is **one success after 15 consecutive failures**, and the restore step only passed through its fallback ("tap did not restore; trying OK key"). **R1/R2 (deterministic `restore_session` hook) are still open** as a small follow-up (M2.2), owned by whichever Android agent the founder assigns. The rest of this note is kept for reference.
+
 | Field | Value |
 |---|---|
 | Written by | Lead Orchestrator, 2026-11-28, under `prototype/BACKUP_AGENT_PROTOCOL.md` |
