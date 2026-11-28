@@ -52,6 +52,15 @@ object AdbExtras {
     const val KEY_VALUE = "w0h.value"
     const val KEY_LOCKED = "w0h.locked"
 
+    /**
+     * Action of the dynamic in-process hook receiver (M2). Warm `am start` on
+     * the live singleTask task does NOT reach the app (the system reports the
+     * intent "delivered to currently running top-most instance" without ever
+     * invoking onNewIntent), so adb-driven M2 triggers that must hit the SAME
+     * live process (crash-loop guard chains) are delivered via `am broadcast`.
+     */
+    const val BROADCAST_ACTION = "dev.tvbrowse.w0harness.ADB_HOOK"
+
     fun parse(extras: Map<String, String?>): AdbLaunchCommands {
         val ignored = mutableListOf<String>()
 

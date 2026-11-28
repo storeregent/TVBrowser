@@ -98,37 +98,54 @@ fresh_start() {
   adb shell am start -n "$ACTIVITY" >/dev/null 2>&1 || true
 }
 
-# Hook delivery WITHOUT force-stop: the live singleTask browser receives it as
-# onNewIntent (this also verifies the M2 relaunch path). The am start output is
-# captured so a failed delivery is visible in the evidence bundle.
-hook_live() {
-  { echo "== hook $(date -u +%H:%M:%S) am start $* =="; adb shell am start -n "$ACTIVITY" "$@" 2>&1; } >> "$OUT/hook-am-start.log" || true
+# In-process hook delivery: a dynamic exported receiver in the LIVE browser
+# activity accepts `am broadcast -a dev.tvbrowse.w0harness.ADB_HOOK`. A warm
+# `am start` does NOT deliver on this setup (the system reports the intent as
+# "delivered to the currently running top-most instance" without ever invoking
+# onNewIntent — verified on the API 34 TV emulator; the app logs nothing), and
+# the M2 trigger chains (crash-loop guard window) need repeated triggers inside
+# the SAME live process anyway. Launch-hook delivery (extras on a COLD
+# `am start`, the proven M1.1 A5 path) is exercised separately in B1.
+hook() {
+  { echo "== hook $(date -u +%H:%M:%S) broadcast $* =="; adb shell am broadcast -a dev.tvbrowse.w0harness.ADB_HOOK "$@" 2>&1; } >> "$OUT/hooks.log" || true
 }
 
 note "# M2 emulator acceptance (B1-B8)" ; note ""
 note "Package: $PKG · $(date -u +%Y-%m-%dT%H:%M:%SZ) · API level: $(adb shell getprop ro.build.version.sdk | tr -d '\r')"
 note ""
 
-# ================================================================ B1: tab_open hook
-fresh_start
-sleep 3 # let the cold start settle: an am start fired INTO the launch is dropped
-{ echo "== hook $(date -u +%H:%M:%S) am start B1 =="; adb shell am start -n "$ACTIVITY" -e w0h.action open_tab -e w0h.url "https://example.com/" 2>&1; } >> "$OUT/hook-am-start.log" || true
+# ================================================================ B1: tab_open launch hook (COLD am start)
+# Cold delivery is the proven launch-hook path (same as the M1.1 A5 hooks).
+reset_state
+sleep 1
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -n "$ACTIVITY" -e w0h.action open_tab -e w0h.url "https://example.com/" >/dev/null 2>&1 || true
 sleep 9
 logcat_dump "$OUT/b1-tab-open.txt"
 grep -q '"event":"TAB_OPENED"' "$OUT/b1-tab-open.txt" && grep -q '"url":"https://example.com/"' "$OUT/b1-tab-open.txt"
-check "B1" "am start -e w0h.action open_tab -e w0h.url -> TAB_OPENED + URL on the app stack" $?
+check "B1" "cold am start -e w0h.action open_tab -e w0h.url -> TAB_OPENED + URL on the app stack" $?
 
-# ================================================================ B2: switch_tab hook + switch latency (live relaunch = onNewIntent)
-hook_live -e w0h.action switch_tab -e w0h.value 1
+# ================================================================ B2: switch_tab + switch latency (in-process broadcast)
+fresh_start
+sleep 3
+hook -e w0h.action open_tab -e w0h.url "https://example.com/"
+sleep 6
+hook -e w0h.action open_tab -e w0h.url "https://www.wikipedia.org/"
+sleep 6
+hook -e w0h.action switch_tab -e w0h.value 1
 sleep 8
 logcat_dump "$OUT/b2-tab-switch.txt"
 grep -q '"event":"TAB_SWITCH"' "$OUT/b2-tab-switch.txt"
-check "B2a" "am start -e w0h.action switch_tab -e w0h.value 1 -> TAB_SWITCH (onNewIntent delivery)" $?
+check "B2a" "switch_tab broadcast -> TAB_SWITCH (in-process delivery)" $?
 grep -q '"event":"TAB_SWITCH_COMPLETE"' "$OUT/b2-tab-switch.txt"
 check "B2b" "switch latency measured (TAB_SWITCH_COMPLETE with latencyMs)" $?
 
 # ================================================================ B3: renderer crash trigger (chrome://crash, didCrash()==true)
-hook_live -e w0h.action crash_active
+fresh_start
+sleep 3
+hook -e w0h.action open_tab -e w0h.url "https://example.com/"
+sleep 6
+hook -e w0h.action crash_active
 sleep 10
 logcat_dump "$OUT/b3-crash.txt"
 grep -q '"event":"RENDER_PROCESS_GONE"' "$OUT/b3-crash.txt" && grep -q '"didCrash":true' "$OUT/b3-crash.txt"
@@ -137,23 +154,30 @@ grep -q '"event":"RECOVERY_COMPLETE"' "$OUT/b3-crash.txt"
 check "B3b" "recovery recreated the tab from stored state (RECOVERY_COMPLETE)" $?
 
 # ================================================================ B4: renderer terminate trigger (didCrash()==false)
-hook_live -e w0h.action terminate_renderer
+fresh_start
+sleep 3
+hook -e w0h.action open_tab -e w0h.url "https://example.com/"
+sleep 6
+hook -e w0h.action terminate_renderer
+sleep 10
+hook -e w0h.action terminate_renderer
 sleep 10
 logcat_dump "$OUT/b4-terminate.txt"
 grep -q '"event":"RENDERER_TERMINATE_REQUESTED"' "$OUT/b4-terminate.txt"
 check "B4a" "terminate_renderer -> RENDERER_TERMINATE_REQUESTED (WEB_VIEW_RENDERER_TERMINATE supported)" $?
 grep -q '"event":"RENDER_PROCESS_GONE"' "$OUT/b4-terminate.txt" && grep -q '"didCrash":false' "$OUT/b4-terminate.txt"
 check "B4b" "terminate -> RENDER_PROCESS_GONE with didCrash=false + RECOVERY_COMPLETE" $?
-grep -q '"event":"RECOVERY_COMPLETE"' "$OUT/b4-terminate.txt"
-check "B4c" "second recovery inside the guard window still RECOVERs" $?
+RC_COUNT=$(grep -c '"event":"RECOVERY_COMPLETE"' "$OUT/b4-terminate.txt" 2>/dev/null || echo 0)
+[ "${RC_COUNT:-0}" -ge 2 ]
+check "B4c" "two terminates in the same process -> 2 recoveries inside the guard window" $?
 
-# ================================================================ B5: crash-loop guard trips on the 3rd crash (fresh process, empty guard)
+# ================================================================ B5: crash-loop guard trips on the 3rd crash (same live process)
 fresh_start
 sleep 3
-hook_live -e w0h.action open_tab -e w0h.url "https://example.com/"
-sleep 7
+hook -e w0h.action open_tab -e w0h.url "https://example.com/"
+sleep 6
 for i in 1 2 3; do
-  hook_live -e w0h.action crash_active
+  hook -e w0h.action crash_active
   sleep 8
 done
 logcat_dump "$OUT/b5-crash-guard.txt"
@@ -168,19 +192,19 @@ shot b5_guard_page
 # ================================================================ B6: standby mode hook + live accounting
 fresh_start
 sleep 3
-hook_live -e w0h.action set_standby -e w0h.value mru
+hook -e w0h.action set_standby -e w0h.value mru
 sleep 4
 logcat_dump "$OUT/b6-standby.txt"
 grep -q '"event":"STANDBY_MODE_SET"' "$OUT/b6-standby.txt" && grep -q '"mode":"mru"' "$OUT/b6-standby.txt"
 check "B6a" "set_standby mru -> STANDBY_MODE_SET mode=mru" $?
-hook_live -e w0h.action open_tab -e w0h.url "https://example.com/"
+hook -e w0h.action open_tab -e w0h.url "https://example.com/"
 sleep 6
-hook_live -e w0h.action open_tab -e w0h.url "https://www.wikipedia.org/"
+hook -e w0h.action open_tab -e w0h.url "https://www.wikipedia.org/"
 sleep 8
 logcat_dump "$OUT/b6-mru-live.txt"
 grep -q '"event":"WEBVIEW_CREATED"' "$OUT/b6-mru-live.txt" && grep -q '"liveInstances":2' "$OUT/b6-mru-live.txt"
 check "B6b" "MRU standby keeps 2 live WebViews (WEBVIEW_CREATED liveInstances=2)" $?
-hook_live -e w0h.action set_standby -e w0h.value none
+hook -e w0h.action set_standby -e w0h.value none
 sleep 6
 logcat_dump "$OUT/b6-none.txt"
 grep -q '"event":"WEBVIEW_DESTROY"' "$OUT/b6-none.txt" && grep -q '"reason":"standby_mode_none"' "$OUT/b6-none.txt"
@@ -189,7 +213,7 @@ check "B6c" "set_standby none evicts the standby instance (WEBVIEW_DESTROY reaso
 # ================================================================ B7: session restore after process death (am kill)
 fresh_start
 sleep 3
-hook_live -e w0h.action open_tab -e w0h.url "https://example.com/"
+hook -e w0h.action open_tab -e w0h.url "https://example.com/"
 sleep 8
 adb shell input keyevent 3 >/dev/null 2>&1 || true # HOME -> background (onStop persists + pauseTimers)
 sleep 3
@@ -206,14 +230,14 @@ dumpui b7_restore_offer
 grep -q "Restore session?" "$OUT/b7_restore_offer.xml" 2>/dev/null
 check "B7b" "cold start offers Restore session (dialog on Home)" $?
 shot b7_restore_offer
-adb shell input keyevent 23 >/dev/null 2>&1 || true # OK on Restore
+adb shell input keyevent 23 >/dev/null 2>&1 || true # OK on Restore (initial focus = Restore button)
 sleep 10
 logcat_dump "$OUT/b7-restored.txt"
 grep -q '"event":"RESTORE_APPLIED"' "$OUT/b7-restored.txt" && grep -q '"url":"https://example.com/"' "$OUT/b7-restored.txt"
 check "B7c" "Restore -> RESTORE_APPLIED and the active tab reloads example.com" $?
 
 # ================================================================ B8: fullscreen container (D-gap-09) via the local page
-hook_live -e w0h.url "https://appassets.androidplatform.net/assets/m2-fullscreen.html"
+hook -e w0h.action open_tab -e w0h.url "https://appassets.androidplatform.net/assets/m2-fullscreen.html"
 sleep 9
 adb shell input keyevent 82 >/dev/null 2>&1 || true # MENU hides HUD, focuses the page
 sleep 2

@@ -1,7 +1,9 @@
 package dev.tvbrowse.w0harness
 
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.res.Configuration
 import android.hardware.display.DisplayManager
 import android.hardware.input.InputManager
@@ -89,6 +91,7 @@ abstract class BrowserActivityBase : ComponentActivity() {
         )
         registerInputAndDisplayListeners()
         setupContent()
+        registerHookReceiver() // M2: in-process adb hook delivery (see hookReceiver)
         applyAdbLaunchCommands()
         offerRestoreIfAppropriate()
     }
@@ -100,6 +103,11 @@ abstract class BrowserActivityBase : ComponentActivity() {
         )
         inputManager?.unregisterInputDeviceListener(inputListener)
         displayManager?.unregisterDisplayListener(displayListener)
+        try {
+            unregisterReceiver(hookReceiver)
+        } catch (_: Exception) {
+            // never registered / already unregistered
+        }
         pool.destroyAll("activity_destroyed")
         super.onDestroy()
     }
@@ -251,18 +259,55 @@ abstract class BrowserActivityBase : ComponentActivity() {
 
     private fun applyAdbLaunchCommands() {
         launchHadAdbHooks = false
-        val extras: Map<String, String?> = mapOf(
-            AdbExtras.KEY_URL to intent.getStringExtra(AdbExtras.KEY_URL),
-            AdbExtras.KEY_SCREEN to intent.getStringExtra(AdbExtras.KEY_SCREEN),
-            AdbExtras.KEY_ACTION to intent.getStringExtra(AdbExtras.KEY_ACTION),
-            AdbExtras.KEY_LABEL to intent.getStringExtra(AdbExtras.KEY_LABEL),
-            AdbExtras.KEY_VALUE to intent.getStringExtra(AdbExtras.KEY_VALUE),
-            AdbExtras.KEY_LOCKED to (intent.getStringExtra(AdbExtras.KEY_LOCKED)
-                ?: intent.extras?.get(AdbExtras.KEY_LOCKED)?.toString()),
-        )
-        val adb = AdbExtras.parse(extras)
+        val adb = AdbExtras.parse(adbExtrasMap(intent))
         if (!adb.hasAny) return
         launchHadAdbHooks = true
+        dispatchAdbLaunchCommands(adb, stage = "browser")
+    }
+
+    /**
+     * M2: in-process adb hook delivery. Warm `am start` on the live singleTask
+     * task is routed to the running task WITHOUT invoking onNewIntent (the
+     * system reports "intent has been delivered to currently running top-most
+     * instance" and the app never sees it — verified on the API 34 TV emulator).
+     * Trigger chains that must hit the SAME live process (crash-loop guard
+     * window, switch latency) therefore arrive via `am broadcast` to this
+     * exported dynamic receiver; it dispatches the exact same extras surface as
+     * the launch hooks (`w0h.action` / `w0h.url` / `w0h.value` / ...).
+     */
+    private val hookReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val adb = AdbExtras.parse(adbExtrasMap(intent))
+            if (!adb.hasAny) return
+            SessionLog.log(
+                "ADB_BROADCAST",
+                jsonObject("action" to adb.action?.name, "url" to adb.url, "value" to adb.value),
+            )
+            dispatchAdbLaunchCommands(adb, stage = "broadcast")
+        }
+    }
+
+    private fun registerHookReceiver() {
+        val filter = IntentFilter(AdbExtras.BROADCAST_ACTION)
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(hookReceiver, filter, Context.RECEIVER_EXPORTED)
+        } else {
+            @Suppress("UnspecifiedRegisterReceiverFlag")
+            registerReceiver(hookReceiver, filter)
+        }
+    }
+
+    private fun adbExtrasMap(intent: Intent): Map<String, String?> = mapOf(
+        AdbExtras.KEY_URL to intent.getStringExtra(AdbExtras.KEY_URL),
+        AdbExtras.KEY_SCREEN to intent.getStringExtra(AdbExtras.KEY_SCREEN),
+        AdbExtras.KEY_ACTION to intent.getStringExtra(AdbExtras.KEY_ACTION),
+        AdbExtras.KEY_LABEL to intent.getStringExtra(AdbExtras.KEY_LABEL),
+        AdbExtras.KEY_VALUE to intent.getStringExtra(AdbExtras.KEY_VALUE),
+        AdbExtras.KEY_LOCKED to (intent.getStringExtra(AdbExtras.KEY_LOCKED)
+            ?: intent.extras?.get(AdbExtras.KEY_LOCKED)?.toString()),
+    )
+
+    private fun dispatchAdbLaunchCommands(adb: AdbExtras.AdbLaunchCommands, stage: String) {
         SessionLog.log(
             "ADB_HOOKS",
             jsonObject(
@@ -271,7 +316,7 @@ abstract class BrowserActivityBase : ComponentActivity() {
                 "action" to adb.action?.name,
                 "label" to adb.label,
                 "ignored" to adb.ignored,
-                "stage" to "browser",
+                "stage" to stage,
             ),
         )
 
