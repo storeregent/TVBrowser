@@ -180,11 +180,14 @@ jobs:
           M2S="$(grep -E '^- \[' acceptance-out-m2/SUMMARY.md 2>/dev/null | tr '\n' '|' | head -c 1400)"
           echo "::error::[M1.1-summary] ${M1S:-MISSING}"
           echo "::error::[M2-summary] ${M2S:-MISSING}"
-          A7T="[a7] $(tail -c 400 acceptance-out/a7-back.txt 2>/dev/null | tr '\n' ' ')"
-          B1T="[b1] $(tail -c 400 acceptance-out-m2/b1-tab-open.txt 2>/dev/null | tr '\n' ' ')"
-          CR="[m2-crashbuf] $(head -c 400 acceptance-out-m2/crash-buffer.txt 2>/dev/null | tr '\n' ' ')"
+          A7T="[a7] $(tail -c 300 acceptance-out/a7-back.txt 2>/dev/null | tr '\n' ' ')"
+          B1T="[b1] $(tail -c 300 acceptance-out-m2/b1-tab-open.txt 2>/dev/null | tr '\n' ' ')"
+          B8T="[b8] $(tail -c 300 acceptance-out-m2/b8-fullscreen.txt 2>/dev/null | tr '\n' ' ')"
+          HK="[hooks] $(tail -c 700 acceptance-out-m2/hook-am-start.log 2>/dev/null | tr '\n' ' ')"
+          CR="[m2-crashbuf] $(head -c 300 acceptance-out-m2/crash-buffer.txt 2>/dev/null | tr '\n' ' ')"
           echo "::error::$A7T $B1T"
-          echo "::error::$CR"
+          echo "::error::$B8T $CR"
+          echo "::error::$HK"
 
       - name: Publish check summary
         if: always()
