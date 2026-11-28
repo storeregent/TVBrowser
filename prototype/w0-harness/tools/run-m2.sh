@@ -118,6 +118,12 @@ if adb shell pidof "$APP_ID" 2>/dev/null | tr -d '\r' | grep -q .; then
     sleep 2
   fi
 fi
+# am kill does NOT remove the task record (force-stop does): without this, the
+# plain cold start matches the task's baseIntent and RE-DELIVERS the previous
+# open_tab extras, which trips the restore-offer launch gate (observed on the
+# API 34 emulator: RESTORE_OFFER_SUPPRESSED "launch gate" + browser screen).
+adb shell am force-stop "$APP_ID" >/dev/null 2>&1 || true
+sleep 1
 adb shell cat "$STATE" > "$OUT/state-before-restore.txt" 2>/dev/null || true
 echo "::notice::run-m2 restore pre-start: pidof=[$(adb shell pidof "$APP_ID" 2>/dev/null | tr -d '\r' | tr '\n' ' ')] notes=[$(head -c 150 "$OUT/run-m2-notes.txt" 2>/dev/null | tr '\n' ' ')] state-head=[$(head -c 150 "$OUT/state-before-restore.txt" 2>/dev/null | tr '\n' ' ')]"
 adb logcat -c >/dev/null 2>&1 || true   # B's session alone in the buffer (crash-chain logs would otherwise rotate it out)
