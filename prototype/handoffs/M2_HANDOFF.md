@@ -50,6 +50,8 @@
 
 ## 3. Prompt for the Backup agent (founder copies this into a new session)
 
+> **If PR #12 is already merged into `main`** (founder's choice, 2026-11-29), skip the `git fetch … && git merge` step because your `main`-based branch already contains `142a3d4`. Title the new PR **"W0 harness M2.2 (backup takeover of #12)"**. Everything else stays the same.
+
 ```
 You are the BACKUP Android Engineer agent for storeregent/TVBrowser (W0 harness).
 Read first, in order: AGENTS.md, prototype/BACKUP_AGENT_PROTOCOL.md, prototype/HARNESS_BRIEF.md,
