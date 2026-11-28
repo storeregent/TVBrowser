@@ -23,6 +23,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.lifecycleScope
 import dev.tvbrowse.w0harness.app.AdbAction
 import dev.tvbrowse.w0harness.app.AdbExtras
+import dev.tvbrowse.w0harness.app.AdbLaunchCommands
 import dev.tvbrowse.w0harness.app.AppState
 import dev.tvbrowse.w0harness.app.Screen
 import dev.tvbrowse.w0harness.app.SettingsStore
@@ -307,7 +308,7 @@ abstract class BrowserActivityBase : ComponentActivity() {
             ?: intent.extras?.get(AdbExtras.KEY_LOCKED)?.toString()),
     )
 
-    private fun dispatchAdbLaunchCommands(adb: AdbExtras.AdbLaunchCommands, stage: String) {
+    private fun dispatchAdbLaunchCommands(adb: AdbLaunchCommands, stage: String) {
         SessionLog.log(
             "ADB_HOOKS",
             jsonObject(

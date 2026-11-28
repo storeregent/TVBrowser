@@ -1,15 +1,18 @@
-# TVBrowse W0 Harness (M1)
+# TVBrowse W0 Harness (M1 / M2)
 
 A **throwaway validation harness** for the TVBrowse W0 protocols. It is **not** the
 TVBrowse product, not an MVP, and not the start of W1. Nothing in this folder may
 be copied into `app/` without a separate founder decision after gate D-4
 (`prototype/HARNESS_BRIEF.md`).
 
-**This is the M1 build.** M1 exists so the founder can start device work early:
-basic single-WebView browsing with a D-pad HUD, device diagnostics, session
-logging/export, the crash-exit detector and the WebView guard. The tab manager,
-renderer-recovery triggers, popup lab, service-worker probe and cursor mode are
-**M2/M3** and are shown as disabled placeholders in the UI.
+**This is the M2 build (v0.2.0-m2).** M1/M1.1 exist so the founder can start
+device work early: basic single-WebView browsing with a D-pad HUD, device
+diagnostics, session logging/export, the crash-exit detector and the WebView
+guard. M2 adds the §5.3 tab manager (≤10 tabs, ≤2 live, standby modes,
+switch-latency logging), the §5.4 renderer-recovery triggers with the
+crash-loop guard, §5.5 session restore, the fullscreen custom-view container
+(§5.2) and the H-6 benchmark build (F-H5 approved). Popup lab, service-worker
+probe and cursor mode remain **M3** placeholders.
 
 ---
 
@@ -106,6 +109,41 @@ adb shell am start -n dev.tvbrowse.w0harness/.EntryActivity --ez w0h.locked fals
 adb shell am start -n dev.tvbrowse.w0harness/.EntryActivity --ez w0h.locked true    # Locked (default)
 ```
 
+### 2.4.1 M2 adb hooks (v0.2.0-m2)
+
+M2 adds tab/crash/standby triggers. They exist in two delivery channels:
+
+* **Launch hooks** — the extras below on a **cold** `am start` (force-stop
+  first). Verified path: on the API 34 TV emulator a warm `am start` against
+  the live `singleTask` task is silently swallowed by the system (it reports
+  "intent has been delivered to currently running top-most instance" and the
+  app receives nothing), so warm-launch hooks are NOT reliable.
+* **In-process broadcast hooks** — `adb shell am broadcast -a
+  dev.tvbrowse.w0harness.ADB_HOOK` with the same extras. The live browser
+  activity registers an exported dynamic receiver, so repeated triggers hit
+  the SAME process — required for the crash-loop guard window and the
+  switch-latency measurement. The receiver exists only while the activity is
+  alive; deliver via cold `am start` first if the app is not running.
+
+| Extra | Effect (M2) |
+|---|---|
+| `-e w0h.action open_tab -e w0h.url <url>` | Open a new tab (≤10), switch to it; logs `TAB_OPENED` |
+| `-e w0h.action switch_tab -e w0h.value <n>` | Switch to tab id n; logs `TAB_SWITCH` + `TAB_SWITCH_COMPLETE {latencyMs,completedBy,restoredVia}` |
+| `-e w0h.action crash_active` | Load `chrome://crash` in the active tab → real renderer crash → recovery (§5.4) |
+| `-e w0h.action terminate_renderer` | `WebViewRenderProcess.terminate()` on the active renderer → clean `RENDER_PROCESS_GONE didCrash=false` |
+| `-e w0h.action set_standby -e w0h.value prewarm\|mru\|none` | Set the standby mode (§5.3); logs `STANDBY_MODE_SET` |
+| `-e w0h.screen tabs` | Open the Tabs screen (list, switch-on-enter, live counts) |
+
+```bash
+# Cold-start launch hook: open a tab
+adb shell am force-stop dev.tvbrowse.w0harness
+adb shell am start -n dev.tvbrowse.w0harness/.EntryActivity -e w0h.action open_tab -e w0h.url "https://example.com/"
+
+# In-process broadcast hooks: crash the active renderer three times (guard trips on the 3rd)
+adb shell am broadcast -a dev.tvbrowse.w0harness.ADB_HOOK -e w0h.action crash_active   # x3
+adb shell am broadcast -a dev.tvbrowse.w0harness.ADB_HOOK -e w0h.action set_standby -e w0h.value mru
+```
+
 **`tools/run-m1.sh`** runs the full M1 sequence non-interactively where
 possible (device props → 5× cold start → Device Info export → open each bundled
 test URL → Export all → pull logs):
@@ -183,6 +221,7 @@ tools/logcat.sh
 | `pull-logs.sh [appId]` | Pulls the `w0logs/` directory (pass `dev.tvbrowse.w0harness.alt` for the alt flavor) |
 | `device-props.sh` | `getprop ro.config.low_ram`, `ro.product.cpu.abilist`, `ro.build.fingerprint`, `ps -A | grep -i sandboxed` (T-01 cross-check) |
 | `meminfo.sh <interval_s> <count>` | Samples `dumpsys meminfo` for the **host PID and every renderer PID** with timestamps (corrected P3 method; used from M2 on) |
+| `run-m2.sh [appId]` | Full M2 scenario driver: standby-mode sweeps, crash-recovery chains, tab-open/switch loops + `meminfo.sh` sampling; pulls evidence into `./m2-run-<timestamp>/` |
 
 ---
 
@@ -216,7 +255,7 @@ M1.1 behaviour (platform default; HARNESS_BRIEF does not override it):
   `BACK_DISPATCH` line appears for that press (the `KEY_EVENT` line still
   shows the key), which is the observable difference between the flavors.
 
-## 6. Session log events (M1 / M1.1)
+## 6. Session log events (M1 / M1.1 / M2)
 
 `SESSION_HEADER`, `APP_START`, `ENTRY_ROUTE`, `ACTIVITY_CREATE/DESTROY`,
 `ACTIVITY_STOP` (log flush), `LIFECYCLE`, `CONFIGURATION_CHANGED` (field diff),
@@ -234,6 +273,22 @@ M1.1 behaviour (platform default; HARNESS_BRIEF does not override it):
 `ADB_HOOKS` (D-5, parsed extras), `ADB_SCREEN_OPENED`, `NAV_REQUEST`
 (`source=adb`), `NAV_REQUEST_IGNORED`, `ADB_ACTION_RESULT`, `APP_STOP`,
 `UNCAUGHT_EXCEPTION` (crash handler, with a bounded log flush).
+
+M2 additions (v0.2.0-m2): `TAB_OPENED`, `TAB_CLOSE`, `TAB_SWITCH`
+(fromTab/toTab/trigger), `TAB_SWITCH_COMPLETE` (`latencyMs`, `completedBy`
+`visual_state_callback|page_finished|timeout_fallback`, `restoredVia`
+`live|bundle`), `TAB_LIMIT_REACHED`, `WEBVIEW_CREATED/WEBVIEW_DESTROY`
+(now with `liveInstances` and M2 `reason`s incl. `standby_mode_none`,
+`evicted_mru`, `crash_recovery`), `STANDBY_MODE_SET`, `RENDER_PROCESS_GONE`
+(unchanged shape), `RENDERER_TERMINATE_REQUESTED`, `RECOVERY_STARTED`,
+`RECOVERY_COMPLETE`, `CRASH_RECOVERY_COUNT` (guard window status),
+`CRASH_GUARD_TRIPPED`, `CRASH_GUARD_RESET`, `SESSION_SAVED` (per top-level
+nav: `savedAtMs`, `savedPid`, `trigger`, `payloadBytes`), `RESTORE_OFFER_SHOWN`,
+`RESTORE_OFFER_SUPPRESSED` (`reason`: `saved by this process` / `launch gate`),
+`RESTORE_OFFER_DISMISSED` (`via`), `RESTORE_APPLIED`, `SESSION_RESTORE_BUNDLE`
+(`bundleApproxBytes`), `FULLSCREEN_SHOW`, `FULLSCREEN_HIDE`,
+`STACK_NAV` (app-owned back/forward walk), `ADB_BROADCAST` (M2 in-process
+hook receipt).
 
 ---
 
@@ -259,7 +314,15 @@ Pinned in `gradle/libs.versions.toml` (checked against official release pages on
 | JUnit | 4.13.2 (JVM unit tests only) | |
 
 **Toolchain:** JDK 17 · minSdk 26 · targetSdk/compileSdk **36** · no native code
-(no ABI/16 KB-page issues) · debug builds only (CI builds no release).
+(no ABI/16 KB-page issues) · `versionCode 3` / `versionName 0.2.0-m2`.
+
+**Build types (since M2):** `standardDebug`/`altDebug` (default) plus the
+**H-6 benchmark build** — `benchmarkStandardRelease`/`benchmarkAltRelease`
+artifacts from the `.bench` build type (founder-approved as **F-H5**,
+2026-11-28): `initWith release`, R8 minify on, `profileable` in the manifest
+(macrosquad-style memory sampling without root), `versionNameSuffix .bench`,
+CI debug-signing so it installs next to the debug APK. The `.bench` APKs are
+**CI artifacts only** (`w0-harness-bench-<short-sha>`), never shipped.
 
 ---
 
@@ -273,7 +336,8 @@ Pinned in `gradle/libs.versions.toml` (checked against official release pages on
   (single thread, timestamps at call time, bounded flush on stop/export/crash),
   D-5 adb hooks + `tools/run-m1.sh`, D-6 empty-Go no-op, D-7 `BACK_DISPATCH`
   logging (see §5.1), H-7 README APK names + in-app multiprocess/renderer-PID.
-  H-6 (benchmark build) is **skipped** — founder decision F-H5 pending.
+  The H-6 benchmark build (skipped in M1.1 while F-H5 was pending) shipped in
+  M2 — see §7.
 * Emulator evidence for the D-fixes is produced by CI: the `emulator-acceptance`
   job boots an API 34 TV image (system-images;android-34;android-tv;x86), runs
   `tools/emulator-m1.1-checks.sh` (A1-A8) and uploads screenshots, UI dumps and
@@ -294,16 +358,102 @@ Pinned in `gradle/libs.versions.toml` (checked against official release pages on
   | onPrimary on primary (primary-filled states) | `#FFFFFF` on `#1B5FD9` | 5.70:1 | PASS |
   | onSurface on surfaceRaised (button labels, unfocused) | `#E6EDF5` on `#1D2733` | 12.80:1 | PASS |
   | mutedText on surfaceRaised (muted button labels) | `#9AA5B4` on `#1D2733` | 6.05:1 | PASS |
-* **M2/M3 features are absent by design:** 2-live tab pool + standby modes,
-  renderer-recovery triggers (`chrome://crash`), session restore, fullscreen
-  video container, popup lab, service-worker probe/blocklist, Safe Browsing
-  lab, cursor mode. The Tests screen lists them as disabled placeholders.
-* `onRenderProcessGone` does **minimal** cleanup in M1 (log, destroy, error
-  screen); recreating from stored tab state + crash-loop guard is M2.
-* The HUD "Tabs 1/10" is a live-count display for the single M1 tab; the tab
-  manager (M2) replaces it.
+* **M3 features are absent by design:** popup lab, service-worker
+  probe/blocklist, Safe Browsing lab, cursor mode. The Tests screen lists them
+  as disabled placeholders.
+* M2 features (tab pool, recovery triggers, session restore, fullscreen
+  container) are in this build — see §9.
 * All device behaviour above is **NOT TESTED** until the founder runs it on
   real hardware; CI success is not device testing (brief §1.7).
 * Zero-initiated-traffic guarantee: the Home screen is a Compose screen (not a
   web page), no analytics/telemetry exists, `WebView.MetricsOptOut` is set, and
   pages load only when the tester opens them.
+
+---
+
+## 9. M2 additions (v0.2.0-m2, brief §5.2–§5.5 + H-6)
+
+### 9.1 Tab manager (§5.3)
+
+* `TabState` is a serialisable snapshot `{id, urlStack, index, scrollY, title}`;
+  the stack dedupes consecutive pushes of the same top URL.
+* `TabManager` enforces **≤10 tabs** (`TAB_LIMIT_REACHED`) and **≤2 live
+  WebViews** with an MRU live set. Switching to an evicted tab re-creates it
+  from its saved `Bundle` (`restoredVia=bundle`) or re-attaches a live one
+  (`restoredVia=live`); evicted tabs keep their bundle in memory.
+* **Standby modes** (Settings + adb `set_standby`): `prewarm` (default — one
+  detached blank WebView kept ready), `mru` (keep the prewarmed instance and
+  evict the least-recently-used tab beyond 2 live), `none` (no standby
+  instance; `WEBVIEW_DESTROY reason=standby_mode_none` on switch). T-05's
+  three modes are therefore all exercisable from the Settings screen.
+* **Switch-latency logging (T-05/P-x support):** every switch logs
+  `TAB_SWITCH_COMPLETE {latencyMs, completedBy, restoredVia}` where
+  `completedBy` is `visual_state_callback` (`postVisualStateCallback`),
+  `page_finished` (`onPageFinished` fallback) or `timeout_fallback` (3 s cap).
+* HUD shows live accounting (`Tabs n/10 · k live`); the Tabs screen lists all
+  tabs with focus-follows-selection (switch on enter, D-1-safe).
+
+### 9.2 Renderer crash recovery (§5.4)
+
+* `onRenderProcessGone` now destroys all affected live WebViews, recreates the
+  active tab from its stored state (`RECOVERY_STARTED` → `RECOVERY_COMPLETE`)
+  and returns `true` (app-owned recovery).
+* Two triggers are wired: `chrome://crash` (`didCrash=true`,
+  adb `crash_active`) and `WebViewRenderProcess.terminate()`
+  (`didCrash=false`, adb `terminate_renderer`), both from the Tests screen
+  and over adb.
+* **Crash-loop guard:** at most 2 recoveries per sliding window (default 60 s,
+  configurable in Settings). The 3rd crash trips the guard
+  (`CRASH_GUARD_TRIPPED`) and shows a D-pad-dismissible full-screen error page
+  instead of recovering again; the window resets via `CRASH_GUARD_RESET`.
+
+### 9.3 Session restore (§5.5)
+
+* Every top-level navigation persists the tab set as JSON
+  (`tabs-state.json` in the app-external files dir; `SESSION_SAVED` with
+  `savedAtMs`, `savedPid`, `trigger`, `payloadBytes`).
+* After an unexpected exit (`am kill` protocol, T-12), the next cold start
+  offers **"Restore session"** on Home (Restore / Start fresh / Back —
+  D-1-safe, initial focus on Restore). Accepting logs `RESTORE_APPLIED` and
+  reloads the active tab; the offer is suppressed when the save came from this
+  same process (`savedPid` guard) or when the launch carries adb hooks.
+* `saveState` Bundle size is logged (`SESSION_RESTORE_BUNDLE bundleApproxBytes`
+  via `Parcel.marshall`) so `TransactionTooLargeException` risk (T-24) is
+  measurable per tab.
+* App-owned back/forward walks log `STACK_NAV` lines (WebView
+  canGoBack/canGoForward divergence visible).
+
+### 9.4 Fullscreen custom-view container (§5.2)
+
+* `onShowCustomView`/`onHideCustomView` attach a dedicated `FrameLayout`
+  container **outside Compose** (on the activity's root view) in both activity
+  variants — `FULLSCREEN_SHOW`/`FULLSCREEN_HIDE` events; BACK exits
+  fullscreen first (§5.1 back order: `fullscreen_exit` → `webview_history` →
+  `screen_navigation` → `activity_finish`).
+* `assets/m2-fullscreen.html` is a bundled local page (asset origin
+  `https://appassets.androidplatform.net/assets/`, served by
+  `WebViewAssetLoader` — zero network traffic) that drives
+  `requestFullscreen()` from a D-pad-reachable button.
+
+### 9.5 Emulator evidence (B1–B8)
+
+CI boots the API 34 TV emulator, runs `tools/emulator-m2-checks.sh` (B1–B8)
+after the M1.1 A1–A8 suite, and uploads both evidence bundles as
+`w0-harness-emulator-m1.1-<short-sha>` (30-day retention):
+
+| Check | Scenario |
+|---|---|
+| B1 | cold `am start -e w0h.action open_tab -e w0h.url` → `TAB_OPENED` + URL on the app stack |
+| B2a/b | `switch_tab` broadcast → `TAB_SWITCH` + `TAB_SWITCH_COMPLETE {latencyMs}` |
+| B3a/b | `crash_active` (`chrome://crash`) → `RENDER_PROCESS_GONE didCrash=true` + `RECOVERY_COMPLETE` |
+| B4a–c | `terminate_renderer` ×2 → `RENDERER_TERMINATE_REQUESTED`, `didCrash=false`, 2 recoveries inside the guard window |
+| B5a/b | 3rd crash inside the window → `CRASH_GUARD_TRIPPED` + D-pad-dismissible guard page (uiautomator) |
+| B6a–c | `set_standby mru` → `STANDBY_MODE_SET`, 2 live WebViews; `none` → `WEBVIEW_DESTROY reason=standby_mode_none` |
+| B7a–c | HOME → `am kill` → cold start offers Restore → Restore → `RESTORE_APPLIED` + active tab reload |
+| B8a/b | bundled fullscreen page → `FULLSCREEN_SHOW`; BACK → `FULLSCREEN_HIDE` |
+
+It is **emulator evidence only** — no W0 test (T-xx/P-x) is marked PASS by it;
+device statuses come only from the founder's runs. The hook-delivery channel
+decision (cold `am start` + in-process broadcast receiver instead of warm
+`am start`) is documented in §2.4.1 and was forced by the emulator's system
+behaviour; it is flagged to the Lead in the M2 completion report.
