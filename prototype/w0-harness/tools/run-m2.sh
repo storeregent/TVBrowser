@@ -45,7 +45,7 @@ expect() { # expect <file> <grep-pattern> <label>
     echo "  PASS $3"
   else
     echo "  FAIL $3 (pattern '$2' missing from $OUT/$1)"
-    echo "::error::run-m2 [$1] pattern '$2' missing; tail: $(tail -c 250 "$OUT/$1" 2>/dev/null | tr '\n' ' ')"
+    echo "::error::run-m2 [$1] pattern '$2' missing; tail: $(tail -c 400 "$OUT/$1" 2>/dev/null | tr '\n' ' ')"
     MISSES=$((MISSES + 1))
   fi
 }
@@ -57,7 +57,7 @@ expect_at_least() { # expect_at_least <file> <grep-pattern> <min-count> <label>
     echo "  PASS $4 (found $N)"
   else
     echo "  FAIL $4 (found $N, need >= $3 of '$2' in $OUT/$1)"
-    echo "::error::run-m2 [$1] found $N (< $3) of '$2'; tail: $(tail -c 250 "$OUT/$1" 2>/dev/null | tr '\n' ' ')"
+    echo "::error::run-m2 [$1] found $N (< $3) of '$2'; tail: $(tail -c 400 "$OUT/$1" 2>/dev/null | tr '\n' ' ')"
     MISSES=$((MISSES + 1))
   fi
 }
@@ -106,8 +106,20 @@ adb shell input keyevent 3 >/dev/null 2>&1   # HOME -> background
 sleep 3
 adb shell am kill "$APP_ID" >/dev/null 2>&1 || true
 sleep 3
+if adb shell pidof "$APP_ID" 2>/dev/null | tr -d '\r' | grep -q .; then
+  echo "  (am kill left the process alive; retrying)" | tee "$OUT/run-m2-notes.txt"
+  adb shell am kill "$APP_ID" >/dev/null 2>&1 || true
+  sleep 3
+  if adb shell pidof "$APP_ID" 2>/dev/null | tr -d '\r' | grep -q .; then
+    # force-stop also skips the clean-exit path, so the session_open marker
+    # survives and the next cold start still offers Restore.
+    echo "  (process still alive; force-stop fallback)" | tee -a "$OUT/run-m2-notes.txt"
+    adb shell am force-stop "$APP_ID" >/dev/null 2>&1 || true
+    sleep 2
+  fi
+fi
 adb shell am start -n "$ACTIVITY" >/dev/null 2>&1   # cold start -> Restore session?
-sleep 8
+sleep 10
 adb exec-out screencap -p > "$OUT/restore-offer.png" 2>/dev/null || true
 adb shell input keyevent 23 >/dev/null 2>&1   # OK -> Restore (initial focus = Restore button)
 sleep 10
