@@ -1,0 +1,5 @@
+Run 1: TotalTime: 7170 ms
+Run 2: TotalTime: 7026 ms
+Run 3: TotalTime: 6789 ms
+Run 4: TotalTime: 6862 ms
+Run 5: TotalTime: 6987 ms
