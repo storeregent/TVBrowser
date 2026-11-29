@@ -293,30 +293,11 @@ abstract class BrowserActivityBase : ComponentActivity() {
 
     private fun registerHookReceiver() {
         val filter = IntentFilter(AdbExtras.BROADCAST_ACTION)
-        // F3 (M2.1 hardening): only senders holding android.permission.DUMP may
-        // trigger this receiver. The adb shell uid holds DUMP; third-party apps
-        // cannot be granted it (signature|privileged), so other installed apps
-        // cannot fire crash/navigation triggers — including against the
-        // non-debuggable .bench build. API 34+ takes the overload that carries
-        // BOTH the permission and the export flag; API 33 has no such overload,
-        // so it gets the export flag only (export-state enforcement starts
-        // there, and our supported devices — emulator CI and the Android 14
-        // Haier — are all >= 34).
-        when {
-            Build.VERSION.SDK_INT >= 34 ->
-                registerReceiver(hookReceiver, filter, hookReceiverPermission, null, Context.RECEIVER_EXPORTED)
-            Build.VERSION.SDK_INT >= 33 ->
-                androidx.core.content.ContextCompat.registerReceiver(
-                    this,
-                    hookReceiver,
-                    filter,
-                    androidx.core.content.ContextCompat.RECEIVER_EXPORTED,
-                )
-            else -> {
-                @Suppress("UnspecifiedRegisterReceiverFlag")
-                registerReceiver(hookReceiver, filter, hookReceiverPermission, null)
-            }
-        }
+        // The permission + flags overload exists since API 26 (our minSdk).
+        // Never omit DUMP: shell may trigger hooks, ordinary apps may not.
+        // Explicit export state is required on newer targets/platforms.
+        val flags = if (Build.VERSION.SDK_INT >= 33) Context.RECEIVER_EXPORTED else 0
+        registerReceiver(hookReceiver, filter, hookReceiverPermission, null, flags)
     }
 
     private fun adbExtrasMap(intent: Intent): Map<String, String?> = mapOf(

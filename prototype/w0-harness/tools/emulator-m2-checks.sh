@@ -9,7 +9,8 @@
 # Usage: ./emulator-m2-checks.sh <package-id> <out-dir>
 #
 # Writes screenshots, UI dumps, logcat excerpts and a summary to <out-dir>.
-# Exits non-zero if a check fails. Evidence is EMULATOR-ONLY: it never marks a
+# Exits non-zero if a blocking check fails. Only B8c/B8d are advisory (M2.3).
+# Evidence is EMULATOR-ONLY: it never marks a
 # W0 test (T-xx/P-x) as PASS.
 set -uo pipefail
 
@@ -168,8 +169,8 @@ check "B4a" "terminate_renderer -> RENDERER_TERMINATE_REQUESTED (WEB_VIEW_RENDER
 grep -q '"event":"RENDER_PROCESS_GONE"' "$OUT/b4-terminate.txt" && grep -q '"didCrash":false' "$OUT/b4-terminate.txt"
 check "B4b" "terminate -> RENDER_PROCESS_GONE with didCrash=false + RECOVERY_COMPLETE" $?
 RC_COUNT=$(grep -c '"event":"RECOVERY_COMPLETE"' "$OUT/b4-terminate.txt" 2>/dev/null || echo 0)
-[ "${RC_COUNT:-0}" -ge 2 ]
-check "B4c" "two terminates in the same process -> 2 recoveries inside the guard window" $?
+if [ "${RC_COUNT:-0}" -ge 2 ]; then B4C_RC=0; else B4C_RC=1; fi
+check "B4c" "two terminates in the same process -> 2 recoveries inside the guard window" "$B4C_RC"
 
 # ================================================================ B5: crash-loop guard trips on the 3rd crash (same live process)
 fresh_start
@@ -221,8 +222,8 @@ adb shell am kill "$PKG" >/dev/null 2>&1 || true
 sleep 3
 PID_KILLED=1
 if adb shell pidof "$PKG" | tr -d '\r' | grep -q .; then PID_KILLED=0; fi
-[ "$PID_KILLED" = "1" ]
-check "B7a" "am kill in background kills the process (T-12 setup)" $?
+if [ "$PID_KILLED" = "1" ]; then B7A_RC=0; else B7A_RC=1; fi
+check "B7a" "am kill in background kills the process (T-12 setup)" "$B7A_RC"
 adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -n "$ACTIVITY" >/dev/null 2>&1 || true
 sleep 8
@@ -255,28 +256,34 @@ logcat_dump "$OUT/b8-fullscreen-hide.txt"
 grep -q '"event":"FULLSCREEN_HIDE"' "$OUT/b8-fullscreen-hide.txt"
 check "B8b" "BACK exits fullscreen (FULLSCREEN_HIDE)" $?
 
-# ================================================================ B8c/d: HTML5 video fullscreen (P1, F5)
-# Bundled wrapper page (asset origin; preload="none" -> zero traffic until the
-# tester presses Play) embedding the openly licensed Big Buck Bunny MP4
-# ((c) Blender Foundation | Peach, CC BY 3.0; host: commondatastorage.google
-# apis.com). The Fullscreen button calls video.requestFullscreen().
-hook -e w0h.action open_tab -e w0h.url "https://appassets.androidplatform.net/assets/m2-video.html"
-sleep 9
-adb shell input keyevent 82 >/dev/null 2>&1 || true # MENU hides HUD, focuses the page
-sleep 2
-adb shell input keyevent 20 >/dev/null 2>&1 || true # DOWN -> Fullscreen button
-sleep 1
-adb shell input keyevent 23 >/dev/null 2>&1 || true # OK -> video.requestFullscreen()
-sleep 4
-logcat_dump "$OUT/b8-video-fullscreen.txt"
-grep -q '"event":"FULLSCREEN_SHOW"' "$OUT/b8-video-fullscreen.txt"
-check "B8c" "HTML5 video page (CC BY 3.0 asset wrapper) -> onShowCustomView (FULLSCREEN_SHOW)" $?
-shot b8_video_fullscreen
-adb shell input keyevent 4 >/dev/null 2>&1 || true  # BACK exits video fullscreen
-sleep 3
-logcat_dump "$OUT/b8-video-hide.txt"
-grep -q '"event":"FULLSCREEN_HIDE"' "$OUT/b8-video-hide.txt"
-check "B8d" "BACK exits video fullscreen (FULLSCREEN_HIDE)" $?
+# ================================================================ B8c/d: advisory video probe (M2.3)
+# Software-rendered video can wedge adb under swiftshader. The child process
+# owns ALL video adb calls; timeout kills its process group, not this suite.
+# B8a/B8b above remain blocking. Never promote a timeout/missing result to PASS.
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+rm -f "$OUT/b8c-status.txt" "$OUT/b8d-status.txt"
+timeout --kill-after=5s 90s "$SCRIPT_DIR/emulator-video-checks.sh" "$PKG" "$OUT" > "$OUT/b8-video-driver.txt" 2>&1
+VIDEO_RC=$?
+for ID in B8c B8d; do
+  STATUS="$(cat "$OUT/${ID,,}-status.txt" 2>/dev/null || true)"
+  # Preserve a completed result if the other check timed out.
+  if [ -z "$STATUS" ]; then
+    case "$VIDEO_RC" in
+      124|137) STATUS=TIMEOUT ;;
+      *) STATUS=FAIL ;;
+    esac
+  fi
+  case "$STATUS" in
+    PASS)
+      note "- [x] **ADVISORY** $ID PASS (video fullscreen, emulator only)"
+      echo "::notice::$ID advisory PASS (video fullscreen, emulator only)"
+      ;;
+    *)
+      note "- [ ] **ADVISORY** $ID $STATUS (video fullscreen; driver rc=$VIDEO_RC)"
+      echo "::warning::$ID advisory $STATUS (video fullscreen; driver rc=$VIDEO_RC; see b8-video-driver.txt)"
+      ;;
+  esac
+done
 
 # ================================================================ evidence bundle
 # timeout-wrapped: a wedged system (seen after the B8d video-fullscreen BACK on
@@ -286,7 +293,7 @@ timeout 60 adb shell rm -f "$STATE" >/dev/null 2>&1 || true
 timeout 60 adb logcat -d -b crash > "$OUT/crash-buffer.txt" 2>/dev/null || true
 
 note ""
-note "Checks passed: $PASS, failed: $FAIL"
+note "Blocking checks passed: $PASS, failed: $FAIL; B8c/B8d advisory results above."
 note ""
 note "Evidence is emulator-only. No W0 test (T-xx/P-x) status is claimed."
 
