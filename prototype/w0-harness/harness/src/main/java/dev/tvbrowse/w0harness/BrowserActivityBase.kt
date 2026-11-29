@@ -31,6 +31,7 @@ import dev.tvbrowse.w0harness.info.DeviceInfoCollector
 import dev.tvbrowse.w0harness.log.LogIo
 import dev.tvbrowse.w0harness.log.SessionLog
 import dev.tvbrowse.w0harness.ui.HarnessRoot
+import dev.tvbrowse.w0harness.util.LongOkPolicy
 import dev.tvbrowse.w0harness.util.ConfigurationDiff
 import dev.tvbrowse.w0harness.util.UrlNormalizer
 import dev.tvbrowse.w0harness.util.jsonObject
@@ -465,10 +466,23 @@ abstract class BrowserActivityBase : ComponentActivity() {
 
     // ------------------------------------------------------------------ key events (§5.2, T-07)
 
+    private var okPress: LongOkPolicy.Press? = null
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         logKeyEvent(event)
-        if (event.action == KeyEvent.ACTION_DOWN && event.keyCode in listOf(
-                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER)) {
+        val ok = LongOkPolicy.reduce(okPress, event.keyCode, event.action, event.repeatCount,
+            event.downTime, event.eventTime, AppState.screen == Screen.Browser, event.isCanceled)
+        okPress = ok.press
+        when (ok.action) {
+            LongOkPolicy.Action.CONSUME_REPEAT, LongOkPolicy.Action.CONSUME_UP -> return true
+            LongOkPolicy.Action.TOGGLE_HUD -> {
+                SessionLog.log("LONG_OK_DETECTED", jsonObject("durationMs" to ok.durationMs, "keyCode" to event.keyCode))
+                toggleHud("long_ok")
+                return true // Consume UP even with a HUD button focused: no click.
+            }
+            LongOkPolicy.Action.PASS -> Unit
+        }
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && LongOkPolicy.isOkKey(event.keyCode)) {
             pool.popupLab.lastOkMs = android.os.SystemClock.elapsedRealtime()
         }
 
@@ -479,16 +493,6 @@ abstract class BrowserActivityBase : ComponentActivity() {
         // HUD toggle: dedicated Menu key (§4.2).
         if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_MENU) {
             toggleHud("menu_key")
-            return true
-        }
-
-        // HUD toggle: long-press OK while the page (not the HUD) has focus (§4.2).
-        if (event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER &&
-            event.action == KeyEvent.ACTION_UP &&
-            !AppState.hudVisible &&
-            (event.eventTime - event.downTime) >= LONG_OK_MS
-        ) {
-            toggleHud("long_ok")
             return true
         }
 
@@ -590,8 +594,6 @@ abstract class BrowserActivityBase : ComponentActivity() {
     }
 
     companion object {
-        private const val LONG_OK_MS = 600L
-
         /** Extracts the Configuration fields we diff in CONFIGURATION_CHANGED (§5.2). */
         fun configurationFields(c: Configuration): Map<String, String> = sortedMapOf(
             "fontScale" to c.fontScale.toString(),
