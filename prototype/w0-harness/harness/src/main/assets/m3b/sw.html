@@ -1,0 +1,13 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; worker-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; img-src data:">
+<style>body{background:#101824;color:white;font:24px sans-serif;padding:40px}</style></head><body><h1>Local service-worker comparison</h1><p id="state">Registering local worker. Use Tests / adb to run phases.</p><script>
+let worker;
+const registration=navigator.serviceWorker.register('probe-sw.js',{scope:'./'}).then(()=>navigator.serviceWorker.ready).then(r=>{
+ worker=r.active; document.getElementById('state').textContent='Ready'; console.log('W0_SW_READY');
+}).catch(e=>console.log('W0_SW_ERROR '+String(e)));
+function w0Run(run,urls){
+ const channel=new MessageChannel();
+ channel.port1.onmessage=e=>{document.getElementById('state').textContent=JSON.stringify(e.data);console.log('W0_SW_RESULT '+JSON.stringify(e.data));channel.port1.close();};
+ worker.postMessage({run,urls},[channel.port2]);
+}
+function w0Stop(){registration.catch(()=>null).then(()=>navigator.serviceWorker.getRegistrations()).then(rs=>Promise.all(rs.filter(r=>r.scope===new URL('./',location.href).href).map(r=>r.unregister()))).then(()=>console.log('W0_SW_STOPPED')).catch(e=>console.log('W0_SW_ERROR '+String(e)));}
+</script></body></html>

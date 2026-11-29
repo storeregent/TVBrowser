@@ -218,6 +218,10 @@ abstract class BrowserActivityBase : ComponentActivity() {
                     logBackDispatch(canGoBack, "fullscreen_exit")
                     pool.fullscreenHost?.exitFullscreen()
                 }
+                pool.swProbe.active -> {
+                    pool.swProbe.stop()
+                    logBackDispatch(canGoBack, "sw_probe_cleanup")
+                }
                 pool.popupLab.closeWindow(null) -> {
                     logBackDispatch(canGoBack, "popup_close")
                 }
@@ -421,6 +425,34 @@ abstract class BrowserActivityBase : ComponentActivity() {
                     "false" -> pool.setSafeBrowsing(false)
                     else -> SessionLog.log("ADB_HOOKS_IGNORED", jsonObject("reason" to "safe_browsing_needs_boolean"))
                 }
+                AdbAction.SET_TEST_BLOCKLIST -> when (adb.value) {
+                    "true" -> pool.setTestBlocklist(true)
+                    "false" -> pool.setTestBlocklist(false)
+                    else -> SessionLog.log("ADB_HOOKS_IGNORED", jsonObject("reason" to "blocklist_needs_boolean"))
+                }
+                AdbAction.BLOCKLIST_SNAPSHOT -> pool.blocklistSnapshot()
+                AdbAction.SW_PROBE -> pool.swProbe.start()
+                AdbAction.SW_RUN -> when (adb.value) {
+                    "client" -> pool.swProbe.run(true)
+                    "no_client" -> pool.swProbe.run(false)
+                    else -> SessionLog.log("ADB_HOOKS_IGNORED", jsonObject("reason" to "sw_run_needs_client_or_no_client"))
+                }
+                AdbAction.SW_STOP -> pool.swProbe.stop()
+                AdbAction.CURSOR_PAGE -> pool.openCursorLab()
+                AdbAction.SET_CURSOR -> when (adb.value) {
+                    "true" -> pool.cursorLab.setEnabled(true)
+                    "false" -> pool.cursorLab.setEnabled(false)
+                    else -> SessionLog.log("ADB_HOOKS_IGNORED", jsonObject("reason" to "cursor_needs_boolean"))
+                }
+                AdbAction.CURSOR_MODE -> pool.cursorLab.setMode(adb.value ?: "")
+                AdbAction.CURSOR_CENTER -> pool.cursorLab.center()
+                AdbAction.CURSOR_MOVE -> {
+                    val parts = adb.value?.split(":") ?: emptyList()
+                    val key = parts.getOrNull(0)?.toIntOrNull()
+                    val repeat = parts.getOrNull(1)?.toIntOrNull()
+                    if (key in 19..22 && repeat != null && repeat in 0..100) pool.cursorLab.move(key!!, repeat, "adb")
+                    else SessionLog.log("ADB_HOOKS_IGNORED", jsonObject("reason" to "cursor_move_needs_key19to22_colon_repeat0to100"))
+                }
                 AdbAction.SET_STANDBY -> {
                     val mode = StandbyMode.fromId(adb.value)
                     if (mode != null) {
@@ -473,6 +505,14 @@ abstract class BrowserActivityBase : ComponentActivity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         logKeyEvent(event)
+        if (AppState.screen == Screen.Browser && event.keyCode == KeyEvent.KEYCODE_PROG_BLUE) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) pool.cursorLab.setEnabled(!pool.cursorLab.enabled)
+            return true
+        }
+        if (AppState.screen == Screen.Browser && !AppState.hudVisible && pool.cursorLab.active && event.keyCode in 19..22) {
+            if (event.action == KeyEvent.ACTION_DOWN) pool.cursorLab.move(event.keyCode, event.repeatCount)
+            return true
+        }
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && LongOkPolicy.isOkKey(event.keyCode)) {
             pendingOkDown = null
             pool.popupLab.lastOkMs = android.os.SystemClock.elapsedRealtime()
@@ -490,6 +530,7 @@ abstract class BrowserActivityBase : ComponentActivity() {
             LongOkPolicy.Action.REPLAY_SHORT_PRESS -> {
                 val down = pendingOkDown
                 pendingOkDown = null
+                if (pool.cursorLab.active && !AppState.hudVisible && AppState.screen == Screen.Browser && pool.cursorLab.click()) return true
                 if (down != null) super.dispatchKeyEvent(down)
                 return super.dispatchKeyEvent(event)
             }
@@ -543,6 +584,7 @@ abstract class BrowserActivityBase : ComponentActivity() {
 
     private fun toggleHud(trigger: String) {
         AppState.hudVisible = !AppState.hudVisible
+        pool.cursorLab.setPageVisible(AppState.screen == Screen.Browser && !AppState.hudVisible)
         AppState.hudToggles++
         SessionLog.log(
             "HUD_TOGGLED",

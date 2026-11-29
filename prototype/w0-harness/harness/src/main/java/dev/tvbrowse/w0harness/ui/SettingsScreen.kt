@@ -37,6 +37,9 @@ import dev.tvbrowse.w0harness.web.WebViewPool
 fun SettingsScreen(activity: android.app.Activity, settings: SettingsStore, pool: WebViewPool) {
     var variantUnlocked by remember { mutableStateOf(settings.activityVariant() == SettingsStore.VARIANT_UNLOCKED) }
     var safeBrowsing by remember { mutableStateOf(settings.safeBrowsingEnabled()) }
+    var cursorEnabled by remember { mutableStateOf(settings.cursorEnabled()) }
+    var cursorMode by remember { mutableStateOf(settings.cursorInjectionMode()) }
+    var testBlocklist by remember { mutableStateOf(settings.testBlocklistEnabled()) }
     var desktopUa by remember { mutableStateOf(settings.desktopUserAgent()) }
 
     Column(
@@ -215,36 +218,23 @@ fun SettingsScreen(activity: android.app.Activity, settings: SettingsStore, pool
                 )
             }
             item {
-                ListItem(
-                    selected = false,
-                    onClick = { },
-                    enabled = false,
-                    colors = TvFocus.listItemColors(enabled = false),
-                    headlineContent = { Text("Cursor mode (M3)") },
-                    supportingContent = {
-                        Text(
-                            "Current: ${if (settings.cursorEnabled()) "on" else "off"} / ${settings.cursorInjectionMode()} — functional in M3 (§5.9)",
-                            fontSize = 11.sp,
-                            color = LocalContentColor.current.copy(alpha = 0.75f),
-                        )
-                    },
-                )
+                ListItem(selected = false, onClick = { cursorEnabled = !cursorEnabled; pool.cursorLab.setEnabled(cursorEnabled) },
+                    colors = TvFocus.listItemColors(), scale = TvFocus.listItemScale(), border = TvFocus.listItemBorder(),
+                    headlineContent = { Text("Cursor: ${if (cursorEnabled) "on" else "off"}") },
+                    supportingContent = { Text("Blue toggles above web content; Menu / long OK keep the HUD", fontSize = 11.sp) })
             }
             item {
-                ListItem(
-                    selected = false,
-                    onClick = { },
-                    enabled = false,
-                    colors = TvFocus.listItemColors(enabled = false),
-                    headlineContent = { Text("Test blocklist (M3)") },
-                    supportingContent = {
-                        Text(
-                            "Current: ${if (settings.testBlocklistEnabled()) "on" else "off"} (off = plain-WebView reference for P2) — functional in M3 (§5.7)",
-                            fontSize = 11.sp,
-                            color = LocalContentColor.current.copy(alpha = 0.75f),
-                        )
-                    },
-                )
+                ListItem(selected = false, onClick = {
+                    cursorMode = if (cursorMode == "synthetic_touch") "mouse_hover" else "synthetic_touch"
+                    pool.cursorLab.setMode(cursorMode)
+                }, colors = TvFocus.listItemColors(), scale = TvFocus.listItemScale(), border = TvFocus.listItemBorder(),
+                    headlineContent = { Text("Cursor injection: $cursorMode") })
+            }
+            item {
+                ListItem(selected = false, onClick = { testBlocklist = !testBlocklist; pool.setTestBlocklist(testBlocklist) },
+                    colors = TvFocus.listItemColors(), scale = TvFocus.listItemScale(), border = TvFocus.listItemBorder(),
+                    headlineContent = { Text("Test blocklist: ${if (testBlocklist) "on" else "off"}") },
+                    supportingContent = { Text("OFF = plain-WebView P2 Turtlecute control. No real lists.", fontSize = 11.sp) })
             }
             item {
                 ListItem(

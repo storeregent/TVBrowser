@@ -8,6 +8,7 @@
 #                M1.1 A1-A8 checks (tools/emulator-m1.1-checks.sh) and the M2
 #                B1-B8 checks (tools/emulator-m2-checks.sh), uploads
 #                screenshots/UI dumps/logs as w0-harness-emulator-m1.1-<shortSHA>.
+#                M3b: C now includes guarded local SW + View-cursor checks.
 #                M2.3: only video checks B8c/B8d are advisory; B8a/B8b block.
 #                Emulator evidence only — never a W0 test status.
 #
@@ -110,6 +111,15 @@ jobs:
             echo "::error::${line:0:950}"
           done
 
+      - name: Upload JVM test evidence (standard and alt)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: w0-harness-jvm-${{ steps.sha.outputs.short }}
+          retention-days: 30
+          if-no-files-found: warn
+          path: prototype/w0-harness/harness/build/test-results/
+
       - name: Upload debug APKs as workflow artifact
         uses: actions/upload-artifact@v4
         with:
@@ -177,7 +187,7 @@ jobs:
           done
           [ "$FAIL" = "0" ] || exit 1
 
-      - name: Run A1-A8 acceptance checks on API 34 TV emulator
+      - name: Run blocking A + B + C (M3b) + M2.4 on API 34 TV emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34

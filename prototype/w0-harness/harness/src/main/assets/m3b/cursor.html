@@ -1,0 +1,4 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="icon" href="data:,"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; img-src data:">
+<style>body{background:#101824;color:white;font:22px sans-serif}button{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);padding:45px;font:24px sans-serif}</style></head><body><h1>Cursor injection lab</h1><p>Blue key toggles cursor. Menu and long OK still toggle HUD. Short OK injects at cursor.</p><button id="target" onclick="console.log('W0_CURSOR_CLICK');this.textContent='Clicked'">Click center target</button><script>
+document.getElementById('target').addEventListener('mousemove',()=>console.log('W0_CURSOR_HOVER'));
+</script></body></html>

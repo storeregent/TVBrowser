@@ -50,6 +50,17 @@ enum class AdbAction {
     AIRPLANE_TEST,
     NETWORK_SNAPSHOT,
     SET_SAFE_BROWSING,
+    SET_TEST_BLOCKLIST,
+    BLOCKLIST_SNAPSHOT,
+    SW_PROBE,
+    SW_RUN,
+    SW_STOP,
+    CURSOR_PAGE,
+    SET_CURSOR,
+    CURSOR_MODE,
+    CURSOR_CENTER,
+    CURSOR_MOVE,
+
 
 }
 
@@ -111,6 +122,17 @@ object AdbExtras {
                 "airplane_test" -> AdbAction.AIRPLANE_TEST
                 "network_snapshot" -> AdbAction.NETWORK_SNAPSHOT
                 "set_safe_browsing" -> AdbAction.SET_SAFE_BROWSING
+
+                "set_test_blocklist" -> AdbAction.SET_TEST_BLOCKLIST
+                "blocklist_snapshot" -> AdbAction.BLOCKLIST_SNAPSHOT
+                "sw_probe" -> AdbAction.SW_PROBE
+                "sw_run" -> AdbAction.SW_RUN
+                "sw_stop" -> AdbAction.SW_STOP
+                "cursor_page" -> AdbAction.CURSOR_PAGE
+                "set_cursor" -> AdbAction.SET_CURSOR
+                "cursor_mode" -> AdbAction.CURSOR_MODE
+                "cursor_center" -> AdbAction.CURSOR_CENTER
+                "cursor_move" -> AdbAction.CURSOR_MOVE
 
                 else -> {
                     ignored.add(KEY_ACTION)
