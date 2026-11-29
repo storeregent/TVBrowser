@@ -80,6 +80,46 @@ class OfflineFixtureTest(unittest.TestCase):
         self.assertTrue(any(u['label'] == 'P2 adblock reference (Turtlecute)' and
                             u['url'] == 'https://adblock.turtlecute.org' for u in urls))
 
+    def test_normal_blank_checker_requires_same_nonlab_view_without_popup(self):
+        checker = load('normal_checker', 'check-m3-log.py')
+        base = 'https://appassets.androidplatform.net/assets/m3/'
+        source = {'url': base+'normal-blank.html', 'tabId': 2, 'viewId': 42,
+                  'multipleWindows': False, 'popupLabActive': False}
+        target = dict(source, url=base+'target.html')
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp)/'normal.txt'
+            def write(a, b, extra=()):
+                rows = [('PAGE_FINISHED', a), ('PAGE_FINISHED', b), *extra]
+                log.write_text('\n'.join(json.dumps({'event': e, 'data': d}) for e, d in rows))
+            write(source, target)
+            checker.check(log, 'normal_blank')
+            for invalid in (dict(target, viewId=43), dict(target, tabId=3),
+                            dict(target, multipleWindows=True), dict(target, popupLabActive=True)):
+                write(source, invalid)
+                with self.assertRaises(AssertionError):
+                    checker.check(log, 'normal_blank')
+            write(source, target, [('POPUP_DECISION', {'decision': 'block_nested_or_busy'})])
+            with self.assertRaises(AssertionError):
+                checker.check(log, 'normal_blank')
+            log.write_text(json.dumps({'event': 'PAGE_FINISHED', 'data': source}))
+            with self.assertRaises(AssertionError):
+                checker.check(log, 'normal_blank')
+
+    def test_multiple_windows_scoped_to_lab_and_normal_fixture_has_no_bridge(self):
+        web = ROOT/'harness/src/main/java/dev/tvbrowse/w0harness/web'
+        pool = (web/'WebViewPool.kt').read_text()
+        configure = pool.split('private fun configure(wv: WebView)')[1].split('/** Blank, detached')[0]
+        self.assertIn('setSupportMultipleWindows(false)', configure)
+        self.assertNotIn('setSupportMultipleWindows(true)', configure)
+        lab = (web/'PopupLab.kt').read_text()
+        self.assertIn('setSupportMultipleWindows(true)', lab.split('fun begin(')[1].split('fun registerNewTab')[0])
+        self.assertIn('setSupportMultipleWindows(false)', lab.split('fun end()')[1])
+        fixture = (ROOT/'harness/src/main/assets/m3/normal-blank.html').read_text()
+        self.assertIn('target="_blank"', fixture)
+        self.assertIn('href="target.html"', fixture)
+        self.assertNotIn('W0Lab', fixture)
+        self.assertIn("connect-src 'none'", fixture)
+
     def test_log_checker_rejects_intent_without_execution(self):
         checker = load('checker', 'check-m3-log.py')
         with tempfile.TemporaryDirectory() as tmp:

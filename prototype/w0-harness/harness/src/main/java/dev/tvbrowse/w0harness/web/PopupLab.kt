@@ -72,6 +72,7 @@ class PopupLab(private val pool: WebViewPool, private val settings: SettingsStor
         openerTab = pool.manager.activeTabId
         previousStandby = pool.manager.standbyMode
         opener?.apply {
+            this.settings.setSupportMultipleWindows(true)
             this.settings.blockNetworkLoads = true
             this.settings.javaScriptCanOpenWindowsAutomatically = true
             addJavascriptInterface(TargetBridge(), "W0Lab")
@@ -80,7 +81,10 @@ class PopupLab(private val pool: WebViewPool, private val settings: SettingsStor
     }
 
     fun registerNewTab(view: WebView) {
-        pendingTabContext?.let { contexts[view] = it }
+        pendingTabContext?.let {
+            view.settings.setSupportMultipleWindows(true)
+            contexts[view] = it
+        }
     }
 
     fun createWindow(view: WebView, userGesture: Boolean, message: Message): Boolean {
@@ -224,6 +228,7 @@ class PopupLab(private val pool: WebViewPool, private val settings: SettingsStor
         contexts.clear()
         opener?.removeJavascriptInterface("W0Lab")
         opener?.settings?.javaScriptCanOpenWindowsAutomatically = false
+        opener?.settings?.setSupportMultipleWindows(false)
         previousStandby?.let { pool.manager.standbyMode = it }
         active = false
         opener = null

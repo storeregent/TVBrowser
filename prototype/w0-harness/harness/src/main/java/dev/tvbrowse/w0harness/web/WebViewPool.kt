@@ -101,7 +101,10 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
     private val totalNonLocalRequests = AtomicInteger(0)
 
     internal fun labLiveCount(): Int = live.size + (if (prewarm != null) 1 else 0) + popupLab.extraCount
-    internal fun labCreateView(): WebView = WebView(activity).also { configure(it) }
+    internal fun labCreateView(): WebView = WebView(activity).also {
+        configure(it)
+        it.settings.setSupportMultipleWindows(true)
+    }
     internal fun labDestroyView(view: WebView) {
         detach(view)
         view.stopLoading()
@@ -246,7 +249,8 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
     private fun configure(wv: WebView) {
         wv.settings.javaScriptEnabled = true
         wv.settings.domStorageEnabled = true
-        wv.settings.setSupportMultipleWindows(true)
+        // Preserve pre-M3a same-view target=_blank/window.open outside the lab.
+        wv.settings.setSupportMultipleWindows(false)
         wv.settings.blockNetworkLoads = offlineLab
         if (settings.desktopUserAgent()) {
             wv.settings.userAgentString = DESKTOP_USER_AGENT
@@ -877,7 +881,9 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
                 networkSnapshot()
             }
             val tabId = viewToTab[view]
-            SessionLog.log("PAGE_FINISHED", jsonObject("url" to url, "tabId" to tabId))
+            SessionLog.log("PAGE_FINISHED", jsonObject("url" to url, "tabId" to tabId,
+                "viewId" to System.identityHashCode(view),
+                "multipleWindows" to view.settings.supportMultipleWindows(), "popupLabActive" to popupLab.active))
             if (tabId != null) {
                 completeSwitchLatency(tabId, via = "page_finished")
                 if (view === activeWebView) persistTabState("page_finished")

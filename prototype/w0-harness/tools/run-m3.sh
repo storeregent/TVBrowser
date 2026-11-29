@@ -117,4 +117,16 @@ hook -e w0h.action open_tab -e w0h.url about:blank || exit 1
 hook -e w0h.action network_snapshot || exit 1
 wait_event NETWORK_SNAPSHOT || exit 1
 assert_log exit || exit 1
-echo '::notice::M3a C-suite complete: 27 blocking checks (including 21 popup cases)'
+# R1: ordinary, non-lab navigation must retain pre-M3a same-view behavior.
+# Capture AFTER lab exit, so no earlier lab decisions can satisfy/taint this check.
+capture normal-blank || exit 1
+hook -e w0h.action open_tab -e w0h.url https://appassets.androidplatform.net/assets/m3/normal-blank.html || exit 1
+wait_event PAGE_FINISHED || exit 1
+timeout 15 adb shell input keyevent 23 || exit 1
+deadline=$((SECONDS + 25))
+until grep '"event":"PAGE_FINISHED"' "$LOG" | grep -q '"url":"https://appassets.androidplatform.net/assets/m3/target.html"'; do
+  if (( SECONDS >= deadline )); then echo '::error::normal target=_blank did not navigate'; exit 1; fi
+  sleep 0.2
+done
+assert_log normal_blank || exit 1
+echo '::notice::M3a C-suite complete: 28 blocking checks (including 21 popup cases and normal target=_blank)'

@@ -50,6 +50,18 @@ def check(path, mode, policy=0, case=''):
             if case == 'opener':
                 assert data('POPUP_OPENER_UNAVAILABLE' if policy == 3 else 'POPUP_OPENER_ROUNDTRIP'), 'opener outcome missing'
         assert not data('NON_LOCAL_REQUEST'), 'lab attempted network'
+    elif mode == 'normal_blank':
+        base = 'https://appassets.androidplatform.net/assets/m3/'
+        finished = data('PAGE_FINISHED')
+        sources = [d for d in finished if d['url'] == base + 'normal-blank.html']
+        targets = [d for d in finished if d['url'] == base + 'target.html']
+        assert sources and targets, 'normal source/target did not finish'
+        source, target = sources[0], targets[-1]
+        assert source['tabId'] is not None and source['tabId'] == target['tabId'], 'target opened a different tab'
+        assert source['viewId'] is not None and source['viewId'] == target['viewId'], 'target opened a different WebView'
+        assert all(d['multipleWindows'] is False and d['popupLabActive'] is False for d in (source, target)), 'normal tab retained lab settings'
+        assert not any(e.startswith('POPUP_') for e, _ in rows), 'normal navigation entered popup lab'
+        assert not data('NON_LOCAL_REQUEST'), 'normal fixture attempted network'
     elif mode in ('fresh', 'exit'):
         snapshots = data('NETWORK_SNAPSHOT')
         assert snapshots and all(d['totalNonLocalRequests'] == 0 for d in snapshots)

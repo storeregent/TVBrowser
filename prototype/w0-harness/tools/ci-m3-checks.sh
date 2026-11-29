@@ -22,8 +22,8 @@ for spec in 'standard dev.tvbrowse.w0harness' 'alt dev.tvbrowse.w0harness.alt'; 
   if [ "$flavor" = alt ] && ! grep -q '^PASS:' acceptance-out-m3/alt/STATUS.txt; then continue; fi
   if timeout 900 tools/emulator-m3-checks.sh "$pkg" "acceptance-out-m3/$flavor"; then
     rows=$(grep -c '^PASS' "acceptance-out-m3/$flavor/results.tsv")
-    if [ "$rows" != 27 ]; then echo "::error::C-suite incomplete: $flavor rows=$rows/27"; FAIL=1; fi
-    echo "::notice::M3a $flavor C-suite rc=0 rows=$rows/27 (blocking)"
+    if [ "$rows" != 28 ]; then echo "::error::C-suite incomplete: $flavor rows=$rows/28"; FAIL=1; fi
+    echo "::notice::M3a $flavor C-suite rc=0 rows=$rows/28 (blocking)"
   else
     tail -c 1800 "acceptance-out-m3/$flavor"/*.txt 2>/dev/null || true
     echo "::error::M3a $flavor C-suite failed; inspect archive/SUMMARY.md"

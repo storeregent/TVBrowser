@@ -648,11 +648,16 @@ are explicitly FAIL, not fabricated passes. Upload that one archive.
 
 CI uploads the archives as `w0-harness-run-archives-<head-sha>` alongside the
 existing APK, benchmark and emulator bundles. `emulator-m3-checks.sh` wraps the
-same driver with explicit emulator provenance. **All 27 C checks block**:
+same driver with explicit emulator provenance. **All 28 C checks block**:
 fresh/offline/Safe Browsing, 21 page×policy cases, explicit cross-origin deny,
 Tests D-pad traversal and final zero-network snapshot after normal-tab lab
 exit (`about:blank`, no external request), including restored network-setting
-state. A/B gates are unchanged;
+state. The R1 regression check opens bundled `m3/normal-blank.html` in a
+normal non-lab tab, presses OK, and requires source/target to finish in the same
+WebView and tab, multiple windows disabled, and no `POPUP_*` events. Multiple
+windows are enabled only on lab opener/child views and disabled on the opener
+at lab end; ordinary browsing keeps pre-M3a same-view `_blank`/gesture
+`window.open` behavior. A/B gates are unchanged;
 B8c/B8d retain only their already-approved emulator advisory policy. C runs
 before B because B's advisory video probe can wedge the emulator.
 
