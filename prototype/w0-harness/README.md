@@ -144,7 +144,9 @@ in two delivery channels:
   guard window and the switch-latency measurement. The receiver exists only
   while the activity is alive; deliver via cold `am start` first if the app
   is not running. **Permission gate (M2.1):** the receiver requires the
-  sender to hold `android.permission.DUMP` — the adb shell uid holds it,
+  sender to hold `android.permission.DUMP` on **every supported API level**
+  (the permission + flags overload is available since API 26; explicit
+  `RECEIVER_EXPORTED` is retained on API 33+) — the adb shell uid holds it,
   third-party apps cannot be granted it, so other installed apps cannot fire
   crash/navigation triggers (this also covers the non-debuggable `.bench`
   build). `-p <appId>` directs the broadcast at the harness package.
@@ -501,17 +503,45 @@ after the M1.1 A1–A8 suite, and uploads both evidence bundles as
 | B6a–c | `set_standby mru` → `STANDBY_MODE_SET`, 2 live WebViews; `none` → `WEBVIEW_DESTROY reason=standby_mode_none` |
 | B7a–c | HOME → `am kill` → cold start offers Restore → Restore → `RESTORE_APPLIED` + active tab reload |
 | B8a/b | bundled fullscreen page → `FULLSCREEN_SHOW`; BACK → `FULLSCREEN_HIDE` |
-| B8c/d | bundled **video** page (CC BY 3.0 Big Buck Bunny wrapper, preload=none) → `FULLSCREEN_SHOW`; BACK → `FULLSCREEN_HIDE` |
+| B8c/d **advisory (emulator only)** | bundled **video** page (CC BY 3.0 Big Buck Bunny wrapper, preload=none) → `FULLSCREEN_SHOW`; BACK → `FULLSCREEN_HIDE` |
 
 The same CI job also (F4, M2.1): lints every `tools/*.sh` with `bash -n` +
 shellcheck; installs the **R8 `.bench` standard APK** on the freshly booted
 emulator, cold-starts it 3× and asserts `COLD_START_FIRST_FRAME` each time;
 and executes `tools/run-m2.sh` end-to-end **before** the B-suite (marker
 assertions included; its evidence lands under `acceptance-out-m2/run-m2/`
-inside the artifact). Every stage is timeout-bounded, and the pass gate reads
-the SUMMARY files (0 `**FAIL**`, expected check counts 18/20), so a late
-emulator wedge (observed once after the B8d video-fullscreen BACK under
-swiftshader) cannot mask checks that already completed.
+inside the artifact).
+
+**M2.3 video isolation (Lead-authorized):** only **B8c/B8d** are advisory in
+this emulator script. `emulator-video-checks.sh` runs in its own **90 s timeout
+plus 5 s kill grace**, including the video open-tab broadcast, key events,
+logcat and screenshot. A wedge cannot terminate the parent suite. Completed
+results are preserved; unfinished video checks are recorded as **TIMEOUT**,
+not PASS. Ordinary video assertion misses remain **FAIL** results, but are
+also advisory. Each result is annotated (`notice` for PASS, `warning` for
+FAIL/TIMEOUT) and appears as an explicit `**ADVISORY**` row in SUMMARY.md;
+`b8-video-driver.txt` and per-check status/log files are uploaded as evidence.
+The video probe clears old fullscreen markers before its action so the prior
+B8a/B8b events cannot satisfy its assertions.
+
+**B8a/B8b remain blocking**, as do all other checks. The workflow requires all
+three drivers to return zero and SUMMARY counts of **18 A rows / 20 B rows**:
+the B rows are **18 blocking + 2 explicitly advisory**. A missing result row,
+any blocking `**FAIL**`, or a driver timeout still fails CI. Evidence collection
+after the video probe is independently bounded (3 × 60 s). Software-rendered
+video on swiftshader is not representative; founder/QA physical-device P1
+validation is still required and is not relaxed by this emulator-only policy.
+
+M2.3 host/static regressions run in CI before the build and locally with:
+
+```bash
+python3 -B -m unittest discover -s tools/tests -v
+```
+
+These check the unconditional DUMP registration, successful-vs-failed Gradle
+mapping-task diagnostics, the real video parent/child scripts with mocked adb
+(PASS/FAIL/TIMEOUT/partial results), and that B7/B8a/B8b failures and missing
+results still fail the workflow gate. They are not Android runtime evidence.
 
 It is **emulator evidence only** — no W0 test (T-xx/P-x) is marked PASS by it;
 device statuses come only from the founder's runs. The hook-delivery channel
