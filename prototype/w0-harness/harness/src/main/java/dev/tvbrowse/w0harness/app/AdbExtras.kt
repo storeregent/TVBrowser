@@ -12,7 +12,7 @@ package dev.tvbrowse.w0harness.app
  * | `w0h.url` | Open the URL (same path as Go: normalised, NAV_REQUEST source=adb) |
  * | `w0h.screen` | home \| tabs \| deviceinfo \| logs \| settings \| tests |
  * | `w0h.action` | M1: export_deviceinfo \| export_all \| mark_step (+ `w0h.label`)
- * |              | M2: open_tab \| switch_tab \| crash_active \| terminate_renderer \| set_standby |
+ * |              | M2: open_tab \| switch_tab \| crash_active \| terminate_renderer \| set_standby \| restore_session \| start_fresh |
  * | `w0h.label` | Label for mark_step |
  * | `w0h.value` | Generic value: switch_tab -> tab id, set_standby -> prewarm\|mru\|none |
  * | `w0h.locked` | "true"/"false": pick the Locked/Unlocked variant for this launch only |
@@ -41,6 +41,8 @@ enum class AdbAction {
     CRASH_ACTIVE,
     TERMINATE_RENDERER,
     SET_STANDBY,
+    RESTORE_SESSION,
+    START_FRESH,
 }
 
 object AdbExtras {
@@ -92,6 +94,8 @@ object AdbExtras {
                 "crash_active" -> AdbAction.CRASH_ACTIVE
                 "terminate_renderer" -> AdbAction.TERMINATE_RENDERER
                 "set_standby" -> AdbAction.SET_STANDBY
+                "restore_session" -> AdbAction.RESTORE_SESSION
+                "start_fresh" -> AdbAction.START_FRESH
                 else -> {
                     ignored.add(KEY_ACTION)
                     null

@@ -51,9 +51,11 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Compute short SHA
+      - name: Compute short head SHA (not the PR merge commit)
         id: sha
-        run: echo "short=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: echo "short=${HEAD_SHA::7}" >> "$GITHUB_OUTPUT"
 
       - name: Prepare optional debug keystore from W0H_DEBUG_KEYSTORE_B64
         env:
@@ -150,9 +152,11 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           ls -la /dev/kvm
 
-      - name: Compute short SHA
+      - name: Compute short head SHA (not the PR merge commit)
         id: sha
-        run: echo "short=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: echo "short=${HEAD_SHA::7}" >> "$GITHUB_OUTPUT"
 
       - name: Build standard debug APK
         run: ./gradlew --no-daemon assembleStandardDebug

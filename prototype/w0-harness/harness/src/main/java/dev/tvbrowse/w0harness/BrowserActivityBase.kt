@@ -409,6 +409,16 @@ abstract class BrowserActivityBase : ComponentActivity() {
                     pool.terminateActiveRenderer()
                     SessionLog.log("ADB_ACTION_RESULT", jsonObject("action" to "terminate_renderer"))
                 }
+                AdbAction.RESTORE_SESSION, AdbAction.START_FRESH -> {
+                    // Same paths as the dialog buttons; never apply a hidden/stale offer.
+                    if (AppState.restoreOffer == null) {
+                        SessionLog.log("ADB_HOOKS_IGNORED", jsonObject("reason" to "no_restore_offer"))
+                    } else if (action == AdbAction.RESTORE_SESSION) {
+                        pool.restoreSession()
+                    } else {
+                        pool.discardPersistedSession()
+                    }
+                }
                 AdbAction.SET_STANDBY -> {
                     val mode = StandbyMode.fromId(adb.value)
                     if (mode != null) {
