@@ -37,6 +37,8 @@ class SettingsStore(context: Context) {
     /** M2: persists the T-05 standby mode (prewarm | mru | none). */
     fun setStandbyModeValue(value: String) = prefs.edit().putString(KEY_STANDBY_MODE, value).apply()
 
+    fun setPopupPolicy(value: Int) = prefs.edit().putInt(KEY_POPUP_POLICY, value).apply()
+
     fun popupPolicy(): Int = prefs.getInt(KEY_POPUP_POLICY, 1) // M3 (§5.6)
 
     fun crashGuardWindowSeconds(): Int = prefs.getInt(KEY_CRASH_GUARD_WINDOW, 60) // M2 (§5.4)

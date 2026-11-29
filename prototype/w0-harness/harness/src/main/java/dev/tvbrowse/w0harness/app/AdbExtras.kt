@@ -43,6 +43,14 @@ enum class AdbAction {
     SET_STANDBY,
     RESTORE_SESSION,
     START_FRESH,
+    POPUP_SCENARIO,
+    SET_POPUP_POLICY,
+    POPUP_CONFIRM,
+    POPUP_CLOSE,
+    AIRPLANE_TEST,
+    NETWORK_SNAPSHOT,
+    SET_SAFE_BROWSING,
+
 }
 
 object AdbExtras {
@@ -96,6 +104,14 @@ object AdbExtras {
                 "set_standby" -> AdbAction.SET_STANDBY
                 "restore_session" -> AdbAction.RESTORE_SESSION
                 "start_fresh" -> AdbAction.START_FRESH
+                "popup_scenario" -> AdbAction.POPUP_SCENARIO
+                "set_popup_policy" -> AdbAction.SET_POPUP_POLICY
+                "popup_confirm" -> AdbAction.POPUP_CONFIRM
+                "popup_close" -> AdbAction.POPUP_CLOSE
+                "airplane_test" -> AdbAction.AIRPLANE_TEST
+                "network_snapshot" -> AdbAction.NETWORK_SNAPSHOT
+                "set_safe_browsing" -> AdbAction.SET_SAFE_BROWSING
+
                 else -> {
                     ignored.add(KEY_ACTION)
                     null

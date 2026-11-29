@@ -26,6 +26,16 @@ ACTIVITY="${APP_ID}/dev.tvbrowse.w0harness.EntryActivity"
 STATE="/sdcard/Android/data/$APP_ID/files/tabs-state.json"
 HOOK_ACTION="dev.tvbrowse.w0harness.ADB_HOOK"
 mkdir -p "$OUT"
+: > "$OUT/results.tsv"
+finish() {
+  local rc=$?
+  if [ -n "${RESTORE_LOG_PID:-}" ]; then kill "$RESTORE_LOG_PID" 2>/dev/null || true; wait "$RESTORE_LOG_PID" 2>/dev/null || true; fi
+  python3 "$SCRIPT_DIR/bundle-evidence.py" "$OUT" --rc "$rc" || exit 1
+  exit "$rc"
+}
+trap finish EXIT
+trap 'exit 143' TERM
+trap 'exit 130' INT
 
 log_dump() { adb logcat -d -v time | grep -E "W0H|StrictMode" > "$OUT/$1" || true; }
 
@@ -42,8 +52,10 @@ cold_open() { # launch hook -> cold start (the proven A5/B1 delivery path)
 MISSES=0
 expect() { # expect <file> <grep-pattern> <label>
   if grep -q "$2" "$OUT/$1" 2>/dev/null; then
+    printf 'PASS\t%s\n' "$3" >> "$OUT/results.tsv"
     echo "  PASS $3"
   else
+    printf 'FAIL\t%s\n' "$3" >> "$OUT/results.tsv"
     echo "  FAIL $3 (pattern '$2' missing from $OUT/$1)"
     echo "::error::run-m2 [$1] pattern '$2' missing; tail: $(tail -c 400 "$OUT/$1" 2>/dev/null | tr '\n' ' ')"
     MISSES=$((MISSES + 1))
@@ -54,8 +66,10 @@ expect_at_least() { # expect_at_least <file> <grep-pattern> <min-count> <label>
   N="$(grep -c "$2" "$OUT/$1" 2>/dev/null || true)"
   N="${N:-0}"
   if [ "$N" -ge "$3" ]; then
+    printf 'PASS\t%s\n' "$4" >> "$OUT/results.tsv"
     echo "  PASS $4 (found $N)"
   else
+    printf 'FAIL\t%s\n' "$4" >> "$OUT/results.tsv"
     echo "  FAIL $4 (found $N, need >= $3 of '$2' in $OUT/$1)"
     echo "::error::run-m2 [$1] found $N (< $3) of '$2'; tail: $(tail -c 400 "$OUT/$1" 2>/dev/null | tr '\n' ' ')"
     MISSES=$((MISSES + 1))
@@ -66,6 +80,7 @@ echo "== M2 run for $APP_ID -> $OUT/ =="
 
 # ---------------------------------------------------------------- 1. device props
 {
+  adb shell getprop
   echo "== getprop ro.product.cpu.abilist =="
   adb shell getprop ro.product.cpu.abilist
   echo "== renderer processes (ps -A | grep -i sandboxed; DEVICE-WIDE, see meminfo.sh N1) =="
@@ -75,9 +90,9 @@ echo "== M2 run for $APP_ID -> $OUT/ =="
 # ---------------------------------------------------------------- 2. tabs: open two, switch back
 adb shell rm -f "$STATE" >/dev/null 2>&1 || true
 adb logcat -c >/dev/null 2>&1 || true
-cold_open -e w0h.action open_tab -e w0h.url "https://example.com/"
+cold_open -e w0h.action open_tab -e w0h.url "https://appassets.androidplatform.net/assets/m3/airplane.html"
 sleep 8
-hook -e w0h.action open_tab -e w0h.url "https://www.wikipedia.org/"
+hook -e w0h.action open_tab -e w0h.url "https://appassets.androidplatform.net/assets/m2-fullscreen.html"
 sleep 8
 hook -e w0h.action switch_tab -e w0h.value 1
 sleep 8
@@ -90,7 +105,7 @@ hook -e w0h.action set_standby -e w0h.value none; sleep 4
 log_dump "m2-standby.txt"
 
 # ---------------------------------------------------------------- 4. renderer triggers + crash-loop guard
-hook -e w0h.action open_tab -e w0h.url "https://example.com/"
+hook -e w0h.action open_tab -e w0h.url "https://appassets.androidplatform.net/assets/m3/airplane.html"
 sleep 6
 hook -e w0h.action crash_active; sleep 10
 log_dump "m2-crash-1.txt"
@@ -100,7 +115,7 @@ hook -e w0h.action crash_active; sleep 10
 log_dump "m2-crash-guard.txt"
 
 # ---------------------------------------------------------------- 5. session restore (am kill)
-cold_open -e w0h.action open_tab -e w0h.url "https://example.com/"
+cold_open -e w0h.action open_tab -e w0h.url "https://appassets.androidplatform.net/assets/m3/airplane.html"
 sleep 8
 adb shell input keyevent 3 >/dev/null 2>&1   # HOME -> background
 sleep 3
@@ -129,7 +144,7 @@ echo "::notice::run-m2 restore pre-start: pidof=[$(adb shell pidof "$APP_ID" 2>/
 adb logcat -c >/dev/null 2>&1 || true   # B's session alone in the buffer (crash-chain logs would otherwise rotate it out)
 adb logcat -v time -s W0H:I '*:S' > "$OUT/m2-restore-early.txt" 2>&1 &
 RESTORE_LOG_PID=$!
-trap 'kill "$RESTORE_LOG_PID" 2>/dev/null || true; wait "$RESTORE_LOG_PID" 2>/dev/null || true' EXIT
+# EXIT cleanup/bundling is installed at script entry.
 adb shell am start -n "$ACTIVITY" >/dev/null 2>&1   # cold start -> Restore session?
 # Capture early and continuously: page-load log floods must not evict the
 # restore markers before we assert them. No taps, key retries or UI-dump race.
@@ -153,7 +168,7 @@ if ! wait_restore_marker RESTORE_APPLIED; then
 fi
 kill "$RESTORE_LOG_PID" 2>/dev/null || true
 wait "$RESTORE_LOG_PID" 2>/dev/null || true
-trap - EXIT
+RESTORE_LOG_PID=""
 log_dump "m2-restore.txt"
 
 # ---------------------------------------------------------------- 6. fullscreen (local page)
@@ -172,7 +187,7 @@ log_dump "m2-fullscreen.txt"
 
 # ---------------------------------------------------------------- 7. memory sampling (P3 method, brief §6)
 # F2: call by absolute script dir, pass APP_ID, write straight into $OUT.
-hook -e w0h.action open_tab -e w0h.url "https://www.wikipedia.org/"
+hook -e w0h.action open_tab -e w0h.url "https://appassets.androidplatform.net/assets/m2-fullscreen.html"
 sleep 6
 "$SCRIPT_DIR/meminfo.sh" 5 6 "$APP_ID" "$OUT/meminfo.txt" \
   || echo "(meminfo.sh failed; sampling skipped)" >> "$OUT/meminfo-error.txt"
@@ -195,8 +210,10 @@ expect "m2-crash-guard.txt" '"event":"CRASH_GUARD_TRIPPED"' "CRASH_GUARD_TRIPPED
 { grep -q '"event":"RESTORE_APPLIED"' "$OUT/m2-restore-early.txt" 2>/dev/null || grep -q '"event":"RESTORE_APPLIED"' "$OUT/m2-restore.txt" 2>/dev/null; }
 RESTORE_RC=$?
 if [ "$RESTORE_RC" = "0" ]; then
+  printf 'PASS\tRESTORE_APPLIED\n' >> "$OUT/results.tsv"
   echo "  PASS RESTORE_APPLIED after am kill + cold start"
 else
+  printf 'FAIL\tRESTORE_APPLIED\n' >> "$OUT/results.tsv"
   echo "  FAIL RESTORE_APPLIED after am kill + cold start"
   echo "::error::run-m2 [m2-restore-early] RESTORE_APPLIED missing; events: $(cat "$OUT/m2-restore-early.txt" 2>/dev/null | grep -o '"event":"[A-Z_]*"' | sort | uniq -c | tr '\n' ' ' | head -c 900)"
   MISSES=$((MISSES + 1))
@@ -204,8 +221,10 @@ fi
 expect "m2-fullscreen.txt" '"event":"FULLSCREEN_SHOW"' "FULLSCREEN_SHOW (local page)"
 expect "m2-fullscreen.txt" '"event":"FULLSCREEN_HIDE"' "FULLSCREEN_HIDE (BACK)"
 if [ -s "$OUT/meminfo.txt" ]; then
+  printf 'PASS\tmeminfo output\n' >> "$OUT/results.tsv"
   echo "  PASS meminfo sampling wrote $OUT/meminfo.txt"
 else
+  printf 'FAIL\tmeminfo output\n' >> "$OUT/results.tsv"
   echo "  FAIL meminfo sampling produced no output"
   echo "::error::run-m2 meminfo sampling produced no output; stderr: $(head -c 250 "$OUT/meminfo-error.txt" 2>/dev/null | tr '\n' ' ')"
   MISSES=$((MISSES + 1))

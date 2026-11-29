@@ -7,6 +7,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -45,29 +51,45 @@ private val ENTRIES = listOf(
     TestEntry("Standby mode: prewarm / MRU / none", "T-05 — cycles the setting, live set follows", "M2", 15),
     TestEntry("Fullscreen test page (local)", "P1 fullscreen part — onShowCustomView container (D-gap-09)", "M2", 16),
     TestEntry("Offer session restore", "T-12 — shows the Restore-session dialog on Home", "M2", 17),
-    TestEntry("Popup / new-window lab", "P8, T-06 — not in this build", "M3", 0),
+    TestEntry("Popup policy 1 / 2 / 3", "P8 — cycle transient / evict standby / transport-free tab", "M3a", 20),
+    TestEntry("Popup: same origin", "Recent OK → allow", "M3a", 21, "same"),
+    TestEntry("Popup: cross origin", "Recent OK still requires confirmation", "M3a", 21, "cross"),
+    TestEntry("Popup: delayed 1200 ms", "Expired own-OK window → block", "M3a", 21, "delayed"),
+    TestEntry("Popup: target blank", "Native anchor new-window callback", "M3a", 21, "blank"),
+    TestEntry("Popup: redirect chain", "Cross-origin hop requires consent", "M3a", 21, "redirect"),
+    TestEntry("Popup: C-30 popunder + redirect", "Delay then cross-origin chain → block at creation", "M3a", 21, "c30"),
+    TestEntry("Popup: opener round-trip", "postMessage round-trip; policy 3 exposes lost opener", "M3a", 21, "opener"),
+    TestEntry("Close popup", "Return to opener / release popup resources", "M3a", 22),
     TestEntry("Service-worker probe + test blocklist", "P7 — not in this build", "M3", 0),
-    TestEntry("Network & Safe Browsing lab", "P5, T-15 — not in this build (Safe Browsing toggle lives in Settings)", "M3", 0),
+    TestEntry("Airplane test (local)", "P5 — opens bundled local page; non-local counter must stay zero", "M3a", 23),
+    TestEntry("Network counter snapshot", "P5 — shouldInterceptRequest, not an OS packet capture", "M3a", 24),
+    TestEntry("Safe Browsing runtime toggle", "T-15 — before/after readback, including alt flavor", "M3a", 25),
     TestEntry("Cursor mode (basic)", "T-08 — not in this build", "M3", 0),
 )
 
 /** Tests menu (brief §4.5): one entry per test module; M2 triggers are functional. */
 @Composable
 fun TestsScreen(pool: WebViewPool, settings: SettingsStore) {
+    val initialFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { withFrameNanos { }; initialFocus.requestFocus() }
     Column(
         Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text("Tests", fontSize = 24.sp)
         Text(
-            "M1/M2 entries are functional. M3 modules arrive in a later assignment.",
+            "M3a: choose a popup case, then press OK on its local page. SW/cursor remain M3b.",
             fontSize = 12.sp,
             color = HarnessColors.MutedText,
         )
+        AppState.actionResult?.let { Text(it, fontSize = 12.sp) }
         LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             items(ENTRIES.size) { index ->
                 val entry = ENTRIES[index]
                 ListItem(
+                    modifier = (if (index == 0) Modifier.focusRequester(initialFocus) else Modifier).onFocusChanged {
+                        if (it.isFocused) SessionLog.log("TEST_ENTRY_FOCUS", jsonObject("title" to entry.title))
+                    },
                     selected = false,
                     enabled = entry.action != 0,
                     onClick = { onTestEntry(entry, pool, settings) },
@@ -137,6 +159,12 @@ private fun onTestEntry(entry: TestEntry, pool: WebViewPool, settings: SettingsS
             AppState.screen = Screen.Browser
             pool.loadUrl(WebViewPool.LOCAL_ASSET_BASE + "m2-fullscreen.html")
         }
+        20 -> { pool.setPopupPolicy(settings.popupPolicy() % 3 + 1); AppState.actionResult = "Popup policy ${settings.popupPolicy()}" }
+        21 -> pool.openPopupScenario(entry.argument)
+        22 -> pool.popupLab.closeWindow(null)
+        23 -> pool.airplaneTest()
+        24 -> pool.networkSnapshot()
+        25 -> pool.setSafeBrowsing(!settings.safeBrowsingEnabled())
         17 -> {
             pool.offerRestoreAsync { true }
             AppState.screen = Screen.Home

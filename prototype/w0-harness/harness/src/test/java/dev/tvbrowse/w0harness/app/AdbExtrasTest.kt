@@ -8,6 +8,15 @@ import org.junit.Test
 
 /** M1.1 D-5 / A8: intent-extra parsing for the adb automation hooks. */
 class AdbExtrasTest {
+    @Test fun `M3a hooks parse without ignored actions`() {
+        for (action in listOf("popup_scenario", "set_popup_policy", "popup_confirm", "popup_close", "airplane_test", "network_snapshot", "set_safe_browsing")) {
+            val parsed = AdbExtras.parse(mapOf(AdbExtras.KEY_ACTION to action))
+            assertTrue(parsed.hasAny)
+            assertEquals(action.uppercase(), parsed.action?.name)
+            assertTrue(parsed.ignored.isEmpty())
+        }
+    }
+
 
     @Test
     fun `empty extras produce no commands`() {

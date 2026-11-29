@@ -2,6 +2,7 @@ package dev.tvbrowse.w0harness.ui
 
 import android.app.Activity
 import android.os.SystemClock
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import dev.tvbrowse.w0harness.app.AppState
@@ -38,6 +39,7 @@ fun HarnessRoot(
                 )
             }
         }
+        Box {
         when (AppState.screen) {
             Screen.Home -> HomeScreen(activity, settings, pool)
             Screen.Browser -> BrowserScreen(pool, onNavigateBack)
@@ -46,6 +48,8 @@ fun HarnessRoot(
             Screen.Logs -> LogsScreen(activity)
             Screen.Settings -> SettingsScreen(activity, settings, pool)
             Screen.Tests -> TestsScreen(pool, settings)
+        }
+        AppState.popupPrompt?.let { PopupConsent(it, pool) }
         }
     }
 }

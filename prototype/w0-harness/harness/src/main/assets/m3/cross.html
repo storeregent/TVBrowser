@@ -1,0 +1,9 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="icon" href="data:,"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'"><style>body{background:#101824;color:#fff;font:24px sans-serif;padding:40px}button,a{font:28px sans-serif;color:#fff;background:#164a90;padding:20px;display:inline-block}button:focus,a:focus{outline:5px solid #ffef55}</style><title>Popup cross</title></head><body><h1>Popup cross</h1><p>All content is bundled. Press OK. Cross-origin prompts require Allow/Block.</p><button id="go" onclick="run()">Open popup</button><p id="status">Ready</p><script>
+window.addEventListener('message', e => {
+ if(e.origin === 'https://appassets.androidplatform.net' && e.data === 'w0-payment-return') {
+  document.getElementById('status').textContent='Opener round-trip received'; console.log('W0_OPENER_ROUNDTRIP');
+ }
+});
+function openIt() { if(W0Lab.prepare('https://w0-secondary.invalid/assets/m3/target.html')) window.open('https://w0-secondary.invalid/assets/m3/target.html', '_blank'); }
+function run(){openIt();}
+document.getElementById('go').focus();</script></body></html>
