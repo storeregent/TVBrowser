@@ -126,7 +126,10 @@ class ServiceWorkerProbe(private val list: TestBlocklist, private val loader: We
                 // fetch promises settled before unregister + this acknowledgement.
                 runCatching {
                     controller?.setServiceWorkerClient(null)
-                    previousNetworkBlock?.let { controller?.serviceWorkerWebSettings?.blockNetworkLoads = it }
+                    previousNetworkBlock?.let { old ->
+                        controller?.serviceWorkerWebSettings?.blockNetworkLoads = old
+                        check(controller?.serviceWorkerWebSettings?.blockNetworkLoads == old) { "SW setting restore ineffective" }
+                    }
                     SessionLog.log("SW_PROBE_STOPPED", jsonObject("restoredNetworkBlock" to previousNetworkBlock, "clientRemoved" to true))
                     active = false; ready = false; stopping = false; view = null
                 }.onFailure { abandon() }

@@ -127,6 +127,7 @@ const vm=require('node:vm'),assert=require('node:assert/strict');
             for mode, source, check in (('synthetic_touch', 0x1002, 'cursor_touch'), ('mouse_hover', 0x2002, 'cursor_mouse')):
                 rows = [('CURSOR_INJECT', dict(mode=mode, source=source, downAccepted=True, upAccepted=True, hoverAccepted=True)),
                         ('CONSOLE', dict(message='W0_CURSOR_CLICK', source='https://appassets.androidplatform.net/assets/m3b/cursor.html'))]
+                rows.append(('CURSOR_FRAME_STATS', dict(mode=mode, samples=8)))
                 if mode == 'mouse_hover':
                     rows.append(('CONSOLE', dict(message='W0_CURSOR_HOVER', source=rows[1][1]['source'])))
                 def run(r):

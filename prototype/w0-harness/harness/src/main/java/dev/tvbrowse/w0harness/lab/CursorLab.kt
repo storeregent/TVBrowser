@@ -64,6 +64,9 @@ class CursorLab(context: Context, private val settings: SettingsStore, private v
         if (value !in listOf("synthetic_touch", "mouse_hover")) {
             SessionLog.log("ADB_HOOKS_IGNORED", jsonObject("reason" to "cursor_mode_needs_synthetic_touch_or_mouse_hover")); return
         }
+        // A comparison must not label the previous model's pending samples as
+        // the newly selected model. Finish that bounded moving window first.
+        choreographer.removeFrameCallback(callback); scheduled = false; finishFrames()
         mode = value; settings.setCursorInjectionMode(value)
         SessionLog.log("CURSOR_MODE", jsonObject("mode" to mode))
     }

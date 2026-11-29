@@ -45,6 +45,7 @@ def check(path, mode):
         assert stopped and stopped[-1]['clientRemoved'] is True and stopped[-1]['restoredNetworkBlock'] is False
     elif mode in ('cursor_touch', 'cursor_mouse'):
         expected = 'synthetic_touch' if mode == 'cursor_touch' else 'mouse_hover'
+        assert any(d['mode'] == expected and d['samples'] > 0 for d in data('CURSOR_FRAME_STATS')), 'no moving frame samples for model'
         injections = data('CURSOR_INJECT')
         assert len(injections) == 1 and injections[0]['mode'] == expected
         assert injections[0]['source'] == (0x1002 if mode == 'cursor_touch' else 0x2002)

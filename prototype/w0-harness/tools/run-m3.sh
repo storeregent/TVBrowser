@@ -186,6 +186,9 @@ sleep 0.5
 for mode in synthetic_touch mouse_hover; do
   capture "cursor-$mode" || exit 1
   hook -e w0h.action cursor_mode -e w0h.value "$mode" || exit 1
+  timeout 15 adb shell input keyevent 22 || exit 1
+  timeout 15 adb shell input keyevent 21 || exit 1
+  wait_event CURSOR_FRAME_STATS || exit 1
   hook -e w0h.action cursor_center || exit 1
   timeout 15 adb shell input keyevent 23 || exit 1
   wait_event CURSOR_INJECT || exit 1
