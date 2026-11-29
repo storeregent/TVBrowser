@@ -4,15 +4,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class LongOkPolicyTest {
-    private fun down(code: Int = 23) = LongOkPolicy.reduce(null, code, 0, 0, 100, 100, true)
+    private fun down(code: Int = 23, browser: Boolean = true) = LongOkPolicy.reduce(null, code, 0, 0, 100, 100, browser)
     private fun up(code: Int, duration: Long, browser: Boolean = true, canceled: Boolean = false) =
-        LongOkPolicy.reduce(down(code).press, code, 1, 0, 100, 100 + duration, browser, canceled)
+        LongOkPolicy.reduce(down(code, browser).press, code, 1, 0, 100, 100 + duration, browser, canceled)
 
-    @Test fun `all three OK codes pass initial down and short up with exact 600ms boundary`() {
+    @Test fun `all three OK codes buffer browser down and replay short press with exact 600ms boundary`() {
         for (code in listOf(23, 66, 160)) {
             assertTrue(LongOkPolicy.isOkKey(code))
-            assertEquals(LongOkPolicy.Action.PASS, down(code).action)
-            for (ms in listOf(-1L, 0L, 599L)) assertEquals(LongOkPolicy.Action.PASS, up(code, ms).action)
+            assertEquals(LongOkPolicy.Action.BUFFER_DOWN, down(code).action)
+            for (ms in listOf(-1L, 0L, 599L)) assertEquals(LongOkPolicy.Action.REPLAY_SHORT_PRESS, up(code, ms).action)
             for (ms in listOf(600L, 601L, 1500L)) {
                 val result = up(code, ms)
                 assertEquals(LongOkPolicy.Action.TOGGLE_HUD, result.action)
@@ -59,7 +59,19 @@ class LongOkPolicyTest {
         for (code in listOf(23, 66, 160)) {
             assertEquals(LongOkPolicy.Action.CONSUME_UP, up(code, 600, canceled = true).action)
             assertEquals(LongOkPolicy.Action.PASS, up(code, 600, browser = false).action)
-            assertEquals(LongOkPolicy.Action.PASS, up(code, 599, canceled = true).action)
+            assertEquals(LongOkPolicy.Action.CONSUME_UP, up(code, 599, canceled = true).action)
+        }
+    }
+    @Test fun `short press replays once and outside-browser keys never buffered`() {
+        for (code in listOf(23, 66, 160)) {
+            val released = up(code, 100)
+            assertEquals(LongOkPolicy.Action.REPLAY_SHORT_PRESS, released.action)
+            assertNull(released.press)
+            assertEquals(LongOkPolicy.Action.PASS, LongOkPolicy.reduce(released.press, code, 1, 0, 100, 200, true).action)
+            assertEquals(LongOkPolicy.Action.PASS, down(code, browser = false).action)
+            assertEquals(LongOkPolicy.Action.PASS, up(code, 100, browser = false).action)
+            assertEquals(LongOkPolicy.Action.CONSUME_UP,
+                LongOkPolicy.reduce(down(code).press, code, 1, 0, 100, 200, false).action)
         }
     }
     @Test fun `other keys and actions never toggle or consume`() {

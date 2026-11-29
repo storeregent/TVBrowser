@@ -6,8 +6,8 @@ object LongOkPolicy {
     const val THRESHOLD_MS = 600L
     private const val DOWN = 0
     private const val UP = 1
-    enum class Action { PASS, CONSUME_REPEAT, CONSUME_UP, TOGGLE_HUD }
-    data class Press(val keyCode: Int, val downTimeMs: Long, val longestDurationMs: Long = 0)
+    enum class Action { PASS, BUFFER_DOWN, REPLAY_SHORT_PRESS, CONSUME_REPEAT, CONSUME_UP, TOGGLE_HUD }
+    data class Press(val keyCode: Int, val downTimeMs: Long, val buffered: Boolean, val longestDurationMs: Long = 0)
     data class Result(val press: Press?, val action: Action, val durationMs: Long = 0)
 
     fun isOkKey(keyCode: Int) = keyCode == 23 || keyCode == 66 || keyCode == 160
@@ -20,7 +20,8 @@ object LongOkPolicy {
         val matches = press != null && press.keyCode == keyCode && press.downTimeMs == downTimeMs
         val duration = (eventTimeMs - downTimeMs).coerceAtLeast(0)
         if (action == DOWN) {
-            if (repeatCount == 0) return Result(Press(keyCode, downTimeMs), Action.PASS)
+            if (repeatCount == 0) return Result(Press(keyCode, downTimeMs, buffered = inBrowser),
+                if (inBrowser) Action.BUFFER_DOWN else Action.PASS)
             // Consume *all* repeat DOWNs, but only a matching initial DOWN can
             // establish a held press. In particular a stray repeat cannot toggle.
             val updated = if (matches) press!!.copy(longestDurationMs = maxOf(press.longestDurationMs, duration)) else press
@@ -32,9 +33,10 @@ object LongOkPolicy {
             // observed duration; do not trust FLAG_LONG_PRESS or a wall-clock delay.
             val heldMs = maxOf(duration, press!!.longestDurationMs)
             val decision = when {
-                !inBrowser || heldMs < THRESHOLD_MS -> Action.PASS
-                canceled -> Action.CONSUME_UP
-                else -> Action.TOGGLE_HUD
+                !press.buffered -> Action.PASS
+                canceled || !inBrowser -> Action.CONSUME_UP
+                heldMs >= THRESHOLD_MS -> Action.TOGGLE_HUD
+                else -> Action.REPLAY_SHORT_PRESS
             }
             return Result(null, decision, heldMs)
         }

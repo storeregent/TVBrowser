@@ -215,7 +215,10 @@ Notes:
   `https://example.com`.
 * M2.4 consumes held OK DOWN repeats and long-release UP before the WebView/
   HUD receives them, so a held release does not click the focused button/link.
-  The initial DOWN and short UP still pass through; Menu behavior is unchanged.
+  In Browser the initial DOWN is buffered: WebView HTML buttons may click on
+  Enter DOWN. Short release replays the original DOWN then UP; long release
+  discards the buffered DOWN. Outside Browser, short events pass through.
+  Menu behavior is unchanged.
   `LONG_OK_DETECTED {durationMs,keyCode}` precedes each `HUD_TOGGLED` with
   `trigger:"long_ok"`. The reducer requires a matching initial DOWN and a
   ≥600 ms duration; a repeat/flag alone cannot manufacture a long press.
@@ -681,7 +684,10 @@ recognized DPAD_CENTER. The shared activity now uses the pure JVM-tested
 `LongOkPolicy` reducer. In Browser, a qualifying UP toggles regardless of HUD
 visibility/focus, is consumed to prevent a click, and logs duration/key code.
 Repeated DOWN events for all three OK codes are consumed without toggling;
-short presses pass through. Canceled long releases are consumed without action.
+short presses still click (the original DOWN/UP pair is dispatched on short
+release in Browser). Buffering initial DOWN is necessary because WebView HTML
+buttons can click on Enter DOWN, before a hold is known. Canceled buffered
+releases are discarded, and leaving/stopping Browser cannot replay a stale key.
 
 The blocking emulator regression runs before A/B/C (unchanged gates):
 

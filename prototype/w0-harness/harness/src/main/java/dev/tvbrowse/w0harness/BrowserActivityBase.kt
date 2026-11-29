@@ -116,6 +116,8 @@ abstract class BrowserActivityBase : ComponentActivity() {
 
     /** D-4: flush the async log writer when the app goes to the background. */
     override fun onStop() {
+        okPress = null
+        pendingOkDown = null
         SessionLog.log("ACTIVITY_STOP", jsonObject("variant" to activityVariant))
         super.onStop()
         pool.onActivityStopped() // M2 §5.3: global pauseTimers + CookieManager.flush (C-15)
@@ -467,25 +469,43 @@ abstract class BrowserActivityBase : ComponentActivity() {
     // ------------------------------------------------------------------ key events (§5.2, T-07)
 
     private var okPress: LongOkPolicy.Press? = null
+    private var pendingOkDown: KeyEvent? = null
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         logKeyEvent(event)
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && LongOkPolicy.isOkKey(event.keyCode)) {
+            pendingOkDown = null
+            pool.popupLab.lastOkMs = android.os.SystemClock.elapsedRealtime()
+        }
         val ok = LongOkPolicy.reduce(okPress, event.keyCode, event.action, event.repeatCount,
             event.downTime, event.eventTime, AppState.screen == Screen.Browser, event.isCanceled)
         okPress = ok.press
         when (ok.action) {
-            LongOkPolicy.Action.CONSUME_REPEAT, LongOkPolicy.Action.CONSUME_UP -> return true
+            LongOkPolicy.Action.BUFFER_DOWN -> {
+                // WebView HTML buttons can click on Enter DOWN, before a hold is
+                // known. Only replay the original DOWN if this becomes a short press.
+                pendingOkDown = KeyEvent(event)
+                return true
+            }
+            LongOkPolicy.Action.REPLAY_SHORT_PRESS -> {
+                val down = pendingOkDown
+                pendingOkDown = null
+                if (down != null) super.dispatchKeyEvent(down)
+                return super.dispatchKeyEvent(event)
+            }
+            LongOkPolicy.Action.CONSUME_REPEAT -> return true
+            LongOkPolicy.Action.CONSUME_UP -> {
+                pendingOkDown = null
+                return true
+            }
             LongOkPolicy.Action.TOGGLE_HUD -> {
+                pendingOkDown = null
                 SessionLog.log("LONG_OK_DETECTED", jsonObject("durationMs" to ok.durationMs, "keyCode" to event.keyCode))
                 toggleHud("long_ok")
                 return true // Consume UP even with a HUD button focused: no click.
             }
             LongOkPolicy.Action.PASS -> Unit
         }
-        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && LongOkPolicy.isOkKey(event.keyCode)) {
-            pool.popupLab.lastOkMs = android.os.SystemClock.elapsedRealtime()
-        }
-
         if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_BACK) {
             AppState.backKeyEventsSeen++
         }
