@@ -111,6 +111,20 @@ jobs:
             echo "::error::${line:0:950}"
           done
 
+      - name: Summarize JVM evidence
+        if: always()
+        run: |
+          python3 - <<'PYTEST'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          for flavor in ('Standard', 'Alt'):
+              files = list(Path('harness/build/test-results/test'+flavor+'DebugUnitTest').glob('TEST-*.xml'))
+              suites = [ET.parse(p).getroot() for p in files]
+              counts = {k: sum(int(s.get(k, 0)) for s in suites) for k in ('tests', 'failures', 'errors', 'skipped')}
+              lab = [s for s in suites if s.get('name', '').endswith('M3bRulesTest')]
+              print(f'::notice::JVM {flavor}: suites={len(suites)} {counts}; M3bRulesTest methods={sum(int(s.get("tests", 0)) for s in lab)}')
+          PYTEST
+
       - name: Upload JVM test evidence (standard and alt)
         if: always()
         uses: actions/upload-artifact@v4

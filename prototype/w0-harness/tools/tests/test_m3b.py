@@ -1,6 +1,9 @@
 """M3b host/static tests. Synthetic fixtures are NOT Android evidence."""
 import importlib.util
 import json
+import re
+import shutil
+import subprocess
 from pathlib import Path
 import tempfile
 import unittest
@@ -22,15 +25,18 @@ class M3bHostTest(unittest.TestCase):
         hosts = [s.strip() for s in (assets/'test-blocklist.txt').read_text().splitlines() if s.strip() and not s.startswith('#')]
         self.assertTrue(0 < len(hosts) <= 20)
         self.assertTrue(all(s.endswith('.invalid') for s in hosts))
-        worker = (assets/'m3b/probe-sw.js').read_text()
+        worker = (assets/'m3b/worker/probe-sw.js').read_text()
         self.assertIn("addEventListener('message'", worker)
         self.assertNotIn("addEventListener('fetch'", worker)
         self.assertNotIn('importScripts(', worker)
         for host in hosts:
             self.assertIn(host, worker)
         page = (assets/'m3b/sw.html').read_text()
-        self.assertIn('registration.catch(()=>null).then(()=>navigator.serviceWorker.getRegistrations())', page)
+        self.assertIn('Promise.resolve(registration).catch(()=>null).then(()=>navigator.serviceWorker.getRegistrations())', page)
         self.assertIn('r.unregister()', page)
+        self.assertIn('function w0Start()', page)
+        self.assertIn("{scope:'./worker/'}", page)
+        self.assertNotIn('navigator.serviceWorker.ready', page)
         self.assertNotIn('fetch(', page)
         source = (KOTLIN/'lab/ServiceWorkerProbe.kt').read_text()
         for feature in ('BASIC_USAGE', 'SHOULD_INTERCEPT_REQUEST', 'BLOCK_NETWORK_LOADS'):
@@ -41,6 +47,36 @@ class M3bHostTest(unittest.TestCase):
         self.assertIn('guardRetained = true', source)
         self.assertIn('previousNetworkBlock?.let', source)
         self.assertIn('if (swProbe.deferNavigation()) return true', (KOTLIN/'web/WebViewPool.kt').read_text())
+
+    @unittest.skipUnless(shutil.which('node'), 'Node unavailable: JS mock execution NOT TESTED')
+    def test_page_inert_until_native_start_and_stop_waits_for_registration(self):
+        page = ROOT/'harness/src/main/assets/m3b/sw.html'
+        script = re.search(r'<script>(.*?)</script>', page.read_text(), re.S).group(1)
+        mock = """
+const vm=require('node:vm'),assert=require('node:assert/strict');
+(async()=>{
+ let calls=0,unregisters=0,release;
+ const messages=[];
+ const registration={scope:'https://appassets.androidplatform.net/assets/m3b/worker/',
+  active:{state:'activated'},unregister:async()=>{unregisters++;return true;}};
+ const navigator={serviceWorker:{register:()=>{calls++;return new Promise(r=>release=()=>r(registration));},
+  getRegistrations:async()=>[registration]}};
+ const context={navigator,URL,location:{href:'https://appassets.androidplatform.net/assets/m3b/sw.html'},
+  document:{getElementById:()=>({textContent:''})},console:{log:s=>messages.push(s)}};
+ vm.createContext(context);vm.runInContext(SCRIPT,context);
+ assert.equal(calls,0,'opening the page alone registered a worker');
+ context.w0Stop();await new Promise(setImmediate);
+ assert(messages.includes('W0_SW_STOPPED'),'stop-before-start hung');
+ messages.length=0;context.w0Start();context.w0Start();
+ assert.equal(calls,1,'start not idempotent');
+ context.w0Stop();await new Promise(setImmediate);
+ assert(!messages.includes('W0_SW_STOPPED'),'ack before pending registration settled');
+ release();await new Promise(setImmediate);
+ assert(messages.includes('W0_SW_READY'));assert(messages.includes('W0_SW_STOPPED'));
+ assert.equal(unregisters,2);
+})().catch(e=>{console.error(e);process.exit(1);});
+""".replace('SCRIPT', json.dumps(script))
+        subprocess.run(['node', '-e', mock], check=True, timeout=15, capture_output=True, text=True)
 
     def test_cursor_is_view_not_composable_and_preserves_long_ok_order(self):
         source = (KOTLIN/'lab/CursorLab.kt').read_text()

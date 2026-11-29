@@ -737,7 +737,9 @@ that control; return list/cursor to OFF. A process restart before P2 is safest.
 **Tests** has D-pad entries for SW open, blocklist toggle, run with client, run
 without client, and stop. Settings has the blocklist toggle too. The probe uses
 only `https://appassets.androidplatform.net/assets/m3b/sw.html` and its local
-worker. Feature checks require `SERVICE_WORKER_BASIC_USAGE`,
+worker. The page is inert until native guarded `w0Start()`; both it and the
+cursor page are **outside** the worker-only `/assets/m3b/worker/` scope, so an
+orphan registration cannot update on ordinary local-page navigation. Feature checks require `SERVICE_WORKER_BASIC_USAGE`,
 `SERVICE_WORKER_SHOULD_INTERCEPT_REQUEST` and `SERVICE_WORKER_BLOCK_NETWORK_LOADS`.
 Missing support logs `SW_FEATURES` + `SW_PROBE_SKIPPED`, does not touch the
 controller and does not crash. Provider exceptions are logged, not swallowed

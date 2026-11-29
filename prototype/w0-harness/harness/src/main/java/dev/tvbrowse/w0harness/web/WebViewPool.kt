@@ -622,7 +622,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
     }
 
     fun loadUrl(url: String) {
-        if (swProbe.active && url != ServiceWorkerProbe.PAGE && swProbe.deferNavigation()) return
+        if (swProbe.deferNavigation()) return
         if (!PopupRules.isLocal(url) && offlineLab) {
             popupLab.end()
             leaveOfflineLab()
@@ -933,6 +933,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
 
         override fun onPageFinished(view: WebView, url: String) {
             popupLab.pageFinished(view, url)
+            swProbe.pageFinished(view, url)
             if (url == LOCAL_ASSET_BASE + "m3b/cursor.html") SessionLog.log("CURSOR_PAGE_READY")
             if (url == PopupRules.BASE + "airplane.html") {
                 SessionLog.log("AIRPLANE_TEST", jsonObject("nonLocalRequests" to nonLocalRequests.get(), "offlineLab" to offlineLab))

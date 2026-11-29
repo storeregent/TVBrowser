@@ -60,6 +60,7 @@ class ServiceWorkerProbe(private val list: TestBlocklist, private val loader: We
         if (features.values.any { !it }) {
             SessionLog.log("SW_PROBE_SKIPPED", jsonObject("reason" to "required_SERVICE_WORKER_feature_unsupported", "features" to features)); return
         }
+        var pageRequested = false
         runCatching {
             val c = ServiceWorkerControllerCompat.getInstance()
             controller = c
@@ -67,6 +68,7 @@ class ServiceWorkerProbe(private val list: TestBlocklist, private val loader: We
             c.serviceWorkerWebSettings.blockNetworkLoads = true
             check(c.serviceWorkerWebSettings.blockNetworkLoads) { "Worker network guard not effective" }
             c.setServiceWorkerClient(client)
+            pageRequested = true
             view = openPage(PAGE)
             check(view != null) { "No local WebView" }
             active = true; ready = false; stopping = false; running = false
@@ -74,22 +76,30 @@ class ServiceWorkerProbe(private val list: TestBlocklist, private val loader: We
         }.onFailure {
             // Unsupported/broken provider must not crash or launch a network probe.
             SessionLog.log("SW_PROBE_SKIPPED", jsonObject("reason" to "provider_error_${it.javaClass.simpleName}", "message" to it.message))
-            runCatching { controller?.setServiceWorkerClient(null) }
-            previousNetworkBlock?.let { old -> runCatching { controller?.serviceWorkerWebSettings?.blockNetworkLoads = old } }
-            active = false
+            if (pageRequested) { active = true; abandon() }
+            else runCatching {
+                controller?.setServiceWorkerClient(null)
+                previousNetworkBlock?.let { old -> controller?.serviceWorkerWebSettings?.blockNetworkLoads = old }
+            }.onFailure { active = true; abandon() }
+        }
+    }
+    fun pageFinished(candidate: WebView, url: String?) {
+        if (active && candidate === view && url == PAGE) {
+            if (stopping) unregister()
+            else runCatching { candidate.evaluateJavascript("w0Start()", null) }.onFailure { abandon() }
         }
     }
     fun run(withClient: Boolean) {
         if (!active || !ready || running || stopping) { SessionLog.log("SW_PROBE_BUSY"); return }
         runCatching {
-        clientEnabled = withClient
-        mainBlocked.set(0); workerBlocked.set(0)
-        controller!!.setServiceWorkerClient(if (withClient) client else null)
-        serial++; running = true
-        val urls = JSONArray(list.hosts.sorted().map { "https://$it/probe?run=$serial" })
-        SessionLog.log("SW_PROBE_STARTED", jsonObject("clientEnabled" to withClient, "blocklistEnabled" to list.enabled,
-            "networkLoadsBlocked" to true, "run" to serial, "attempts" to list.hosts.size))
-        view?.evaluateJavascript("w0Run($serial,$urls)", null)
+            clientEnabled = withClient
+            mainBlocked.set(0); workerBlocked.set(0)
+            controller!!.setServiceWorkerClient(if (withClient) client else null)
+            serial++; running = true
+            val urls = JSONArray(list.hosts.sorted().map { "https://$it/probe?run=$serial" })
+            SessionLog.log("SW_PROBE_STARTED", jsonObject("clientEnabled" to withClient, "blocklistEnabled" to list.enabled,
+                "networkLoadsBlocked" to true, "run" to serial, "attempts" to list.hosts.size))
+            view?.evaluateJavascript("w0Run($serial,$urls)", null)
         }.onFailure {
             running = false
             SessionLog.log("SW_PROBE_ERROR", jsonObject("message" to it.message))
@@ -143,10 +153,16 @@ class ServiceWorkerProbe(private val list: TestBlocklist, private val loader: We
         // process-wide network re-enable with a surviving worker. Restart for control.
         SessionLog.log("SW_GUARD_RETAINED", jsonObject("reason" to "abandoned_probe_restart_process_before_P2_control"))
         guardRetained = true
+        runCatching { controller?.serviceWorkerWebSettings?.blockNetworkLoads = true }
+        runCatching { controller?.setServiceWorkerClient(denyAll) }
         active = false; view = null; ready = false; running = false
     }
     companion object {
         @Volatile private var guardRetained = false
+        // No Activity/loader retained after abrupt teardown.
+        private val denyAll = object : ServiceWorkerClientCompat() {
+            override fun shouldInterceptRequest(request: WebResourceRequest) = response(503, "Abandoned local probe")
+        }
         const val HOST = "appassets.androidplatform.net"
         const val PAGE = "https://$HOST/assets/m3b/sw.html"
         fun response(code: Int, text: String) = WebResourceResponse("text/plain", "UTF-8", code,
