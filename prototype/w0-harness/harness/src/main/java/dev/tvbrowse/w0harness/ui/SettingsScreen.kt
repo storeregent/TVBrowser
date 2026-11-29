@@ -86,9 +86,7 @@ fun SettingsScreen(activity: android.app.Activity, settings: SettingsStore, pool
                     selected = false,
                     onClick = {
                         safeBrowsing = !safeBrowsing
-                        settings.setSafeBrowsingEnabled(safeBrowsing)
-                        SessionLog.log("SAFE_BROWSING_TOGGLED", jsonObject("requested" to safeBrowsing))
-                        pool.currentWebView?.let { pool.applySafeBrowsing(it) }
+                        pool.setSafeBrowsing(safeBrowsing)
                     },
                     colors = TvFocus.listItemColors(),
                     scale = TvFocus.listItemScale(),
@@ -167,15 +165,16 @@ fun SettingsScreen(activity: android.app.Activity, settings: SettingsStore, pool
                 )
             }
             item {
+                var policy by remember { mutableStateOf(settings.popupPolicy()) }
                 ListItem(
                     selected = false,
-                    onClick = { },
-                    enabled = false,
-                    colors = TvFocus.listItemColors(enabled = false),
-                    headlineContent = { Text("Popup policy (M3)") },
+                    onClick = { policy = policy % 3 + 1; pool.setPopupPolicy(policy) },
+                    colors = TvFocus.listItemColors(),
+                    scale = TvFocus.listItemScale(), border = TvFocus.listItemBorder(),
+                    headlineContent = { Text("Popup policy (M3a): $policy") },
                     supportingContent = {
                         Text(
-                            "Current: policy ${settings.popupPolicy()} — functional in M3 (§5.6)",
+                            "1 = transient third view; 2 = evict standby; 3 = transport-free new tab (§5.6)",
                             fontSize = 11.sp,
                             color = LocalContentColor.current.copy(alpha = 0.75f),
                         )

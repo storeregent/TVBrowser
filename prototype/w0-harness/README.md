@@ -11,8 +11,8 @@ diagnostics, session logging/export, the crash-exit detector and the WebView
 guard. M2 adds the §5.3 tab manager (≤10 tabs, ≤2 live, standby modes,
 switch-latency logging), the §5.4 renderer-recovery triggers with the
 crash-loop guard, §5.5 session restore, the fullscreen custom-view container
-(§5.2) and the H-6 benchmark build (F-H5 approved). Popup lab, service-worker
-probe and cursor mode remain **M3** placeholders.
+(§5.2) and the H-6 benchmark build (F-H5 approved). M3a adds popup/network labs (§10); service-worker
+probe and cursor mode remain **M3b** placeholders.
 
 ---
 
@@ -26,7 +26,7 @@ probe and cursor mode remain **M3** placeholders.
 | T-18 | Cold start (Application.onCreate → first Home frame via `reportFullyDrawn`) and the first WebView constructor duration, shown in Device Info and logged |
 | Basic browsing | Home → URL entry (or bundled test URLs) → single WebView with HUD (Back / Fwd / Reload / Tabs 1/10 / Menu), HUD hides with the Menu key or long-press OK |
 | P1 (logger part) | Every lifecycle callback, key event, configuration-change diff, input/display device events, `onTrimMemory`, **Mark step** markers; the two activity variants (`locked` default, `unlocked` for the A-01 reproduction) are switchable in Settings |
-| P2 (reference) | The harness makes **zero network requests on its own**; open the d3ward P2 page from the bundled test list. It is the plain-WebView baseline (test blocklist is an M3 feature and is off) |
+| P2 (reference) | The harness makes **zero network requests on its own**; open **P2 adblock reference (Turtlecute)** (`https://adblock.turtlecute.org`) from the bundled test list. It is the plain-WebView baseline (test blocklist is an M3 feature and is off) |
 
 ---
 
@@ -400,8 +400,8 @@ CI debug-signing so it installs next to the debug APK. The `.bench` APKs are
   | onPrimary on primary (primary-filled states) | `#FFFFFF` on `#1B5FD9` | 5.70:1 | PASS |
   | onSurface on surfaceRaised (button labels, unfocused) | `#E6EDF5` on `#1D2733` | 12.80:1 | PASS |
   | mutedText on surfaceRaised (muted button labels) | `#9AA5B4` on `#1D2733` | 6.05:1 | PASS |
-* **M3 features are absent by design:** popup lab, service-worker
-  probe/blocklist, Safe Browsing lab, cursor mode. The Tests screen lists them
+* **M3b features are absent by design:** service-worker
+  probe/blocklist and cursor mode. Popup/network/Safe Browsing labs ship in M3a (§10). The Tests screen lists them
   as disabled placeholders.
 * M2 features (tab pool, recovery triggers, session restore, fullscreen
   container) are in this build — see §9.
@@ -548,3 +548,113 @@ device statuses come only from the founder's runs. The hook-delivery channel
 decision (cold `am start` + in-process broadcast receiver instead of warm
 `am start`) is documented in §2.4.1 and was forced by the emulator's system
 behaviour; it is flagged to the Lead in the M2 completion report.
+
+## 10. M3a — popup and offline-network lab (v0.3.0-m3a)
+
+M3a only; service-worker/blocklist and cursor work remain **M3b, not implemented**.
+All seven popup cases are bundled under `assets/m3/`, served on two **distinct
+local HTTPS origins**: `appassets.androidplatform.net` and
+`w0-secondary.invalid`. Both are resolved by WebViewAssetLoader, never DNS.
+Missing local assets return a local response, not a network fallback. Lab
+WebViews block network loads; inline-only CSP forbids external resources and
+connects. The existing browser still loads a URL only when the tester explicitly
+opens it (brief §1.5); the new M3 driver uses **local pages only**.
+
+### Controls and policy comparisons
+
+Tests → Popup policy cycles **1 transient third WebView / 2 evict standby /
+3 actual new tab without WebViewTransport**. Settings has the same selector.
+Select a popup case, then press **OK** on the focused page button/link. The app
+tracks its **own native OK/Enter timestamp**, accepts ages 0–800 ms, and blocks
+the 1200 ms delayed cases. WebView's `isUserGesture` is logged, not trusted.
+Cross-origin destinations **always prompt**, even with a recent gesture;
+Block is initial focus, Back blocks, Allow explicitly consents. Cross-origin
+redirect hops are also held for consent before their content is served.
+
+The seven cases are same-origin open, cross-origin open, delayed popunder,
+native target=_blank anchor, redirect chain, delayed popunder + cross-origin
+redirect (C-30), and a window.opener/postMessage round-trip. They run under all
+three policies. Policies 1/2 preserve the real transport-backed opener round-trip;
+policy 3 deliberately records `POPUP_OPENER_UNAVAILABLE` from the actual child
+page (the trade-off of **no transport**, not a claimed working opener).
+
+Policy 1 permits **≤3 total live instances** including prewarm; policies 2/3
+permit **≤2**. Nested/busy windows are denied. A data-only, local-target-only
+`W0Lab.prepare(url)` JS bridge supplies the URL absent from `onCreateWindow` so
+policy 3 never needs a throwaway transport view. It cannot open windows or set a
+gesture timestamp; it is installed only on the lab opener and removed on exit.
+R8 keeps the annotated method name. This is a throwaway comparison lab, not a
+production popup implementation or a persistent site allow-list.
+
+Tests → **Airplane test (local)** opens an offline page and logs
+`AIRPLANE_TEST {nonLocalRequests:0}`. Network snapshot logs both the counter
+since that test and the process-total counter. This measures WebView
+`shouldInterceptRequest` attempts, **not OS/provider packets** or a physical
+P5 run. No Wi-Fi/device settings are changed. Safe Browsing applies to all live
+views and logs `before`, `requested`, `afterReadback`, `featureSupported`,
+`runtimeEnableEffective`, and `flavor`; alt's manifest opt-out is retained.
+The privacy-policy URL API and explicit Safe Browsing startup APIs are not used.
+
+### adb hooks (same DUMP-gated, package-targeted in-process channel)
+
+```bash
+# Cold start without extras first (full component works for both flavors)
+adb shell am start -n dev.tvbrowse.w0harness/dev.tvbrowse.w0harness.EntryActivity
+adb shell am broadcast -a dev.tvbrowse.w0harness.ADB_HOOK -p dev.tvbrowse.w0harness -e w0h.action set_popup_policy -e w0h.value 1
+adb shell am broadcast -a dev.tvbrowse.w0harness.ADB_HOOK -p dev.tvbrowse.w0harness -e w0h.action popup_scenario -e w0h.value same
+# Wait for LAB_PAGE_READY, then real OK (no hook fabricates its timestamp)
+adb shell input keyevent 23
+# For a visible cross-origin prompt, choose allow OR block:
+adb shell am broadcast -a dev.tvbrowse.w0harness.ADB_HOOK -p dev.tvbrowse.w0harness -e w0h.action popup_confirm -e w0h.value allow
+adb shell am broadcast -a dev.tvbrowse.w0harness.ADB_HOOK -p dev.tvbrowse.w0harness -e w0h.action popup_close
+adb shell am broadcast -a dev.tvbrowse.w0harness.ADB_HOOK -p dev.tvbrowse.w0harness -e w0h.action airplane_test
+adb shell am broadcast -a dev.tvbrowse.w0harness.ADB_HOOK -p dev.tvbrowse.w0harness -e w0h.action network_snapshot
+adb shell am broadcast -a dev.tvbrowse.w0harness.ADB_HOOK -p dev.tvbrowse.w0harness -e w0h.action set_safe_browsing -e w0h.value true
+```
+
+`popup_scenario` values: `same|cross|delayed|blank|redirect|c30|opener`.
+`set_popup_policy`: `1|2|3`; `popup_confirm`: `allow|block`;
+`set_safe_browsing`: `true|false`. Invalid values log `ADB_HOOKS_IGNORED`.
+All new Tests entries are non-text, D-pad focusable with visible focus styling.
+
+Expected evidence: `POPUP_DECISION` (policy/scenario, own gesture age, decision,
+first URL, total live count), `POPUP_WEBVIEW_CREATED` or `POPUP_NEW_TAB`,
+`POPUP_FIRST_URL` (observed, not guessed), `POPUP_CONFIRM_OFFERED/RESULT`,
+`POPUP_PAGE_FINISHED`, `POPUP_OPENER_ROUNDTRIP/UNAVAILABLE`, `POPUP_CLOSED`,
+`SAFE_BROWSING_APPLIED`, `NETWORK_SNAPSHOT`, `AIRPLANE_TEST`.
+The blocking C-suite asserts native markers, not just successful adb sends.
+
+### One-file evidence and CI
+
+**Pull existing logs first:** `run-m3.sh` explicitly clears the selected app's
+data at entry for a deterministic fresh-process/offline baseline. Both run
+scripts overwrite their chosen output directory's SUMMARY.md/results.tsv;
+use a new directory for each run. `run-m2.sh` retains its M2 sequence.
+
+```bash
+tools/run-m2.sh dev.tvbrowse.w0harness ./evidence/m2
+tools/run-m3.sh dev.tvbrowse.w0harness ./evidence/m3
+# alt: use dev.tvbrowse.w0harness.alt
+```
+
+Both scripts write `SUMMARY.md` with a marker PASS/FAIL table, the **app session
+header's build SHA** (UNVERIFIED if unavailable), and device props. Their EXIT
+trap builds **one sibling archive** (`m2.zip`/`m3.zip` when zip is available,
+otherwise `.tar.gz`), including summary, logs and PNGs. Nonzero/incomplete runs
+are explicitly FAIL, not fabricated passes. Upload that one archive.
+
+CI uploads the archives as `w0-harness-run-archives-<head-sha>` alongside the
+existing APK, benchmark and emulator bundles. `emulator-m3-checks.sh` wraps the
+same driver with explicit emulator provenance. **All 27 C checks block**:
+fresh/offline/Safe Browsing, 21 page×policy cases, explicit cross-origin deny,
+Tests D-pad traversal and final zero-network snapshot. A/B gates are unchanged;
+B8c/B8d retain only their already-approved emulator advisory policy. C runs
+before B because B's advisory video probe can wedge the emulator.
+
+**Alt install diagnosis:** the emulator job previously assembled **only standard**
+and then tried to install the nonexistent alt APK from that fresh runner.
+It now assembles both debug APKs, captures the actual install output, and runs
+the existing **full A-suite as the alt smoke test**, followed by C on alt when
+smoke succeeds. This item's separate budget is **1 hour / 2 CI runs**; if still
+unavailable, its STATUS.txt says **UNVERIFIED** and standard C remains mandatory.
+No physical-device results are implied by any of these emulator checks.

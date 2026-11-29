@@ -162,8 +162,8 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: echo "short=${HEAD_SHA::7}" >> "$GITHUB_OUTPUT"
 
-      - name: Build standard debug APK
-        run: ./gradlew --no-daemon assembleStandardDebug
+      - name: Build both debug APKs (alt was previously missing on this runner)
+        run: ./gradlew --no-daemon assembleStandardDebug assembleAltDebug
 
       - name: Build benchmark APK (R8 sanity, F4c)
         run: ./gradlew --no-daemon assembleStandardBenchmark
@@ -189,9 +189,11 @@ jobs:
           emulator-boot-timeout: 1200
           script: |
             adb install -r prototype/w0-harness/harness/build/outputs/apk/standard/debug/harness-standard-debug.apk || { echo "::error::install-standard-apk-failed rc=$?"; exit 1; }
-            adb install -r prototype/w0-harness/harness/build/outputs/apk/alt/debug/harness-alt-debug.apk || echo "::error::alt-apk-install-failed (best-effort only; standard checks continue)"
+            mkdir -p prototype/w0-harness/acceptance-out-m3
+            timeout 120 adb install -r prototype/w0-harness/harness/build/outputs/apk/alt/debug/harness-alt-debug.apk > prototype/w0-harness/acceptance-out-m3/install-alt.txt 2>&1 || echo "::warning::alt install UNVERIFIED; see install-alt.txt (1h / 2-run budget)"
             adb shell rm -f /sdcard/Android/data/dev.tvbrowse.w0harness/files/tabs-state.json || true
             PKG=dev.tvbrowse.w0harness.bench; timeout 120 adb install -r prototype/w0-harness/harness/build/outputs/apk/standard/benchmark/harness-standard-benchmark.apk || { echo "::error::bench-apk-install-failed rc=$?"; exit 1; }; BS=0; for N in 1 2 3; do timeout 30 adb shell am force-stop "$PKG" || true; sleep 2; adb logcat -c || true; ST="$(timeout 30 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 2>&1 | tr '\n' ' ' | tail -c 200)"; OK=0; for T in 1 2 3 4 5; do sleep 8; if timeout 60 adb logcat -d | grep -q COLD_START_FIRST_FRAME; then OK=1; break; fi; done; if [ "$OK" = "1" ]; then echo "::notice::bench cold-start $N ok"; else BS=1; echo "::error::bench-cold-start-$N missing COLD_START_FIRST_FRAME after 40s; monkey: $ST pid: $(timeout 20 adb shell pidof "$PKG" | tr -d '\r' | tr '\n' ' ')"; [ "$N" != "1" ] || echo "::error::bench-diag w0h-lines: $(timeout 60 adb logcat -d | grep -c ' W0H ' || true) tail: $(timeout 60 adb logcat -d 2>/dev/null | tail -c 350 | tr '\n' ' ')"; fi; done; [ "$BS" = "0" ] || exit 1
+            (cd prototype/w0-harness && tools/ci-m3-checks.sh)
             cd prototype/w0-harness && { timeout 900 tools/run-m2.sh dev.tvbrowse.w0harness "$PWD/acceptance-out-m2/run-m2"; R3=$?; timeout 900 tools/emulator-m1.1-checks.sh dev.tvbrowse.w0harness acceptance-out; R1=$?; timeout 900 tools/emulator-m2-checks.sh dev.tvbrowse.w0harness acceptance-out-m2; R2=$?; AF="$(grep -c '\*\*FAIL\*\*' acceptance-out/SUMMARY.md 2>/dev/null || true)"; AF="${AF:-1}"; AL="$(grep -c '^- \[' acceptance-out/SUMMARY.md 2>/dev/null || true)"; AL="${AL:-0}"; BF="$(grep -c '\*\*FAIL\*\*' acceptance-out-m2/SUMMARY.md 2>/dev/null || true)"; BF="${BF:-1}"; BL="$(grep -c '^- \[' acceptance-out-m2/SUMMARY.md 2>/dev/null || true)"; BL="${BL:-0}"; echo "::notice::m1.1-rc=$R1 m2-rc=$R2 run-m2-rc=$R3 m1.1-fails=$AF lines=$AL/18 m2-blocking-fails=$BF lines=$BL/20"; if [ "$AF" != "0" ] || [ "$AL" != "18" ] || [ "$BF" != "0" ] || [ "$BL" != "20" ]; then echo "::error::acceptance-summary-incomplete m1.1-fails=$AF lines=$AL/18 m2-blocking-fails=$BF lines=$BL/20"; exit 1; fi; [ "$R1" = "0" ] && [ "$R2" = "0" ] && [ "$R3" = "0" ] || { echo "::error::acceptance-driver-failed m1.1-rc=$R1 m2-rc=$R2 run-m2-rc=$R3"; exit 1; }; }
 
       - name: Report check failures as annotations
@@ -217,7 +219,7 @@ jobs:
       - name: Publish check summary
         if: always()
         run: |
-          for d in acceptance-out acceptance-out-m2; do
+          for d in acceptance-out acceptance-out-m2 acceptance-out-alt acceptance-out-m3/standard acceptance-out-m3/alt; do
             if [ -f "$d/SUMMARY.md" ]; then
               cat "$d/SUMMARY.md" >> "$GITHUB_STEP_SUMMARY"
             fi
@@ -233,3 +235,20 @@ jobs:
           path: |
             prototype/w0-harness/acceptance-out/
             prototype/w0-harness/acceptance-out-m2/
+            prototype/w0-harness/acceptance-out-alt/
+            prototype/w0-harness/acceptance-out-m3/
+
+      - name: Upload single-file run evidence archives
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: w0-harness-run-archives-${{ steps.sha.outputs.short }}
+          if-no-files-found: error
+          retention-days: 30
+          path: |
+            prototype/w0-harness/acceptance-out-m2/run-m2.zip
+            prototype/w0-harness/acceptance-out-m2/run-m2.tar.gz
+            prototype/w0-harness/acceptance-out-m3/standard.zip
+            prototype/w0-harness/acceptance-out-m3/standard.tar.gz
+            prototype/w0-harness/acceptance-out-m3/alt.zip
+            prototype/w0-harness/acceptance-out-m3/alt.tar.gz

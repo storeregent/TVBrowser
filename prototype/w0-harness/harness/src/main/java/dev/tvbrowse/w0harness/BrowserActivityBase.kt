@@ -215,6 +215,9 @@ abstract class BrowserActivityBase : ComponentActivity() {
                     logBackDispatch(canGoBack, "fullscreen_exit")
                     pool.fullscreenHost?.exitFullscreen()
                 }
+                pool.popupLab.closeWindow(null) -> {
+                    logBackDispatch(canGoBack, "popup_close")
+                }
                 AppState.screen == Screen.Browser && canGoBack == true -> {
                     logBackDispatch(canGoBack, "webview_history")
                     pool.handleBack()
@@ -400,6 +403,21 @@ abstract class BrowserActivityBase : ComponentActivity() {
                         pool.discardPersistedSession()
                     }
                 }
+                AdbAction.POPUP_SCENARIO -> pool.openPopupScenario(adb.value ?: "")
+                AdbAction.SET_POPUP_POLICY -> pool.setPopupPolicy(adb.value?.toIntOrNull() ?: -1)
+                AdbAction.POPUP_CONFIRM -> when (adb.value) {
+                    "allow" -> pool.popupLab.confirm(true)
+                    "block" -> pool.popupLab.confirm(false)
+                    else -> SessionLog.log("ADB_HOOKS_IGNORED", jsonObject("reason" to "popup_confirm_needs_allow_block"))
+                }
+                AdbAction.POPUP_CLOSE -> pool.popupLab.closeWindow(null)
+                AdbAction.AIRPLANE_TEST -> pool.airplaneTest()
+                AdbAction.NETWORK_SNAPSHOT -> pool.networkSnapshot()
+                AdbAction.SET_SAFE_BROWSING -> when (adb.value) {
+                    "true" -> pool.setSafeBrowsing(true)
+                    "false" -> pool.setSafeBrowsing(false)
+                    else -> SessionLog.log("ADB_HOOKS_IGNORED", jsonObject("reason" to "safe_browsing_needs_boolean"))
+                }
                 AdbAction.SET_STANDBY -> {
                     val mode = StandbyMode.fromId(adb.value)
                     if (mode != null) {
@@ -449,6 +467,10 @@ abstract class BrowserActivityBase : ComponentActivity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         logKeyEvent(event)
+        if (event.action == KeyEvent.ACTION_DOWN && event.keyCode in listOf(
+                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER)) {
+            pool.popupLab.lastOkMs = android.os.SystemClock.elapsedRealtime()
+        }
 
         if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_BACK) {
             AppState.backKeyEventsSeen++

@@ -12,6 +12,7 @@ enum class Screen { Home, Browser, Tabs, DeviceInfo, Logs, Settings, Tests }
  * (EntryActivity routes and finishes), so an application-scoped singleton is safe.
  */
 object AppState {
+    var popupPrompt by mutableStateOf<String?>(null)
     var screen by mutableStateOf(Screen.Home)
     var hudVisible by mutableStateOf(true)
     var currentUrl by mutableStateOf<String?>(null)

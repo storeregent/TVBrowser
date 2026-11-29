@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.os.BadParcelableException
 import android.os.Bundle
+import android.os.Message
 import android.os.Parcel
 import android.os.SystemClock
 import android.view.View
@@ -22,6 +23,8 @@ import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import java.io.ByteArrayInputStream
+import java.util.concurrent.atomic.AtomicInteger
 import dev.tvbrowse.w0harness.BuildConfig
 import dev.tvbrowse.w0harness.app.AppState
 import dev.tvbrowse.w0harness.app.Screen
@@ -89,11 +92,96 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
         .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(activity))
         .build()
 
+    private val secondAssetLoader = WebViewAssetLoader.Builder()
+        .setDomain(PopupRules.SECONDARY)
+        .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(activity)).build()
+    val popupLab = PopupLab(this, settings)
+    @Volatile private var offlineLab = false
+    private val nonLocalRequests = AtomicInteger(0)
+    private val totalNonLocalRequests = AtomicInteger(0)
+
+    internal fun labLiveCount(): Int = live.size + (if (prewarm != null) 1 else 0) + popupLab.extraCount
+    internal fun labCreateView(): WebView = WebView(activity).also { configure(it) }
+    internal fun labDestroyView(view: WebView) {
+        detach(view)
+        view.stopLoading()
+        runCatching { view.clearHistory() }
+        view.destroy()
+    }
+    internal fun labShow(view: WebView) {
+        hostContainer.removeAllViews()
+        attach(view)
+        AppState.liveWebViewCount = labLiveCount()
+    }
+    internal fun labMakeRoom() {
+        destroyPrewarm("popup_policy")
+        live.keys.filter { it != manager.activeTabId }.toList().forEach {
+            destroyTabInstance(it, "popup_policy", true)
+        }
+    }
+
+    fun openPopupScenario(name: String) {
+        if (name !in PopupRules.scenarios) {
+            SessionLog.log("ADB_HOOKS_IGNORED", jsonObject("reason" to "unknown_popup_scenario", "value" to name))
+            return
+        }
+        popupLab.end()
+        offlineLab = true
+        if (activeWebView == null) {
+            // A local-only tab, never restore an old external URL for the lab.
+            openTab(PopupRules.BASE + "$name.html")
+        }
+        activeWebView?.settings?.blockNetworkLoads = true
+        popupLab.begin(name)
+        AppState.pendingUrl = null
+        AppState.screen = Screen.Browser
+        AppState.hudVisible = false
+        loadUrl(PopupRules.BASE + "$name.html")
+    }
+
+    fun setPopupPolicy(policy: Int) {
+        if (policy !in 1..3) {
+            SessionLog.log("ADB_HOOKS_IGNORED", jsonObject("reason" to "popup_policy_needs_1_2_3"))
+            return
+        }
+        popupLab.closeWindow(null)
+        settings.setPopupPolicy(policy)
+        SessionLog.log("POPUP_POLICY_SET", jsonObject("policy" to policy))
+    }
+
+    fun setSafeBrowsing(enabled: Boolean) {
+        val before = settings.safeBrowsingEnabled()
+        settings.setSafeBrowsingEnabled(enabled)
+        val views = live.values.toList() + listOfNotNull(prewarm, popupLab.extraView)
+        views.forEach { applySafeBrowsing(it) }
+        SessionLog.log("SAFE_BROWSING_TOGGLED", jsonObject("before" to before, "requested" to enabled,
+            "appliedViews" to views.size, "flavor" to BuildConfig.FLAVOR))
+    }
+
+    fun airplaneTest() {
+        popupLab.end()
+        destroyAllLive("airplane_test")
+        offlineLab = true
+        nonLocalRequests.set(0)
+        AppState.pendingUrl = null
+        openTab(PopupRules.BASE + "airplane.html")
+        AppState.screen = Screen.Browser
+        AppState.hudVisible = false
+    }
+
+    fun networkSnapshot() {
+        val count = nonLocalRequests.get()
+        SessionLog.log("NETWORK_SNAPSHOT", jsonObject("nonLocalRequests" to count,
+            "totalNonLocalRequests" to totalNonLocalRequests.get(), "offlineLab" to offlineLab,
+            "flavor" to BuildConfig.FLAVOR, "scope" to "WebView_shouldInterceptRequest_not_OS_traffic"))
+        AppState.actionResult = "WebView non-local requests: $count (not an OS packet capture)"
+    }
+
     val activeWebView: WebView?
         get() = manager.activeTabId?.let { live[it] }
 
     val currentWebView: WebView?
-        get() = activeWebView
+        get() = popupLab.displayed ?: activeWebView
 
     // ---------------------------------------------------------------- creation
 
@@ -137,6 +225,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
         val isFirst = AppState.firstWebViewConstructorMs == null
         if (isFirst) AppState.firstWebViewConstructorMs = durationMs
         configure(created)
+        popupLab.registerNewTab(created)
         live[tabId] = created
         viewToTab[created] = tabId
         SessionLog.log(
@@ -157,6 +246,8 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
     private fun configure(wv: WebView) {
         wv.settings.javaScriptEnabled = true
         wv.settings.domStorageEnabled = true
+        wv.settings.setSupportMultipleWindows(true)
+        wv.settings.blockNetworkLoads = offlineLab
         if (settings.desktopUserAgent()) {
             wv.settings.userAgentString = DESKTOP_USER_AGENT
         }
@@ -167,14 +258,14 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
 
     /** Blank, detached, warm WebView for standby mode (a); never attached. */
     private fun ensurePrewarm() {
+        if (popupLab.extraCount > 0) return
         if (manager.standbyMode != StandbyMode.PREWARM || prewarm != null) return
         if (live.size >= TabManager.MAX_LIVE) return
         val start = SystemClock.uptimeMillis()
         val wv = runCatching {
             @SuppressLint("SetJavaScriptEnabled")
             WebView(activity).apply {
-                settings.javaScriptEnabled = true
-                webViewClient = HarnessWebViewClient()
+                configure(this)
             }
         }.getOrNull() ?: return
         prewarm = wv
@@ -294,6 +385,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
      * [keepRestoreBundle] the instances are still usable for a later rebuild.
      */
     fun destroyAllLive(reason: String, keepRestoreBundle: Boolean = false) {
+        popupLab.end()
         for (tabId in live.keys.toList()) destroyTabInstance(tabId, reason, keepRestoreBundle)
         if (!keepRestoreBundle) destroyPrewarm(reason)
     }
@@ -448,7 +540,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
 
     private fun updateHudCounts() {
         AppState.tabCount = manager.tabCount
-        AppState.liveWebViewCount = live.size + (if (prewarm != null) 1 else 0)
+        AppState.liveWebViewCount = labLiveCount()
     }
 
     /** Applies a new standby mode (T-05); evicts/prewarms accordingly. */
@@ -463,6 +555,11 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
     // ---------------------------------------------------------------- navigation
 
     fun loadUrl(url: String) {
+        if (!PopupRules.isLocal(url) && offlineLab) {
+            popupLab.end()
+            offlineLab = false
+            live.values.forEach { it.settings.blockNetworkLoads = false }
+        }
         val wv = activeWebView ?: run {
             SessionLog.log("LOAD_URL_SKIPPED", jsonObject("url" to url, "reason" to "no live WebView"))
             return
@@ -502,6 +599,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
      * when the WebView consumed the step.
      */
     fun handleBack(trigger: String = "back_key"): Boolean {
+        if (popupLab.closeWindow(null)) return true
         val tabId = manager.activeTabId ?: return false
         val wv = live[tabId] ?: return false
         val expected = manager.back(tabId)?.currentUrl
@@ -761,6 +859,11 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
         }
 
         override fun onPageFinished(view: WebView, url: String) {
+            popupLab.pageFinished(view, url)
+            if (url == PopupRules.BASE + "airplane.html") {
+                SessionLog.log("AIRPLANE_TEST", jsonObject("nonLocalRequests" to nonLocalRequests.get(), "offlineLab" to offlineLab))
+                networkSnapshot()
+            }
             val tabId = viewToTab[view]
             SessionLog.log("PAGE_FINISHED", jsonObject("url" to url, "tabId" to tabId))
             if (tabId != null) {
@@ -789,10 +892,26 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
             super.onReceivedError(view, request, error)
         }
 
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+            return request.isForMainFrame && popupLab.guard(view, request.url.toString())
+        }
+
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
-            // Local asset origin for the bundled M2 pages — no network (§1.5).
-            return runCatching { assetLoader.shouldInterceptRequest(request.url) }.getOrNull()
-                ?: super.shouldInterceptRequest(view, request)
+            val url = request.url.toString()
+            val local = PopupRules.isLocal(url)
+            if (!local) {
+                val count = nonLocalRequests.incrementAndGet()
+                totalNonLocalRequests.incrementAndGet()
+                SessionLog.log("NON_LOCAL_REQUEST", jsonObject("url" to url, "count" to count, "blocked" to offlineLab))
+                if (offlineLab) return emptyResponse("Blocked non-local lab request")
+            }
+            if (request.isForMainFrame && popupLab.guard(view, url)) return emptyResponse("Awaiting popup consent")
+            if (request.url.host in listOf(PopupRules.PRIMARY, PopupRules.SECONDARY)) {
+                if (!local) return emptyResponse("Local origin path not served")
+                return (if (request.url.host == PopupRules.SECONDARY) secondAssetLoader else assetLoader)
+                    .shouldInterceptRequest(request.url) ?: emptyResponse("Missing local asset")
+            }
+            return super.shouldInterceptRequest(view, request)
         }
 
         override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
@@ -800,8 +919,16 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
         }
     }
 
+    private fun emptyResponse(message: String) = WebResourceResponse("text/plain", "UTF-8", ByteArrayInputStream(message.toByteArray()))
+
     private inner class HarnessChromeClient : WebChromeClient() {
+        override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean =
+            popupLab.createWindow(view, isUserGesture, resultMsg)
+
+        override fun onCloseWindow(window: WebView) { popupLab.closeWindow(window) }
+
         override fun onConsoleMessage(consoleMessage: ConsoleMessage): Boolean {
+            popupLab.console(consoleMessage.sourceId() ?: "", consoleMessage.message() ?: "")
             SessionLog.log(
                 "CONSOLE",
                 jsonObject(
