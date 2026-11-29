@@ -1,0 +1,5 @@
+Run 1: TotalTime: 6775
+Run 2: TotalTime: 6889
+Run 3: TotalTime: 6924
+Run 4: TotalTime: 6910
+Run 5: TotalTime: 7045

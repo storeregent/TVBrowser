@@ -1,0 +1,31 @@
+=== ro.config.low_ram ===
+false
+=== ro.product.cpu.abilist ===
+armeabi-v7a,armeabi
+=== ro.build.fingerprint ===
+Haier/HRT56EU/deto:14/UKNV.260302.001/14961061:user/release-keys
+=== webviewupdate ===
+Current WebView Update Service state
+  Multiprocess enabled: true
+  Current WebView package (name, version): (com.google.android.webview, 157.0.8103.50)
+  Minimum targetSdkVersion: 33
+  Minimum WebView version code: 749903430
+  Number of relros started: 1
+  Number of relros finished: 1
+  WebView package dirty: false
+  Any WebView package installed: true
+  Preferred WebView package (name, version): (com.google.android.webview, 157.0.8103.50)
+  WebView packages:
+    Valid package com.google.android.webview (versionName: 157.0.8103.50, versionCode: 810305000, targetSdkVersion: 36) is  installed/enabled for all users
+    com.google.android.webview.beta is NOT installed.
+    com.google.android.webview.dev is NOT installed.
+    com.google.android.webview.canary is NOT installed.
+    com.google.android.webview.debug is NOT installed.
+    com.android.webview is NOT installed.
+=== package versions ===
+
+    versionCode=5 minSdk=26 targetSdk=36
+    versionName=0.3.1-m2.4
+    versionCode=5 minSdk=26 targetSdk=36
+    versionName=0.3.1-m2.4-alt
+
