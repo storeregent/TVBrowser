@@ -50,9 +50,11 @@ def check(path, mode, policy=0, case=''):
             if case == 'opener':
                 assert data('POPUP_OPENER_UNAVAILABLE' if policy == 3 else 'POPUP_OPENER_ROUNDTRIP'), 'opener outcome missing'
         assert not data('NON_LOCAL_REQUEST'), 'lab attempted network'
-    elif mode == 'fresh':
+    elif mode in ('fresh', 'exit'):
         snapshots = data('NETWORK_SNAPSHOT')
         assert snapshots and all(d['totalNonLocalRequests'] == 0 for d in snapshots)
+        if mode == 'exit':
+            assert all(not d['offlineLab'] for d in snapshots), 'lab network lockout leaked into a normal tab'
     elif mode == 'airplane':
         assert data('AIRPLANE_TEST') and all(d['nonLocalRequests'] == 0 and d['offlineLab'] for d in data('AIRPLANE_TEST'))
     elif mode == 'safe':

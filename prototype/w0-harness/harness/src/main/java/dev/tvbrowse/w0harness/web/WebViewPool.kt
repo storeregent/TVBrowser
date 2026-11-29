@@ -413,6 +413,9 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
      */
     private fun rebuildTab(tabId: Int, reason: String): WebView? {
         val tab = manager.tab(tabId) ?: return null
+        // A normal tab action may leave the lab without calling loadUrl (e.g.
+        // new tab or restoring another tab). Do not leak its network lockout.
+        if (!popupLab.active && tab.currentUrl != null && !PopupRules.isLocal(tab.currentUrl)) leaveOfflineLab()
         if (live.containsKey(tabId)) {
             val wv = live[tabId]!!
             attach(wv)
@@ -557,11 +560,17 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
 
     // ---------------------------------------------------------------- navigation
 
+    private fun leaveOfflineLab() {
+        if (!offlineLab) return
+        offlineLab = false
+        live.values.forEach { it.settings.blockNetworkLoads = false }
+        prewarm?.settings?.blockNetworkLoads = false
+    }
+
     fun loadUrl(url: String) {
         if (!PopupRules.isLocal(url) && offlineLab) {
             popupLab.end()
-            offlineLab = false
-            live.values.forEach { it.settings.blockNetworkLoads = false }
+            leaveOfflineLab()
         }
         val wv = activeWebView ?: run {
             SessionLog.log("LOAD_URL_SKIPPED", jsonObject("url" to url, "reason" to "no live WebView"))

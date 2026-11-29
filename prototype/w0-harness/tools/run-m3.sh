@@ -112,7 +112,9 @@ hook -e w0h.screen tests || exit 1
 sleep 1
 for _ in $(seq 1 32); do timeout 15 adb shell input keyevent 20 || exit 1; sleep 0.1; done
 assert_log focus || exit 1
+# Exercise ordinary tab exit/cleanup with an inert URL, never an external site.
+hook -e w0h.action open_tab -e w0h.url about:blank || exit 1
 hook -e w0h.action network_snapshot || exit 1
 wait_event NETWORK_SNAPSHOT || exit 1
-assert_log fresh || exit 1
+assert_log exit || exit 1
 echo '::notice::M3a C-suite complete: 27 blocking checks (including 21 popup cases)'
