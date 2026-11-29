@@ -79,6 +79,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
 
     /** In-memory saveState Bundles of evicted tabs (brief §5.3 "if needed"). */
     private val savedBundles = HashMap<Int, Bundle>()
+    private val pendingHomeRoots = HashMap<WebView, String>()
 
     /** Maps live instances to their tab id (renderer callbacks only see the view). */
     private val viewToTab = HashMap<WebView, Int>()
@@ -389,6 +390,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
      */
     private fun destroyTabInstance(tabId: Int, reason: String, keepRestoreBundle: Boolean) {
         val wv = live.remove(tabId) ?: return
+        pendingHomeRoots.remove(wv)
         swProbe.onViewDestroyed(wv)
         viewToTab.remove(wv)
         manager.updateTab(tabId) { it.copy(scrollY = wv.scrollY) }
@@ -621,7 +623,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
         prewarm?.settings?.blockNetworkLoads = false
     }
 
-    fun loadUrl(url: String) {
+    fun loadUrl(url: String, fromHome: Boolean = false) {
         if (swProbe.deferNavigation()) return
         if (!PopupRules.isLocal(url) && offlineLab) {
             popupLab.end()
@@ -631,8 +633,28 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
             SessionLog.log("LOAD_URL_SKIPPED", jsonObject("url" to url, "reason" to "no live WebView"))
             return
         }
-        SessionLog.log("LOAD_URL", jsonObject("url" to url))
+        if (fromHome) {
+            wv.stopLoading()
+            pendingHomeRoots[wv] = url
+        } else pendingHomeRoots.remove(wv)
+        SessionLog.log("LOAD_URL", jsonObject("url" to url, "fromHome" to fromHome))
         wv.loadUrl(url)
+    }
+
+    /** Reset only the explicitly requested Home load, never a restore/tab/lab
+     * navigation. originalUrl follows server redirects; current url rejects stale
+     * finish callbacks. Commit-visible handles links clicked before page finish. */
+    private fun commitHomeRoot(view: WebView, url: String) {
+        val requested = pendingHomeRoots[view] ?: return
+        if (!HomeNavigationRules.sameLoad(requested, view.originalUrl ?: url) || view.url != url) return
+        val tabId = viewToTab[view] ?: return
+        pendingHomeRoots.remove(view)
+        view.clearHistory()
+        savedBundles.remove(tabId)
+        manager.updateTab(tabId) { it.homeRoot(url) }
+        SessionLog.log("HOME_NAV_ROOT", jsonObject("tabId" to tabId, "url" to url,
+            "stackSize" to manager.tab(tabId)?.urlStack?.size, "index" to manager.tab(tabId)?.index))
+        persistTabState("home_nav_root")
     }
 
     /** HUD Forward: app-owned stack first (§5.5), WebView history as transport. */
@@ -641,6 +663,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
         val tabId = manager.activeTabId ?: return
         val expected = manager.forward(tabId)?.currentUrl
         val wv = live[tabId] ?: return
+        pendingHomeRoots.remove(wv)
         if (expected != null) {
             logStackNav(tabId, expected, wv)
             if (wv.canGoForward()) wv.goForward() else wv.loadUrl(expected)
@@ -653,6 +676,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
     fun reload() {
         if (swProbe.deferNavigation()) return
         val wv = activeWebView ?: return
+        pendingHomeRoots.remove(wv)
         SessionLog.log("WEB_RELOAD", jsonObject("url" to (AppState.currentUrl ?: "")))
         wv.reload()
     }
@@ -672,6 +696,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
         if (popupLab.closeWindow(null)) return true
         val tabId = manager.activeTabId ?: return false
         val wv = live[tabId] ?: return false
+        pendingHomeRoots.remove(wv)
         val expected = manager.back(tabId)?.currentUrl
         if (expected != null) {
             logStackNav(tabId, expected, wv)
@@ -931,7 +956,13 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
             super.doUpdateVisitedHistory(view, url, isReload)
         }
 
+        override fun onPageCommitVisible(view: WebView, url: String) {
+            commitHomeRoot(view, url)
+            super.onPageCommitVisible(view, url)
+        }
+
         override fun onPageFinished(view: WebView, url: String) {
+            commitHomeRoot(view, url)
             popupLab.pageFinished(view, url)
             swProbe.pageFinished(view, url)
             if (url == LOCAL_ASSET_BASE + "m3b/cursor.html") SessionLog.log("CURSOR_PAGE_READY")

@@ -20,7 +20,27 @@ def check(held_path, short_path):
     held = events(held_path)
     detected = [d for e, d in held if e == 'LONG_OK_DETECTED']
     assert [d['keyCode'] for d in detected] == [23, 23, 66, 66], detected
-    assert all(d['durationMs'] >= 600 for d in detected), detected
+    assert all(d['durationMs'] >= 600 and d['phase'] == 'held' for d in detected), detected
+    # Prove the toggle happened in the held DOWN stream, not on release.
+    active = None
+    toggled = False
+    awaiting_hud = False
+    completed = 0
+    for event, d in held:
+        if event == 'KEY_EVENT' and d['keyCode'] in (23, 66):
+            if d['action'] == 'DOWN' and d['repeat'] == 0:
+                assert active is None, 'new press before previous UP'
+                active = d['keyCode']; toggled = False
+            elif d['action'] == 'UP':
+                assert active == d['keyCode'] and toggled and not awaiting_hud, 'UP before held toggle/HUD'
+                active = None; completed += 1
+        elif event == 'LONG_OK_DETECTED':
+            assert active == d['keyCode'] and not toggled, 'late or duplicate toggle'
+            toggled = True; awaiting_hud = True
+        elif event == 'HUD_TOGGLED':
+            assert active is not None and toggled and awaiting_hud, 'HUD changed after UP'
+            awaiting_hud = False
+    assert completed == 4 and active is None, 'incomplete held input stream'
     hud = [d for e, d in held if e == 'HUD_TOGGLED']
     assert [d['visible'] for d in hud] == [False, True, False, True], hud
     assert all(d['trigger'] == 'long_ok' for d in hud), hud

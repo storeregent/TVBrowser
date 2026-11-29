@@ -16,6 +16,12 @@ object AppState {
     var screen by mutableStateOf(Screen.Home)
     var hudVisible by mutableStateOf(true)
     var currentUrl by mutableStateOf<String?>(null)
+    var pendingHomeRoot = false
+    fun openFromHome(url: String) {
+        pendingHomeRoot = true
+        pendingUrl = url
+        screen = Screen.Browser
+    }
     var pendingUrl by mutableStateOf<String?>(null)
 
     /** Set when the WebView guard refused to create a WebView, or the renderer died (T-17). */

@@ -13,8 +13,8 @@ cleanup() {
   if [ "$OLD_TIMEOUT" = null ]; then timeout 15 adb shell settings delete secure long_press_timeout >/dev/null || true
   else timeout 15 adb shell settings put secure long_press_timeout "$OLD_TIMEOUT" || true; fi
   if [ "$rc" = 0 ]; then
-    echo '- [x] M2.4 long OK 23/66 toggles twice each, no held clicks; short OK still clicks (emulator only)' > "$OUT/SUMMARY.md"
-    echo '::notice::M2.4 PASS: long OK 23/66 hide/show twice each; no held HUD/page click; short OK control PASS (emulator only)'
+    echo '- [x] M2.4/M2.5 held OK 23/66 toggles before UP twice each, no held clicks; short OK still clicks (emulator only)' > "$OUT/SUMMARY.md"
+    echo '::notice::M2.4/M2.5 PASS: long OK 23/66 held hide/show before UP twice each; no held HUD/page click; short OK control PASS (emulator only)'
   else
     echo '- [ ] **FAIL** M2.4 long OK emulator check (see logs/UI evidence)' > "$OUT/SUMMARY.md"
     echo "::error::M2.4 failed: $(tail -c 2800 "$OUT/held.txt" 2>/dev/null | tr '\n' ' ')"

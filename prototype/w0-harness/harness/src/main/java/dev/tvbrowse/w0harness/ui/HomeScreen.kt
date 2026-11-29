@@ -117,8 +117,7 @@ fun HomeScreen(activity: android.app.Activity, settings: SettingsStore, pool: We
         ime?.hide()
         inputError = ""
         SessionLog.log("URL_ENTRY_ACCEPTED", jsonObject("input" to raw, "normalized" to url))
-        AppState.pendingUrl = url
-        AppState.screen = Screen.Browser
+        AppState.openFromHome(url)
     }
 
     fun exitEditWithoutCommit() {
@@ -180,8 +179,7 @@ fun HomeScreen(activity: android.app.Activity, settings: SettingsStore, pool: We
                     selected = false,
                     onClick = {
                         SessionLog.log("TEST_URL_SELECTED", jsonObject("url" to entry.url, "label" to entry.label))
-                        AppState.pendingUrl = entry.url
-                        AppState.screen = Screen.Browser
+                        AppState.openFromHome(entry.url)
                     },
                     modifier = if (index == 0) Modifier.focusRequester(firstUrlFocus) else Modifier,
                     colors = TvFocus.listItemColors(),
