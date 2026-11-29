@@ -1,0 +1,74 @@
+{"ts":1795979800145,"iso":"2026-11-29T19:16:40.145Z","session":"s-04216840","event":"SESSION_HEADER","data":{"device":{"model":"Haier MatrixTV CE","fingerprint":"Haier/HRT56EU/deto:14/UKNV.260302.001/14961061:user/release-keys"},"os":{"release":"14","sdkInt":34,"securityPatch":"2026-02-01"},"ramClass":{"isLowRamDevice":false,"totalMemMb":1414,"memoryClassMb":128,"largeMemoryClassMb":224},"webView":{"packageName":"com.google.android.webview","versionName":"157.0.8103.50","versionCode":810305000},"harness":{"version":"0.3.1-m2.4-alt","flavor":"alt","gitSha":"254b46d","buildTime":"2026-11-29T17:32:15.183198543Z","activityVariant":"locked"},"settings":{"activity_variant":"locked","crash_guard_window_seconds":60,"cursor_enabled":false,"cursor_injection_mode":"synthetic_touch","desktop_user_agent":false,"popup_policy":1,"safe_browsing_enabled":false,"standby_mode":"prewarm","test_blocklist_enabled":false}}}
+{"ts":1795979800451,"iso":"2026-11-29T19:16:40.451Z","session":"s-04216840","event":"APP_START","data":{"versionName":"0.3.1-m2.4-alt","flavor":"alt","gitSha":"254b46d","buildTime":"2026-11-29T17:32:15.183198543Z"}}
+{"ts":1795979800686,"iso":"2026-11-29T19:16:40.686Z","session":"s-04216840","event":"ENTRY_ROUTE","data":{"configuredVariant":"locked","effectiveVariant":"locked","target":"BrowserActivityLocked","adbHooks":false}}
+{"ts":1795979800838,"iso":"2026-11-29T19:16:40.838Z","session":"s-04216840","event":"ACTIVITY_CREATE","data":{"variant":"locked","class":"BrowserActivityLocked","hasSavedInstanceState":false}}
+{"ts":1795979801007,"iso":"2026-11-29T19:16:41.007Z","session":"s-04216840","event":"LIFECYCLE","data":{"event":"ON_START","activity":"BrowserActivityLocked"}}
+{"ts":1795979801014,"iso":"2026-11-29T19:16:41.014Z","session":"s-04216840","event":"WEBVIEW_TIMERS_RESUMED","data":{"reason":"activity resumed"}}
+{"ts":1795979801022,"iso":"2026-11-29T19:16:41.022Z","session":"s-04216840","event":"LIFECYCLE","data":{"event":"ON_RESUME","activity":"BrowserActivityLocked"}}
+{"ts":1795979805261,"iso":"2026-11-29T19:16:45.261Z","session":"s-04216840","event":"COLD_START_FIRST_FRAME","data":{"elapsedMs":5814,"method":"reportFullyDrawn after first Home composition"}}
+{"ts":1795979805505,"iso":"2026-11-29T19:16:45.505Z","session":"s-04216840","event":"WINDOW_FOCUS_CHANGED","data":{"hasFocus":true}}
+{"ts":1795979927270,"iso":"2026-11-29T19:18:47.270Z","session":"s-04216840","event":"KEY_EVENT","data":{"code":"KEYCODE_DPAD_CENTER","keyCode":23,"action":"DOWN","repeat":0,"deviceId":-1,"source":0,"longPress":false}}
+{"ts":1795979927301,"iso":"2026-11-29T19:18:47.301Z","session":"s-04216840","event":"KEY_EVENT","data":{"code":"KEYCODE_DPAD_CENTER","keyCode":23,"action":"UP","repeat":0,"deviceId":-1,"source":0,"longPress":false}}
+{"ts":1795979927308,"iso":"2026-11-29T19:18:47.308Z","session":"s-04216840","event":"TEST_URL_SELECTED","data":{"url":"https://example.com/","label":"Example.com"}}
+{"ts":1795979928963,"iso":"2026-11-29T19:18:48.963Z","session":"s-04216840","event":"SAFE_BROWSING_APPLIED","data":{"requested":false,"before":false,"afterReadback":false,"featureSupported":true,"runtimeEnableEffective":null,"flavor":"alt"}}
+{"ts":1795979929039,"iso":"2026-11-29T19:18:49.039Z","session":"s-04216840","event":"WEBVIEW_CREATED","data":{"tabId":1,"constructorDurationMs":650,"isFirstConstructor":true,"providerPackage":"com.google.android.webview","providerVersion":"157.0.8103.50","liveInstances":1}}
+{"ts":1795979929064,"iso":"2026-11-29T19:18:49.064Z","session":"s-04216840","event":"TAB_RESTORED","data":{"tabId":1,"via":"url_stack","url":null,"scrollY":0,"reason":"ensure_created","liveInstances":1}}
+{"ts":1795979929174,"iso":"2026-11-29T19:18:49.174Z","session":"s-04216840","event":"SAFE_BROWSING_APPLIED","data":{"requested":false,"before":false,"afterReadback":false,"featureSupported":true,"runtimeEnableEffective":null,"flavor":"alt"}}
+{"ts":1795979929259,"iso":"2026-11-29T19:18:49.259Z","session":"s-04216840","event":"WEBVIEW_PREWARM_CREATED","data":{"constructorDurationMs":190,"standbyMode":"prewarm","liveInstancesIncludingPrewarm":2}}
+{"ts":1795979929269,"iso":"2026-11-29T19:18:49.269Z","session":"s-04216840","event":"LOAD_URL","data":{"url":"https://example.com/"}}
+{"ts":1795979929311,"iso":"2026-11-29T19:18:49.311Z","session":"s-04216840","event":"NON_LOCAL_REQUEST","data":{"url":"https://example.com/","count":1,"blocked":false}}
+{"ts":1795979930490,"iso":"2026-11-29T19:18:50.490Z","session":"s-04216840","event":"PAGE_STARTED","data":{"url":"https://example.com/","tabId":1}}
+{"ts":1795979930508,"iso":"2026-11-29T19:18:50.508Z","session":"s-04216840","event":"NON_LOCAL_REQUEST","data":{"url":"https://example.com/s.js","count":2,"blocked":false}}
+{"ts":1795979930746,"iso":"2026-11-29T19:18:50.746Z","session":"s-04216840","event":"PAGE_FINISHED","data":{"url":"https://example.com/","tabId":1,"viewId":220929882,"multipleWindows":false,"popupLabActive":false}}
+{"ts":1795980191294,"iso":"2026-11-29T19:23:11.294Z","session":"s-04216840","event":"LIFECYCLE","data":{"event":"ON_PAUSE","activity":"BrowserActivityLocked"}}
+{"ts":1795980191338,"iso":"2026-11-29T19:23:11.338Z","session":"s-04216840","event":"WINDOW_FOCUS_CHANGED","data":{"hasFocus":false}}
+{"ts":1795980198059,"iso":"2026-11-29T19:23:18.059Z","session":"s-04216840","event":"LIFECYCLE","data":{"event":"ON_STOP","activity":"BrowserActivityLocked"}}
+{"ts":1795980198074,"iso":"2026-11-29T19:23:18.074Z","session":"s-04216840","event":"ACTIVITY_STOP","data":{"variant":"locked"}}
+{"ts":1795980198078,"iso":"2026-11-29T19:23:18.078Z","session":"s-04216840","event":"APP_STOP","data":{"reason":"no started activities; flushing log writer"}}
+{"ts":1795980198092,"iso":"2026-11-29T19:23:18.092Z","session":"s-04216840","event":"WEBVIEW_TIMERS_PAUSED","data":{"reason":"activity stopped"}}
+{"ts":1795980198152,"iso":"2026-11-29T19:23:18.152Z","session":"s-04216840","event":"TRIM_MEMORY","data":{"level":"TRIM_MEMORY_UI_HIDDEN"}}
+{"ts":1795980199307,"iso":"2026-11-29T19:23:19.307Z","session":"s-04216840","event":"LIFECYCLE","data":{"event":"ON_START","activity":"BrowserActivityLocked"}}
+{"ts":1795980199324,"iso":"2026-11-29T19:23:19.324Z","session":"s-04216840","event":"WEBVIEW_TIMERS_RESUMED","data":{"reason":"activity resumed"}}
+{"ts":1795980199330,"iso":"2026-11-29T19:23:19.330Z","session":"s-04216840","event":"LIFECYCLE","data":{"event":"ON_RESUME","activity":"BrowserActivityLocked"}}
+{"ts":1795980199497,"iso":"2026-11-29T19:23:19.497Z","session":"s-04216840","event":"WINDOW_FOCUS_CHANGED","data":{"hasFocus":true}}
+{"ts":1795980199934,"iso":"2026-11-29T19:23:19.934Z","session":"s-04216840","event":"LIFECYCLE","data":{"event":"ON_PAUSE","activity":"BrowserActivityLocked"}}
+{"ts":1795980199970,"iso":"2026-11-29T19:23:19.970Z","session":"s-04216840","event":"WINDOW_FOCUS_CHANGED","data":{"hasFocus":false}}
+{"ts":1795980206819,"iso":"2026-11-29T19:23:26.819Z","session":"s-04216840","event":"LIFECYCLE","data":{"event":"ON_STOP","activity":"BrowserActivityLocked"}}
+{"ts":1795980206828,"iso":"2026-11-29T19:23:26.828Z","session":"s-04216840","event":"ACTIVITY_STOP","data":{"variant":"locked"}}
+{"ts":1795980206831,"iso":"2026-11-29T19:23:26.831Z","session":"s-04216840","event":"APP_STOP","data":{"reason":"no started activities; flushing log writer"}}
+{"ts":1795980206840,"iso":"2026-11-29T19:23:26.840Z","session":"s-04216840","event":"WEBVIEW_TIMERS_PAUSED","data":{"reason":"activity stopped"}}
+{"ts":1795980206889,"iso":"2026-11-29T19:23:26.889Z","session":"s-04216840","event":"TRIM_MEMORY","data":{"level":"TRIM_MEMORY_UI_HIDDEN"}}
+{"ts":1795980207010,"iso":"2026-11-29T19:23:27.010Z","session":"s-04216840","event":"LIFECYCLE","data":{"event":"ON_START","activity":"BrowserActivityLocked"}}
+{"ts":1795980207028,"iso":"2026-11-29T19:23:27.028Z","session":"s-04216840","event":"WEBVIEW_TIMERS_RESUMED","data":{"reason":"activity resumed"}}
+{"ts":1795980207036,"iso":"2026-11-29T19:23:27.036Z","session":"s-04216840","event":"LIFECYCLE","data":{"event":"ON_RESUME","activity":"BrowserActivityLocked"}}
+{"ts":1795980207208,"iso":"2026-11-29T19:23:27.208Z","session":"s-04216840","event":"WINDOW_FOCUS_CHANGED","data":{"hasFocus":true}}
+{"ts":1795980207241,"iso":"2026-11-29T19:23:27.241Z","session":"s-04216840","event":"LIFECYCLE","data":{"event":"ON_PAUSE","activity":"BrowserActivityLocked"}}
+{"ts":1795980207291,"iso":"2026-11-29T19:23:27.291Z","session":"s-04216840","event":"WINDOW_FOCUS_CHANGED","data":{"hasFocus":false}}
+{"ts":1795980214091,"iso":"2026-11-29T19:23:34.091Z","session":"s-04216840","event":"LIFECYCLE","data":{"event":"ON_STOP","activity":"BrowserActivityLocked"}}
+{"ts":1795980214110,"iso":"2026-11-29T19:23:34.110Z","session":"s-04216840","event":"ACTIVITY_STOP","data":{"variant":"locked"}}
+{"ts":1795980214112,"iso":"2026-11-29T19:23:34.112Z","session":"s-04216840","event":"APP_STOP","data":{"reason":"no started activities; flushing log writer"}}
+{"ts":1795980214120,"iso":"2026-11-29T19:23:34.120Z","session":"s-04216840","event":"WEBVIEW_TIMERS_PAUSED","data":{"reason":"activity stopped"}}
+{"ts":1795980214185,"iso":"2026-11-29T19:23:34.185Z","session":"s-04216840","event":"TRIM_MEMORY","data":{"level":"TRIM_MEMORY_UI_HIDDEN"}}
+{"ts":1795980214299,"iso":"2026-11-29T19:23:34.299Z","session":"s-04216840","event":"LIFECYCLE","data":{"event":"ON_START","activity":"BrowserActivityLocked"}}
+{"ts":1795980214309,"iso":"2026-11-29T19:23:34.309Z","session":"s-04216840","event":"WEBVIEW_TIMERS_RESUMED","data":{"reason":"activity resumed"}}
+{"ts":1795980214316,"iso":"2026-11-29T19:23:34.316Z","session":"s-04216840","event":"LIFECYCLE","data":{"event":"ON_RESUME","activity":"BrowserActivityLocked"}}
+{"ts":1795980214457,"iso":"2026-11-29T19:23:34.457Z","session":"s-04216840","event":"WINDOW_FOCUS_CHANGED","data":{"hasFocus":true}}
+{"ts":1795980214543,"iso":"2026-11-29T19:23:34.543Z","session":"s-04216840","event":"LIFECYCLE","data":{"event":"ON_PAUSE","activity":"BrowserActivityLocked"}}
+{"ts":1795980214589,"iso":"2026-11-29T19:23:34.589Z","session":"s-04216840","event":"WINDOW_FOCUS_CHANGED","data":{"hasFocus":false}}
+{"ts":1795980221421,"iso":"2026-11-29T19:23:41.421Z","session":"s-04216840","event":"LIFECYCLE","data":{"event":"ON_STOP","activity":"BrowserActivityLocked"}}
+{"ts":1795980221431,"iso":"2026-11-29T19:23:41.431Z","session":"s-04216840","event":"ACTIVITY_STOP","data":{"variant":"locked"}}
+{"ts":1795980221434,"iso":"2026-11-29T19:23:41.434Z","session":"s-04216840","event":"APP_STOP","data":{"reason":"no started activities; flushing log writer"}}
+{"ts":1795980221443,"iso":"2026-11-29T19:23:41.443Z","session":"s-04216840","event":"WEBVIEW_TIMERS_PAUSED","data":{"reason":"activity stopped"}}
+{"ts":1795980221500,"iso":"2026-11-29T19:23:41.500Z","session":"s-04216840","event":"TRIM_MEMORY","data":{"level":"TRIM_MEMORY_UI_HIDDEN"}}
+{"ts":1795980221990,"iso":"2026-11-29T19:23:41.990Z","session":"s-04216840","event":"LIFECYCLE","data":{"event":"ON_START","activity":"BrowserActivityLocked"}}
+{"ts":1795980221997,"iso":"2026-11-29T19:23:41.997Z","session":"s-04216840","event":"WEBVIEW_TIMERS_RESUMED","data":{"reason":"activity resumed"}}
+{"ts":1795980222003,"iso":"2026-11-29T19:23:42.003Z","session":"s-04216840","event":"LIFECYCLE","data":{"event":"ON_RESUME","activity":"BrowserActivityLocked"}}
+{"ts":1795980222154,"iso":"2026-11-29T19:23:42.154Z","session":"s-04216840","event":"WINDOW_FOCUS_CHANGED","data":{"hasFocus":true}}
+{"ts":1795980222474,"iso":"2026-11-29T19:23:42.474Z","session":"s-04216840","event":"LIFECYCLE","data":{"event":"ON_PAUSE","activity":"BrowserActivityLocked"}}
+{"ts":1795980222504,"iso":"2026-11-29T19:23:42.504Z","session":"s-04216840","event":"WINDOW_FOCUS_CHANGED","data":{"hasFocus":false}}
+{"ts":1795980229496,"iso":"2026-11-29T19:23:49.496Z","session":"s-04216840","event":"LIFECYCLE","data":{"event":"ON_STOP","activity":"BrowserActivityLocked"}}
+{"ts":1795980229509,"iso":"2026-11-29T19:23:49.509Z","session":"s-04216840","event":"ACTIVITY_STOP","data":{"variant":"locked"}}
+{"ts":1795980229512,"iso":"2026-11-29T19:23:49.512Z","session":"s-04216840","event":"APP_STOP","data":{"reason":"no started activities; flushing log writer"}}
+{"ts":1795980229521,"iso":"2026-11-29T19:23:49.521Z","session":"s-04216840","event":"WEBVIEW_TIMERS_PAUSED","data":{"reason":"activity stopped"}}
+{"ts":1795980229585,"iso":"2026-11-29T19:23:49.585Z","session":"s-04216840","event":"TRIM_MEMORY","data":{"level":"TRIM_MEMORY_UI_HIDDEN"}}
+{"ts":1795980743534,"iso":"2026-11-29T19:32:23.534Z","session":"s-04216840","event":"TRIM_MEMORY","data":{"level":"TRIM_MEMORY_BACKGROUND"}}
