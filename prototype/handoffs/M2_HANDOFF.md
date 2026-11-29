@@ -1,6 +1,8 @@
 # Handoff — W0 Harness M2 (PR #12) → Backup Android agent
 
-> **STATUS 2026-11-29: TAKEOVER REQUESTED BY FOUNDER.**
+> **STATUS 2026-11-29: EXECUTED.** The Backup delivered PR #14 (`69fe22e`), and the Lead ACCEPTed it. R1–R3, R5 and R6 are done. R4 was waived because the 2nd run failed on a pre-existing B8c/B8d video-fullscreen emulator flake that this PR did not touch. Follow-up M2.3 is in the Lead review on PR #14.
+>
+> *History:* takeover requested by the founder.
 > - The Primary was stopped and posted its handoff comment on PR #12 at 23:32 UTC. Last commit: **`142a3d4`**.
 > - CI run 46199465635 was green, but only once after 15 red runs, and run-m2's restore step passed only through the OK-key fallback.
 > - Primary's hypothesis: a uiautomator tap on the "Restore" text node does not fire the TvButton's `onClick`, while OK on the focused button does. `am kill` leaves the task's baseIntent, so a plain cold start re-delivers the old extras (fixed with `force-stop`).
