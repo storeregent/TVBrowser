@@ -60,11 +60,16 @@ private val ENTRIES = listOf(
     TestEntry("Popup: C-30 popunder + redirect", "Delay then cross-origin chain → block at creation", "M3a", 21, "c30"),
     TestEntry("Popup: opener round-trip", "postMessage round-trip; policy 3 exposes lost opener", "M3a", 21, "opener"),
     TestEntry("Close popup", "Return to opener / release popup resources", "M3a", 22),
-    TestEntry("Service-worker probe + test blocklist", "P7 — not in this build", "M3", 0),
+    TestEntry("Service-worker probe + test blocklist", "P7 — open local worker; unsupported logs SKIPPED", "M3b", 30),
+    TestEntry("Test blocklist on / off", "P2 — OFF is the plain-WebView control", "M3b", 31),
+    TestEntry("SW run: with client", "P7 — worker interception counts", "M3b", 32),
+    TestEntry("SW run: without client", "P7 — network guard remains ON; list cannot intercept", "M3b", 33),
+    TestEntry("SW stop and restore", "Wait for SW_PROBE_STOPPED before P2 control", "M3b", 34),
     TestEntry("Airplane test (local)", "P5 — opens bundled local page; non-local counter must stay zero", "M3a", 23),
     TestEntry("Network counter snapshot", "P5 — shouldInterceptRequest, not an OS packet capture", "M3a", 24),
     TestEntry("Safe Browsing runtime toggle", "T-15 — before/after readback, including alt flavor", "M3a", 25),
-    TestEntry("Cursor mode (basic)", "T-08 — not in this build", "M3", 0),
+    TestEntry("Cursor mode (basic)", "T-08 — open local target; Blue toggles; short OK clicks", "M3b", 35),
+    TestEntry("Cursor injection: touch / mouse", "Switch injection model; preserved in Settings", "M3b", 36),
 )
 
 /** Tests menu (brief §4.5): one entry per test module; M2 triggers are functional. */
@@ -78,7 +83,7 @@ fun TestsScreen(pool: WebViewPool, settings: SettingsStore) {
     ) {
         Text("Tests", fontSize = 24.sp)
         Text(
-            "M3a: choose a popup case, then press OK on its local page. SW/cursor remain M3b.",
+            "Local labs: SW open → run phases → stop. Cursor: Blue toggles; Menu / long OK keep HUD.",
             fontSize = 12.sp,
             color = HarnessColors.MutedText,
         )
@@ -165,6 +170,16 @@ private fun onTestEntry(entry: TestEntry, pool: WebViewPool, settings: SettingsS
         23 -> pool.airplaneTest()
         24 -> pool.networkSnapshot()
         25 -> pool.setSafeBrowsing(!settings.safeBrowsingEnabled())
+        30 -> pool.swProbe.start()
+        31 -> { pool.setTestBlocklist(!pool.blocklist.enabled); AppState.actionResult = "Test blocklist ${pool.blocklist.enabled}" }
+        32 -> pool.swProbe.run(true)
+        33 -> pool.swProbe.run(false)
+        34 -> pool.swProbe.stop()
+        35 -> pool.openCursorLab()
+        36 -> {
+            pool.cursorLab.setMode(if (pool.cursorLab.mode == "synthetic_touch") "mouse_hover" else "synthetic_touch")
+            AppState.actionResult = "Cursor mode ${pool.cursorLab.mode}"
+        }
         17 -> {
             pool.offerRestoreAsync { true }
             AppState.screen = Screen.Home

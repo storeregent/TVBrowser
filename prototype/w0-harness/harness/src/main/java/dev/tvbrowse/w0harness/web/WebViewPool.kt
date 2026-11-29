@@ -25,6 +25,9 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import java.io.ByteArrayInputStream
 import java.util.concurrent.atomic.AtomicInteger
+import dev.tvbrowse.w0harness.lab.CursorLab
+import dev.tvbrowse.w0harness.lab.TestBlocklist
+import dev.tvbrowse.w0harness.lab.ServiceWorkerProbe
 import dev.tvbrowse.w0harness.BuildConfig
 import dev.tvbrowse.w0harness.app.AppState
 import dev.tvbrowse.w0harness.app.Screen
@@ -95,6 +98,45 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
     private val secondAssetLoader = WebViewAssetLoader.Builder()
         .setDomain(PopupRules.SECONDARY)
         .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(activity)).build()
+    val blocklist = TestBlocklist(activity.assets.open("test-blocklist.txt").bufferedReader().use { it.readText() }).apply {
+        enabled = settings.testBlocklistEnabled()
+    }
+    val swProbe: ServiceWorkerProbe = ServiceWorkerProbe(blocklist, assetLoader) { url -> openM3bPage(url); activeWebView }
+    val cursorLab = CursorLab(activity, settings) { currentWebView }
+    val browserContainer = FrameLayout(activity).apply {
+        addView(hostContainer, FrameLayout.LayoutParams(-1, -1))
+        addView(cursorLab.overlay, FrameLayout.LayoutParams(-1, -1))
+    }
+
+    fun setTestBlocklist(value: Boolean) {
+        blocklist.enabled = value; settings.setTestBlocklistEnabled(value)
+        SessionLog.log("TEST_BLOCKLIST_SET", jsonObject("enabled" to value, "hosts" to blocklist.hosts.toList(), "count" to blocklist.hosts.size))
+    }
+    fun blocklistSnapshot() {
+        SessionLog.log("TEST_BLOCKLIST_STATE", jsonObject("enabled" to blocklist.enabled, "count" to blocklist.hosts.size,
+            "hosts" to blocklist.hosts.toList(), "mainBlocked" to swProbe.mainBlocked.get(),
+            "cursorEnabled" to cursorLab.enabled, "cursorMode" to cursorLab.mode, "swApiTouched" to swProbe.apiTouched))
+    }
+    fun openM3bPage(url: String) {
+        if (!PopupRules.isLocal(url) || swProbe.deferNavigation()) return
+        popupLab.end(); offlineLab = true
+        AppState.pendingUrl = null
+        if (activeWebView == null) {
+            if (openTab(url) == null) return
+        } else {
+            activeWebView?.settings?.blockNetworkLoads = true
+            loadUrl(url)
+        }
+        AppState.screen = Screen.Browser; AppState.hudVisible = false
+    }
+    fun openCursorLab() {
+        if (swProbe.deferNavigation()) return
+        openM3bPage(LOCAL_ASSET_BASE + "m3b/cursor.html")
+        cursorLab.setEnabled(true)
+        cursorLab.setPageVisible(true)
+        cursorLab.overlay.post { cursorLab.center() }
+    }
+
     val popupLab = PopupLab(this, settings)
     @Volatile private var offlineLab = false
     private val nonLocalRequests = AtomicInteger(0)
@@ -124,6 +166,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
     }
 
     fun openPopupScenario(name: String) {
+        if (swProbe.deferNavigation()) return
         if (name !in PopupRules.scenarios) {
             SessionLog.log("ADB_HOOKS_IGNORED", jsonObject("reason" to "unknown_popup_scenario", "value" to name))
             return
@@ -162,6 +205,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
     }
 
     fun airplaneTest() {
+        if (swProbe.deferNavigation()) return
         popupLab.end()
         destroyAllLive("airplane_test")
         offlineLab = true
@@ -345,6 +389,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
      */
     private fun destroyTabInstance(tabId: Int, reason: String, keepRestoreBundle: Boolean) {
         val wv = live.remove(tabId) ?: return
+        swProbe.onViewDestroyed(wv)
         viewToTab.remove(wv)
         manager.updateTab(tabId) { it.copy(scrollY = wv.scrollY) }
         detach(wv)
@@ -389,6 +434,8 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
      * [keepRestoreBundle] the instances are still usable for a later rebuild.
      */
     fun destroyAllLive(reason: String, keepRestoreBundle: Boolean = false) {
+        swProbe.abandon()
+        cursorLab.setPageVisible(false)
         popupLab.end()
         for (tabId in live.keys.toList()) destroyTabInstance(tabId, reason, keepRestoreBundle)
         if (!keepRestoreBundle) destroyPrewarm(reason)
@@ -452,6 +499,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
 
     /** Opens a new tab (optionally with a first URL) and switches to it. */
     fun openTab(url: String?): TabState? {
+        if (swProbe.deferNavigation()) return null
         popupLab.beforeTabChange()
         val tab = manager.openTab(url)
         if (tab == null) {
@@ -470,6 +518,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
     }
 
     fun closeActiveTab() {
+        if (swProbe.deferNavigation()) return
         if (popupLab.beforeTabClose()) return
         val id = manager.activeTabId ?: return
         destroyTabInstance(id, reason = "tab_closed", keepRestoreBundle = false)
@@ -486,6 +535,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
      * the first visual state callback or page finish arrives.
      */
     fun switchTo(tabId: Int, trigger: String): Boolean {
+        if (swProbe.deferNavigation()) return false
         popupLab.beforeTabChange()
         if (!manager.switchTo(tabId)) return false
         SessionLog.log(
@@ -572,6 +622,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
     }
 
     fun loadUrl(url: String) {
+        if (swProbe.deferNavigation()) return
         if (!PopupRules.isLocal(url) && offlineLab) {
             popupLab.end()
             leaveOfflineLab()
@@ -586,6 +637,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
 
     /** HUD Forward: app-owned stack first (§5.5), WebView history as transport. */
     fun goForward() {
+        if (swProbe.deferNavigation()) return
         val tabId = manager.activeTabId ?: return
         val expected = manager.forward(tabId)?.currentUrl
         val wv = live[tabId] ?: return
@@ -599,6 +651,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
     }
 
     fun reload() {
+        if (swProbe.deferNavigation()) return
         val wv = activeWebView ?: return
         SessionLog.log("WEB_RELOAD", jsonObject("url" to (AppState.currentUrl ?: "")))
         wv.reload()
@@ -615,6 +668,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
      * when the WebView consumed the step.
      */
     fun handleBack(trigger: String = "back_key"): Boolean {
+        if (swProbe.deferNavigation()) return true
         if (popupLab.closeWindow(null)) return true
         val tabId = manager.activeTabId ?: return false
         val wv = live[tabId] ?: return false
@@ -706,6 +760,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
      * D-pad-dismissible error page instead.
      */
     private fun onRenderProcessGoneInternal(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+        swProbe.onViewDestroyed(view)
         val tabId = viewToTab[view]
         SessionLog.log(
             "RENDER_PROCESS_GONE",
@@ -835,6 +890,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
 
     /** Background: global pauseTimers + cookie flush (never per-standby, C-15). */
     fun onActivityStopped() {
+        cursorLab.setPageVisible(false)
         SessionLog.log("WEBVIEW_TIMERS_PAUSED", jsonObject("reason" to "activity stopped"))
         runCatching {
             for (wv in live.values) wv.pauseTimers()
@@ -846,6 +902,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
 
     /** Foreground: resumeTimers is global. */
     fun onActivityResumed() {
+        cursorLab.setPageVisible(AppState.screen == Screen.Browser && !AppState.hudVisible)
         runCatching {
             for (wv in live.values) wv.resumeTimers()
             prewarm?.resumeTimers()
@@ -876,6 +933,8 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
 
         override fun onPageFinished(view: WebView, url: String) {
             popupLab.pageFinished(view, url)
+            swProbe.pageFinished(view, url)
+            if (url == LOCAL_ASSET_BASE + "m3b/cursor.html") SessionLog.log("CURSOR_PAGE_READY")
             if (url == PopupRules.BASE + "airplane.html") {
                 SessionLog.log("AIRPLANE_TEST", jsonObject("nonLocalRequests" to nonLocalRequests.get(), "offlineLab" to offlineLab))
                 networkSnapshot()
@@ -911,11 +970,16 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
         }
 
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-            return request.isForMainFrame && popupLab.guard(view, request.url.toString())
+            return request.isForMainFrame && (swProbe.deferNavigation() || popupLab.guard(view, request.url.toString()))
         }
 
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
             val url = request.url.toString()
+            if (blocklist.matches(url)) {
+                val count = swProbe.mainBlocked.incrementAndGet()
+                SessionLog.log("WEBVIEW_TEST_BLOCKED", jsonObject("url" to url, "count" to count))
+                return ServiceWorkerProbe.response(403, "Test blocklist")
+            }
             val local = PopupRules.isLocal(url)
             if (!local) {
                 val count = nonLocalRequests.incrementAndGet()
@@ -948,6 +1012,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
 
         override fun onConsoleMessage(consoleMessage: ConsoleMessage): Boolean {
             popupLab.console(consoleMessage.sourceId() ?: "", consoleMessage.message() ?: "")
+            swProbe.console(consoleMessage.sourceId() ?: "", consoleMessage.message() ?: "")
             SessionLog.log(
                 "CONSOLE",
                 jsonObject(

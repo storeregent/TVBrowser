@@ -86,7 +86,10 @@ def check(path, mode, policy=0, case=''):
         for title in ('Popup policy 1 / 2 / 3', 'Popup: same origin', 'Popup: cross origin',
                       'Popup: delayed 1200 ms', 'Popup: target blank', 'Popup: redirect chain',
                       'Popup: C-30 popunder + redirect', 'Popup: opener round-trip',
-                      'Airplane test (local)', 'Network counter snapshot', 'Safe Browsing runtime toggle'):
+                      'Airplane test (local)', 'Network counter snapshot', 'Safe Browsing runtime toggle',
+                      'Service-worker probe + test blocklist', 'Test blocklist on / off',
+                      'SW run: with client', 'SW run: without client', 'SW stop and restore',
+                      'Cursor mode (basic)', 'Cursor injection: touch / mouse'):
             assert title in titles, (title, titles)
     else:
         raise AssertionError(mode)

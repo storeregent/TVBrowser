@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -37,8 +38,10 @@ import dev.tvbrowse.w0harness.web.WebViewPool
 @Composable
 fun BrowserScreen(pool: WebViewPool, onNavigateBack: () -> Unit) {
     val hudFocusRequester = remember { FocusRequester() }
+    DisposableEffect(Unit) { onDispose { pool.cursorLab.setPageVisible(false) } }
 
     LaunchedEffect(AppState.hudVisible) {
+        pool.cursorLab.setPageVisible(!AppState.hudVisible)
         if (AppState.hudVisible) {
             hudFocusRequester.requestFocus()
         } else {
@@ -111,7 +114,7 @@ fun BrowserScreen(pool: WebViewPool, onNavigateBack: () -> Unit) {
                     }
                 }
                 AndroidView(
-                    factory = { pool.hostContainer },
+                    factory = { pool.browserContainer },
                     modifier = Modifier.fillMaxWidth().weight(1f),
                 )
             }

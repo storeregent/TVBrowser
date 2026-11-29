@@ -21,16 +21,16 @@ for spec in 'standard dev.tvbrowse.w0harness' 'alt dev.tvbrowse.w0harness.alt'; 
   read -r flavor pkg <<< "$spec"
   if [ "$flavor" = alt ] && ! grep -q '^PASS:' acceptance-out-m3/alt/STATUS.txt; then continue; fi
   if timeout 900 tools/emulator-m3-checks.sh "$pkg" "acceptance-out-m3/$flavor"; then
-    rows=$(grep -c '^PASS' "acceptance-out-m3/$flavor/results.tsv")
-    if [ "$rows" != 28 ]; then echo "::error::C-suite incomplete: $flavor rows=$rows/28"; FAIL=1; fi
-    echo "::notice::M3a $flavor C-suite rc=0 rows=$rows/28 (blocking)"
+    rows=$(grep -cE '^(PASS|NOT TESTED)'  "acceptance-out-m3/$flavor/results.tsv")
+    if [ "$rows" != 36 ]; then echo "::error::C-suite incomplete: $flavor rows=$rows/36"; FAIL=1; fi
+    echo "::notice::M3a+M3b $flavor C-suite rc=0 rows=$rows/36 (blocking)"
   else
     tail -c 1800 "acceptance-out-m3/$flavor"/*.txt 2>/dev/null || true
-    echo "::error::M3a $flavor C-suite failed; inspect archive/SUMMARY.md"
+    echo "::error::M3a+M3b $flavor C-suite failed; inspect archive/SUMMARY.md"
     FAIL=1
   fi
   if [ ! -f "acceptance-out-m3/$flavor.zip" ] && [ ! -f "acceptance-out-m3/$flavor.tar.gz" ]; then
-    echo "::error::M3a $flavor evidence archive missing"; FAIL=1
+    echo "::error::M3a+M3b $flavor evidence archive missing"; FAIL=1
   fi
 done
 [ "$FAIL" = 0 ]

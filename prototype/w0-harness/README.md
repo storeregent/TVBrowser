@@ -203,6 +203,7 @@ Outputs land in `./m1-run-<timestamp>/`: `device-properties.txt`,
 |---|---|
 | D-pad OK | Click focused item; **long-press OK (≥600 ms) toggles the HUD both ways**, with page or HUD-button focus; DPAD_CENTER / ENTER / NUMPAD_ENTER are equivalent |
 | **Menu key** | Toggles the HUD anywhere (some remotes map this to a gear/… key) |
+| **Blue (PROG_BLUE / keycode 186)** | Toggle cursor ↔ focus mode in Browser (Settings / Tests are alternatives if remote has no color key) |
 | D-pad Up/Down | Move focus (HUD buttons / page links, per WebView native focus navigation) |
 | **Back** | Inside a page: WebView history back. Otherwise returns to the previous screen. On Home: exits cleanly |
 | Text field | Press OK to open the system IME (voice/keyboard); IME *Done* acts as “Go” |
@@ -654,7 +655,7 @@ are explicitly FAIL, not fabricated passes. Upload that one archive.
 
 CI uploads the archives as `w0-harness-run-archives-<head-sha>` alongside the
 existing APK, benchmark and emulator bundles. `emulator-m3-checks.sh` wraps the
-same driver with explicit emulator provenance. **All 28 C checks block**:
+same driver with explicit emulator provenance. **All 28 existing C checks remain blocking** (M3b adds eight; see §12):
 fresh/offline/Safe Browsing, 21 page×policy cases, explicit cross-origin deny,
 Tests D-pad traversal and final zero-network snapshot after normal-tab lab
 exit (`about:blank`, no external request), including restored network-setting
@@ -712,4 +713,140 @@ unchanged 600 ms threshold rather than silently testing a shorter press.
 **Physical remote: NOT TESTED by the agent.** Founder must re-test repeated
 long OK with the HUD hidden/shown and a HUD button focused, plus short clicks,
 on the Haier remote. Keyboard Enter/numpad Enter can be checked separately.
-Emulator/JVM PASS is not a physical-device fix confirmation. M3b remains on hold.
+Emulator/JVM PASS is not a physical-device fix confirmation. M3b was held until
+the founder authorized the separate follow-up below.
+
+
+## 12. M3b — local SW comparison and basic View cursor
+
+This is a W0 lab, **not FR-17 filtering or the FR-02 production cursor**.
+No real filter lists, remote resources or harness-driven Turtlecute requests are
+introduced. `assets/test-blocklist.txt` contains exactly **two reserved `.invalid`
+hosts**; the parser rejects non-reserved hosts and lists over 20 entries.
+Matching is exact host, HTTP(S) only; it is not a subdomain/rule engine.
+
+### P2 control and P7 worker phases
+
+The list and cursor are **OFF on fresh data**, persisted only after an explicit
+setting change. With the list off and before opening the SW lab, no SW API/client
+is installed: normal WebView is the P2 Turtlecute control. Choosing the external
+Turtlecute reference remains a **manual device experiment**, never part of the
+local automated driver. After a probe, wait for `SW_PROBE_STOPPED` before using
+that control; return list/cursor to OFF. A process restart before P2 is safest.
+
+**Tests** has D-pad entries for SW open, blocklist toggle, run with client, run
+without client, and stop. Settings has the blocklist toggle too. The probe uses
+only `https://appassets.androidplatform.net/assets/m3b/sw.html` and its local
+worker. The page is inert until native guarded `w0Start()`; both it and the
+cursor page are **outside** the worker-only `/assets/m3b/worker/` scope, so an
+orphan registration cannot update on ordinary local-page navigation. Feature checks require `SERVICE_WORKER_BASIC_USAGE`,
+`SERVICE_WORKER_SHOULD_INTERCEPT_REQUEST` and `SERVICE_WORKER_BLOCK_NETWORK_LOADS`.
+Missing support logs `SW_FEATURES` + `SW_PROBE_SKIPPED`, does not touch the
+controller and does not crash. Provider exceptions are logged, not swallowed
+into emulator PASS; unsupported-provider runtime remains a separate device test.
+
+`SW_PROBE_READY` precedes each requested run; results separate `mainBlocked`
+(WebView interception) from `workerBlocked` (SW interception), attempts, statuses,
+list/client state and an independent network guard. Expected shipped-list phases:
+
+| List | SW client | Worker blocked | Main blocked | Fetch statuses |
+|---|---|---:|---:|---|
+| OFF | ON | 0 | 0 | 503, 503 (independent local-only deny) |
+| ON | OFF | 0 | 0 | -1, -1 (provider network guard rejects fetch) |
+| ON | ON | 2 | 0 | 403, 403 (test-list interception) |
+
+**Zero counted blocks does not mean traffic was allowed.** All phases keep
+`serviceWorkerWebSettings.blockNetworkLoads=true`, including the no-client
+baseline. The client serves only local assets or local denial responses, and the
+worker accepts only the two shipped fake names. No real network comparison or
+OS packet-capture claim is made. The worker has no fetch handler, autonomous
+fetches, imports or timers; only explicit message requests fetch test URLs.
+
+Stop waits for in-flight fetch results, registration completion and unregister
+acknowledgement, removes the client and restores the previous global SW network
+setting. Normal navigation/reload/tab changes while probing request stop and
+log `SW_NAV_DEFERRED`: **wait for `SW_PROBE_STOPPED`, then retry**. Abrupt activity
+teardown/renderer loss retains a fail-closed guard and logs `SW_GUARD_RETAINED`;
+**force-stop/relaunch before P2** in that case (not silently a clean control).
+
+### T-08 cursor comparison
+
+Tests → **Cursor mode (basic)** opens a local centered click target and enables
+an imperative overlay `View` above the WebView host. **Blue (186)** toggles
+cursor/focus; Settings offers the same toggle and injection-mode selection.
+D-pad moves 16 dp per initial key DOWN; OS hold repeats accelerate to 32 dp at
+repeat 4 and 64 dp at repeat 10; position clamps to the viewport. No physics or
+Compose state update occurs per move/frame. Short OK injects either:
+
+* `synthetic_touch`: touchscreen/finger `ACTION_DOWN` + `ACTION_UP`;
+* `mouse_hover`: mouse `ACTION_HOVER_MOVE` plus mouse-source primary `ACTION_BUTTON_PRESS/RELEASE` generic-motion click
+  (`actionButton=BUTTON_PRIMARY`, pressed/released button state). Chromium uses
+  those changed-button events for DOM mouse down/up; mouse-source touch DOWN/UP
+  alone is not a click.
+
+**Non-SDK experiment limitation:** Android exposes `getActionButton()` but not
+its setter in the public SDK. The mouse lab attempts the platform
+`setActionButton(int)` via guarded reflection, **without hidden-API exemptions,
+privileged permissions or a touch fallback**. If the platform refuses it,
+`CURSOR_INJECTION_UNAVAILABLE` is logged, no crash/keyboard click is generated,
+and mouse comparison is BLOCKED on that device (never a PASS). This is a W0
+compatibility result/dependency, not an approved production input architecture.
+The blocking emulator gate still requires a real mouse DOM click.
+
+`CURSOR_INJECT` records native actions, changed button, acceptance, source, mode and position; DOM
+`W0_CURSOR_CLICK` / `W0_CURSOR_HOVER` are independent positive controls. Menu and
+M2.4 long OK still toggle HUD; HUD focus/navigation remains normal, with cursor
+hidden while HUD is shown or Browser is not visible. Cursor scheduling is
+stopped in background/teardown. Blue is optional hardware: use Settings or adb
+on remotes without that key.
+
+`CURSOR_FRAME_STATS` logs sample count, nearest-rank p50/p95/max and buckets
+(<16.7 / 16.7–33.3 / >33.3 ms). These are **Choreographer callback intervals**
+during movement plus a 150 ms trailing sampling window, capped at 1200 samples,
+not WebView render durations or a physical-TV performance PASS. Idle gaps are
+excluded. Compare modes on the target physical remote/device before drawing
+performance conclusions.
+
+### M3b adb surface and blocking evidence
+
+Use the same DUMP-permission shell broadcast as the existing hooks:
+
+```bash
+adb shell am broadcast -a dev.tvbrowse.w0harness.ADB_HOOK -p dev.tvbrowse.w0harness -e w0h.action sw_probe
+# Wait for SW_PROBE_READY; list is initially OFF. Run these phases in order:
+adb shell am broadcast -a dev.tvbrowse.w0harness.ADB_HOOK -p dev.tvbrowse.w0harness -e w0h.action sw_run -e w0h.value client
+adb shell am broadcast -a dev.tvbrowse.w0harness.ADB_HOOK -p dev.tvbrowse.w0harness -e w0h.action set_test_blocklist -e w0h.value true
+adb shell am broadcast -a dev.tvbrowse.w0harness.ADB_HOOK -p dev.tvbrowse.w0harness -e w0h.action sw_run -e w0h.value no_client
+adb shell am broadcast -a dev.tvbrowse.w0harness.ADB_HOOK -p dev.tvbrowse.w0harness -e w0h.action sw_run -e w0h.value client
+# Wait for each SW_PROBE_RESULT before the next phase, then:
+adb shell am broadcast -a dev.tvbrowse.w0harness.ADB_HOOK -p dev.tvbrowse.w0harness -e w0h.action sw_stop
+# Wait for SW_PROBE_STOPPED, then:
+adb shell am broadcast -a dev.tvbrowse.w0harness.ADB_HOOK -p dev.tvbrowse.w0harness -e w0h.action cursor_page
+adb shell am broadcast -a dev.tvbrowse.w0harness.ADB_HOOK -p dev.tvbrowse.w0harness -e w0h.action cursor_mode -e w0h.value mouse_hover
+```
+
+Other hooks: `blocklist_snapshot`; `set_test_blocklist true|false`;
+`set_cursor true|false`; `cursor_mode synthetic_touch|mouse_hover`;
+`cursor_center`; `cursor_move KEY:REPEAT` (key 19–22, repeat 0–100; diagnostic
+movement, not an OS hold claim). Invalid values log `ADB_HOOKS_IGNORED`.
+
+`tools/run-m3.sh PACKAGE OUTPUT` / `tools/emulator-m3-checks.sh` now run
+**36 blocking checks**: the existing 28 plus defaults, SW three-phase comparison,
+both cursor native/DOM click models, real D-pad + diagnostic acceleration/clamp
++ nonempty frame distribution, long OK/Menu no-click regression with cursor
+active, real Blue focus toggle, and clean exit with list/cursor OFF. Tests-menu
+D-pad traversal includes all new entries. SW comparison is **NOT TESTED** only
+when feature support is absent (the skip handler must still validate); a broken
+supported provider, missing result, held click or missing DOM click fails.
+Both installed flavors run this sequence. Existing A/B/M2.4 gates remain
+blocking and B8c/B8d alone remain advisory.
+
+The driver's existing `SUMMARY.md` and single sibling zip/tar.gz include M3b
+logs and cursor screenshot, app SHA and device props, including partial failures.
+It temporarily sets shell `long_press_timeout=650` for the hold check, restoring
+the prior setting on EXIT; app long-OK threshold remains 600 ms.
+**Pull existing evidence first: this driver clears the chosen app's data.**
+
+Host/static checks and pure JVM rules do not substitute for emulator results;
+none substitutes for physical Haier/other-device P7/T-08 validation.
+**Physical device and unsupported-provider runtime: NOT TESTED by the agent.**

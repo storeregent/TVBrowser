@@ -46,6 +46,10 @@ class SettingsStore(context: Context) {
     /** M2: persists the crash-guard window (§5.4). Applies to new crash sequences. */
     fun setCrashGuardWindowSeconds(value: Int) = prefs.edit().putInt(KEY_CRASH_GUARD_WINDOW, value).apply()
 
+    fun setCursorEnabled(value: Boolean) = prefs.edit().putBoolean(KEY_CURSOR_ENABLED, value).apply()
+    fun setCursorInjectionMode(value: String) = prefs.edit().putString(KEY_CURSOR_INJECTION, value).apply()
+    fun setTestBlocklistEnabled(value: Boolean) = prefs.edit().putBoolean(KEY_TEST_BLOCKLIST, value).apply()
+
     fun cursorEnabled(): Boolean = prefs.getBoolean(KEY_CURSOR_ENABLED, false) // M3 (§5.9)
 
     fun cursorInjectionMode(): String = prefs.getString(KEY_CURSOR_INJECTION, "synthetic_touch") ?: "synthetic_touch" // M3 (§5.9)

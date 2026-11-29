@@ -1,0 +1,3 @@
+# Test-only reserved .invalid names. No real filter list; OFF on each process start.
+ads.w0-test.invalid
+metrics.w0-test.invalid
