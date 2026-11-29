@@ -183,7 +183,7 @@ class PopupLab(private val pool: WebViewPool, private val settings: SettingsStor
     }
 
     fun closeWindow(view: WebView?): Boolean {
-        if (view != null && view !== extra && view !in contexts) return false
+        if (view != null && view !== extra && !contexts.containsKey(view)) return false
         if (extra == null && popupTab == null && pending == null) return false
         pending = null
         AppState.popupPrompt = null

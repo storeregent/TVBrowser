@@ -79,6 +79,13 @@ for policy in 1 2 3; do
         else wait_event POPUP_OPENER_ROUNDTRIP || exit 1; fi
       fi
     fi
+    if [ "$scenario" = redirect ]; then
+      deadline=$((SECONDS + 25))
+      until grep '"event":"POPUP_PAGE_FINISHED"' "$LOG" | grep -q 'https://w0-secondary.invalid/assets/m3/target.html'; do
+        if (( SECONDS >= deadline )); then echo '::error::redirect target did not finish'; exit 1; fi
+        sleep 0.2
+      done
+    fi
     assert_log popup "$policy" "$scenario" || exit 1
     timeout 15 adb exec-out screencap -p > "$OUT/popup-$policy-$scenario.png" || exit 1
     hook -e w0h.action popup_close || exit 1

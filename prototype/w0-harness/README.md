@@ -629,7 +629,8 @@ The blocking C-suite asserts native markers, not just successful adb sends.
 **Pull existing logs first:** `run-m3.sh` explicitly clears the selected app's
 data at entry for a deterministic fresh-process/offline baseline. Both run
 scripts overwrite their chosen output directory's SUMMARY.md/results.tsv;
-use a new directory for each run. `run-m2.sh` retains its M2 sequence.
+use a new directory for each run. `run-m2.sh` retains its M2 sequence but
+uses bundled pages instead of its old external example/wiki URLs.
 
 ```bash
 tools/run-m2.sh dev.tvbrowse.w0harness ./evidence/m2

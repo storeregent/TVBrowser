@@ -88,9 +88,9 @@ echo "== M2 run for $APP_ID -> $OUT/ =="
 # ---------------------------------------------------------------- 2. tabs: open two, switch back
 adb shell rm -f "$STATE" >/dev/null 2>&1 || true
 adb logcat -c >/dev/null 2>&1 || true
-cold_open -e w0h.action open_tab -e w0h.url "https://example.com/"
+cold_open -e w0h.action open_tab -e w0h.url "https://appassets.androidplatform.net/assets/m3/airplane.html"
 sleep 8
-hook -e w0h.action open_tab -e w0h.url "https://www.wikipedia.org/"
+hook -e w0h.action open_tab -e w0h.url "https://appassets.androidplatform.net/assets/m2-fullscreen.html"
 sleep 8
 hook -e w0h.action switch_tab -e w0h.value 1
 sleep 8
@@ -103,7 +103,7 @@ hook -e w0h.action set_standby -e w0h.value none; sleep 4
 log_dump "m2-standby.txt"
 
 # ---------------------------------------------------------------- 4. renderer triggers + crash-loop guard
-hook -e w0h.action open_tab -e w0h.url "https://example.com/"
+hook -e w0h.action open_tab -e w0h.url "https://appassets.androidplatform.net/assets/m3/airplane.html"
 sleep 6
 hook -e w0h.action crash_active; sleep 10
 log_dump "m2-crash-1.txt"
@@ -113,7 +113,7 @@ hook -e w0h.action crash_active; sleep 10
 log_dump "m2-crash-guard.txt"
 
 # ---------------------------------------------------------------- 5. session restore (am kill)
-cold_open -e w0h.action open_tab -e w0h.url "https://example.com/"
+cold_open -e w0h.action open_tab -e w0h.url "https://appassets.androidplatform.net/assets/m3/airplane.html"
 sleep 8
 adb shell input keyevent 3 >/dev/null 2>&1   # HOME -> background
 sleep 3
@@ -185,7 +185,7 @@ log_dump "m2-fullscreen.txt"
 
 # ---------------------------------------------------------------- 7. memory sampling (P3 method, brief §6)
 # F2: call by absolute script dir, pass APP_ID, write straight into $OUT.
-hook -e w0h.action open_tab -e w0h.url "https://www.wikipedia.org/"
+hook -e w0h.action open_tab -e w0h.url "https://appassets.androidplatform.net/assets/m2-fullscreen.html"
 sleep 6
 "$SCRIPT_DIR/meminfo.sh" 5 6 "$APP_ID" "$OUT/meminfo.txt" \
   || echo "(meminfo.sh failed; sampling skipped)" >> "$OUT/meminfo-error.txt"

@@ -34,7 +34,8 @@ def check(path, mode, policy=0, case=''):
             assert not data('POPUP_WEBVIEW_CREATED') and not data('POPUP_NEW_TAB')
         else:
             assert data('POPUP_FIRST_URL'), 'missing observed first navigation'
-            assert data('POPUP_PAGE_FINISHED'), 'no popup target finished'
+            expected_host = 'w0-secondary.invalid' if case in ('cross', 'redirect') else 'appassets.androidplatform.net'
+            assert any(d['firstUrl'] == f'https://{expected_host}/assets/m3/target.html' for d in data('POPUP_PAGE_FINISHED')), 'no final popup target finished'
             if policy == 3:
                 assert data('POPUP_NEW_TAB') and not data('POPUP_WEBVIEW_CREATED'), 'policy 3 used transport'
             else:
