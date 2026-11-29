@@ -11,12 +11,17 @@ mkdir -p "$OUT"
 CAPTURE_PID=""
 finish() {
   local rc=$?
+  if [ "$rc" != 0 ] && [ -n "${LOG:-}" ]; then
+    echo "::error::M3 failure evidence ($LOG): $(tail -c 2800 "$LOG" 2>/dev/null | tr '\n' ' ')"
+  fi
   if [ -n "$CAPTURE_PID" ]; then kill "$CAPTURE_PID" 2>/dev/null || true; wait "$CAPTURE_PID" 2>/dev/null || true; fi
   timeout 30 adb pull "/sdcard/Android/data/$APP_ID/files/w0logs/" "$OUT/w0logs/" >/dev/null 2>&1 || true
   python3 "$SCRIPT_DIR/bundle-evidence.py" "$OUT" --rc "$rc" || exit 1
   exit "$rc"
 }
 trap finish EXIT
+trap 'exit 143' TERM
+trap 'exit 130' INT
 hook() { timeout 20 adb shell am broadcast -a dev.tvbrowse.w0harness.ADB_HOOK -p "$APP_ID" "$@" >> "$OUT/hooks.txt" 2>&1; }
 capture() {
   if [ -n "$CAPTURE_PID" ]; then kill "$CAPTURE_PID" 2>/dev/null || true; wait "$CAPTURE_PID" 2>/dev/null || true; fi

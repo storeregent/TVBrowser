@@ -34,6 +34,8 @@ finish() {
   exit "$rc"
 }
 trap finish EXIT
+trap 'exit 143' TERM
+trap 'exit 130' INT
 
 log_dump() { adb logcat -d -v time | grep -E "W0H|StrictMode" > "$OUT/$1" || true; }
 

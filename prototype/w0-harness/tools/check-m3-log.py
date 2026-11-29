@@ -33,9 +33,12 @@ def check(path, mode, policy=0, case=''):
             assert any(d['gestureAgeMs'] > 800 for d in decisions)
             assert not data('POPUP_WEBVIEW_CREATED') and not data('POPUP_NEW_TAB')
         else:
-            assert data('POPUP_FIRST_URL'), 'missing observed first navigation'
+            first = data('POPUP_FIRST_URL')
+            assert first and all(d['firstUrl'] == d['url'] and d['firstUrl'] for d in first), 'missing/incorrect observed first navigation'
+            observed = first[0]['firstUrl']
+            assert all(d.get('firstUrl') in (None, observed) for e, d in rows if e.startswith('POPUP_')), 'first navigation URL changed'
             expected_host = 'w0-secondary.invalid' if case in ('cross', 'redirect') else 'appassets.androidplatform.net'
-            assert any(d['firstUrl'] == f'https://{expected_host}/assets/m3/target.html' for d in data('POPUP_PAGE_FINISHED')), 'no final popup target finished'
+            assert any(d['url'] == f'https://{expected_host}/assets/m3/target.html' for d in data('POPUP_PAGE_FINISHED')), 'no final popup target finished'
             if policy == 3:
                 assert data('POPUP_NEW_TAB') and not data('POPUP_WEBVIEW_CREATED'), 'policy 3 used transport'
             else:
@@ -54,6 +57,10 @@ def check(path, mode, policy=0, case=''):
         assert data('AIRPLANE_TEST') and all(d['nonLocalRequests'] == 0 and d['offlineLab'] for d in data('AIRPLANE_TEST'))
     elif mode == 'safe':
         applied = data('SAFE_BROWSING_APPLIED')
+        assert applied and all(d['featureSupported'] and isinstance(d['afterReadback'], bool) for d in applied), 'no effective runtime readback'
+        assert any(d['requested'] is False and d['afterReadback'] is False for d in applied), 'disable did not apply'
+        if any(d['flavor'] == 'standard' for d in applied):
+            assert any(d['requested'] is True and d['runtimeEnableEffective'] is True for d in applied), 'standard enable ineffective'
         for requested in (True, False):
             assert any(d['requested'] is requested and 'before' in d and 'afterReadback' in d and
                        'runtimeEnableEffective' in d for d in applied), applied

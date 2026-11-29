@@ -622,6 +622,8 @@ first URL, total live count), `POPUP_WEBVIEW_CREATED` or `POPUP_NEW_TAB`,
 `POPUP_FIRST_URL` (observed, not guessed), `POPUP_CONFIRM_OFFERED/RESULT`,
 `POPUP_PAGE_FINISHED`, `POPUP_OPENER_ROUNDTRIP/UNAVAILABLE`, `POPUP_CLOSED`,
 `SAFE_BROWSING_APPLIED`, `NETWORK_SNAPSHOT`, `AIRPLANE_TEST`.
+`url` is the event destination; `firstUrl` is null until observed and then
+retains the child's **first** navigation even across redirect hops.
 The blocking C-suite asserts native markers, not just successful adb sends.
 
 ### One-file evidence and CI

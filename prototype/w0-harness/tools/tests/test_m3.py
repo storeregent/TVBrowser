@@ -2,11 +2,11 @@
 import importlib.util
 import json
 from pathlib import Path
-import shutil
 import tarfile
 import tempfile
 import unittest
 import zipfile
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -37,6 +37,16 @@ class BundleTest(unittest.TestCase):
                 names = z.namelist() if hasattr(z, 'namelist') else z.getnames()
                 self.assertIn('run/SUMMARY.md', names)
                 self.assertFalse(any(name.endswith('.zip') or name.endswith('.tar.gz') for name in names))
+
+    def test_tar_fallback(self):
+        bundler = load('bundler_tar', 'bundle-evidence.py')
+        with tempfile.TemporaryDirectory() as tmp, patch.object(bundler.shutil, 'which', return_value=None):
+            folder = Path(tmp)/'tar-run'
+            folder.mkdir()
+            archive = bundler.bundle(folder, 1)
+            self.assertTrue(str(archive).endswith('.tar.gz'))
+            with tarfile.open(archive) as stream:
+                self.assertIn('tar-run/SUMMARY.md', stream.getnames())
 
     def test_incomplete_run_never_claims_pass(self):
         bundler = load('bundler', 'bundle-evidence.py')

@@ -16,6 +16,21 @@ class PopupLab(private val pool: WebViewPool, private val settings: SettingsStor
         private set
     var scenario = ""
         private set
+    private var changingTabs = false
+    /** A normal tab operation exits the lab before it can destroy its opener. */
+    fun beforeTabChange() { if (active && !changingTabs) end() }
+    fun beforeTabClose(): Boolean {
+        val closesPopupTab = active && !changingTabs && popupTab != null
+        beforeTabChange()
+        return closesPopupTab
+    }
+
+    private fun <T> tabOperation(block: () -> T): T {
+        val previous = changingTabs
+        changingTabs = true
+        return try { block() } finally { changingTabs = previous }
+    }
+
     private var opener: WebView? = null
     private var extra: WebView? = null
     private var popupTab: Int? = null
@@ -87,7 +102,7 @@ class PopupLab(private val pool: WebViewPool, private val settings: SettingsStor
                     pool.labMakeRoom()
                     pool.manager.standbyMode = StandbyMode.MRU
                     pendingTabContext = context
-                    val tab = pool.openTab(target)
+                    val tab = tabOperation { pool.openTab(target) }
                     pendingTabContext = null
                     popupTab = tab?.id
                     if (tab != null) log("POPUP_NEW_TAB", target, age, "transport_free", "tabId" to tab.id)
@@ -192,12 +207,13 @@ class PopupLab(private val pool: WebViewPool, private val settings: SettingsStor
             pool.labDestroyView(it)
         }
         extra = null
-        popupTab?.let {
+        val closingTab = popupTab
+        popupTab = null
+        if (closingTab != null) tabOperation {
             pool.closeActiveTab()
             contexts.clear()
             openerTab?.let { pool.switchTo(it, "popup_close") }
         }
-        popupTab = null
         opener?.let { pool.labShow(it) }
         log("POPUP_CLOSED", null, -1, "closed")
         return true
@@ -220,7 +236,10 @@ class PopupLab(private val pool: WebViewPool, private val settings: SettingsStor
     private fun log(event: String, url: String?, age: Long, decision: String, vararg more: Pair<String, Any?>) {
         SessionLog.log(event, jsonObject(listOf(
             "scenario" to scenario, "policy" to settings.popupPolicy(), "liveInstances" to pool.labLiveCount(),
-            "firstUrl" to url, "gestureAgeMs" to age, "decision" to decision,
+            "url" to url,
+            "firstUrl" to contexts.values.firstOrNull()?.firstUrl,
+            "gestureAgeMs" to (if (age >= 0 || lastOkMs < 0) age else SystemClock.elapsedRealtime() - lastOkMs),
+            "decision" to decision,
         ) + more))
     }
 }

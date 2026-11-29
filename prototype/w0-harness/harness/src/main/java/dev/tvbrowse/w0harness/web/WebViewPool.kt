@@ -445,6 +445,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
 
     /** Opens a new tab (optionally with a first URL) and switches to it. */
     fun openTab(url: String?): TabState? {
+        popupLab.beforeTabChange()
         val tab = manager.openTab(url)
         if (tab == null) {
             SessionLog.log("TAB_OPEN_DENIED", jsonObject("reason" to "tab cap reached", "tabs" to manager.tabCount))
@@ -462,6 +463,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
     }
 
     fun closeActiveTab() {
+        if (popupLab.beforeTabClose()) return
         val id = manager.activeTabId ?: return
         destroyTabInstance(id, reason = "tab_closed", keepRestoreBundle = false)
         savedBundles.remove(id)
@@ -477,6 +479,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
      * the first visual state callback or page finish arrives.
      */
     fun switchTo(tabId: Int, trigger: String): Boolean {
+        popupLab.beforeTabChange()
         if (!manager.switchTo(tabId)) return false
         SessionLog.log(
             "TAB_SWITCH",
@@ -638,7 +641,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
     }
 
     fun focusPage() {
-        activeWebView?.requestFocus()
+        currentWebView?.requestFocus()
     }
 
     // ---------------------------------------------------------------- M2 triggers (§5.4)
@@ -906,9 +909,10 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
                 if (offlineLab) return emptyResponse("Blocked non-local lab request")
             }
             if (request.isForMainFrame && popupLab.guard(view, url)) return emptyResponse("Awaiting popup consent")
-            if (request.url.host in listOf(PopupRules.PRIMARY, PopupRules.SECONDARY)) {
+            val host = request.url.host?.lowercase()
+            if (host in listOf(PopupRules.PRIMARY, PopupRules.SECONDARY)) {
                 if (!local) return emptyResponse("Local origin path not served")
-                return (if (request.url.host == PopupRules.SECONDARY) secondAssetLoader else assetLoader)
+                return (if (host == PopupRules.SECONDARY) secondAssetLoader else assetLoader)
                     .shouldInterceptRequest(request.url) ?: emptyResponse("Missing local asset")
             }
             return super.shouldInterceptRequest(view, request)
