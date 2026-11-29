@@ -17,6 +17,7 @@ def check(path, mode):
         return [d for d in data('CONSOLE') if d.get('message') == text and
                 d.get('source') == 'https://appassets.androidplatform.net/assets/m3b/cursor.html']
     assert not data('NON_LOCAL_REQUEST'), 'main WebView attempted nonlocal resource'
+    assert not data('CURSOR_INJECTION_UNAVAILABLE'), 'mouse action-button API unavailable; not a mouse PASS'
     assert not data('SW_PROBE_ERROR') and not data('SW_GUARD_RETAINED'), 'probe error/unclean lifecycle'
     if mode == 'defaults':
         state = data('TEST_BLOCKLIST_STATE')

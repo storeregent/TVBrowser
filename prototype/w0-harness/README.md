@@ -784,7 +784,16 @@ Compose state update occurs per move/frame. Short OK injects either:
   those changed-button events for DOM mouse down/up; mouse-source touch DOWN/UP
   alone is not a click.
 
-`CURSOR_INJECT` records acceptance, source, mode and position; DOM
+**Non-SDK experiment limitation:** Android exposes `getActionButton()` but not
+its setter in the public SDK. The mouse lab attempts the platform
+`setActionButton(int)` via guarded reflection, **without hidden-API exemptions,
+privileged permissions or a touch fallback**. If the platform refuses it,
+`CURSOR_INJECTION_UNAVAILABLE` is logged, no crash/keyboard click is generated,
+and mouse comparison is BLOCKED on that device (never a PASS). This is a W0
+compatibility result/dependency, not an approved production input architecture.
+The blocking emulator gate still requires a real mouse DOM click.
+
+`CURSOR_INJECT` records native actions, changed button, acceptance, source, mode and position; DOM
 `W0_CURSOR_CLICK` / `W0_CURSOR_HOVER` are independent positive controls. Menu and
 M2.4 long OK still toggle HUD; HUD focus/navigation remains normal, with cursor
 hidden while HUD is shown or Browser is not visible. Cursor scheduling is

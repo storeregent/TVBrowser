@@ -81,7 +81,7 @@ const vm=require('node:vm'),assert=require('node:assert/strict');
     def test_cursor_is_view_not_composable_and_preserves_long_ok_order(self):
         source = (KOTLIN/'lab/CursorLab.kt').read_text()
         for required in ('object : View(context)', 'Choreographer.FrameCallback', 'dispatchTouchEvent',
-                         'dispatchGenericMotionEvent', 'ACTION_HOVER_MOVE', 'ACTION_BUTTON_PRESS', 'ACTION_BUTTON_RELEASE', 'actionButton = MotionEvent.BUTTON_PRIMARY', 'TOOL_TYPE_MOUSE', 'SOURCE_MOUSE', 'recycle()'):
+                         'dispatchGenericMotionEvent', 'ACTION_HOVER_MOVE', 'ACTION_BUTTON_PRESS', 'ACTION_BUTTON_RELEASE', 'getMethod("setActionButton"', 'TOOL_TYPE_MOUSE', 'SOURCE_MOUSE', 'recycle()'):
             self.assertIn(required, source)
         for forbidden in ('mutableStateOf', '@Composable', 'LaunchedEffect'):
             self.assertNotIn(forbidden, source)
@@ -135,7 +135,7 @@ const vm=require('node:vm'),assert=require('node:assert/strict');
                     p.write_text('\n'.join(json.dumps({'event': e, 'data': d}) for e, d in r))
                     c.check(p, check)
                 run(rows)
-                for bad in (rows[1:], rows[:1], rows+rows[:1],
+                for bad in (rows[1:], rows[:1], rows+rows[:1], rows+[('CURSOR_INJECTION_UNAVAILABLE', {})],
                             [(e, dict(d, source=0) if e == 'CURSOR_INJECT' else d) for e, d in rows]):
                     with self.assertRaises(AssertionError):
                         run(bad)

@@ -95,6 +95,22 @@ class CursorLab(context: Context, private val settings: SettingsStore, private v
         val e = event(MotionEvent.ACTION_HOVER_MOVE, true, SystemClock.uptimeMillis())
         return try { current()?.dispatchGenericMotionEvent(e) ?: false } finally { e.recycle() }
     }
+    /** Android exposes getActionButton but its setter is non-SDK. This W0
+     * experiment probes availability without bypassing hidden-API enforcement.
+     * Failure is explicit, non-crashing and NEVER a fallback touch/mouse PASS. */
+    private fun setMouseActionButton(vararg events: MotionEvent): Boolean = runCatching {
+        val setter = MotionEvent::class.java.getMethod("setActionButton", Int::class.javaPrimitiveType)
+        for (event in events) {
+            setter.invoke(event, MotionEvent.BUTTON_PRIMARY)
+            check(event.actionButton == MotionEvent.BUTTON_PRIMARY)
+        }
+        true
+    }.getOrElse {
+        SessionLog.log("CURSOR_INJECTION_UNAVAILABLE", jsonObject("mode" to mode,
+            "reason" to "non_SDK_setActionButton_unavailable", "error" to it.javaClass.simpleName))
+        false
+    }
+
     fun click(): Boolean {
         if (!active) return false
         val view = current() ?: return false
@@ -108,7 +124,10 @@ class CursorLab(context: Context, private val settings: SettingsStore, private v
         val upAction = if (mouse) MotionEvent.ACTION_BUTTON_RELEASE else MotionEvent.ACTION_UP
         val a = event(downAction, mouse, down)
         val b = event(upAction, mouse, down)
-        if (mouse) { a.actionButton = MotionEvent.BUTTON_PRIMARY; b.actionButton = MotionEvent.BUTTON_PRIMARY }
+        if (mouse && !setMouseActionButton(a, b)) {
+            a.recycle(); b.recycle()
+            return true // Consume short OK; never silently fall back to touch/focus.
+        }
         view.requestFocus()
         val acceptedDown: Boolean; val acceptedUp: Boolean
         try {
