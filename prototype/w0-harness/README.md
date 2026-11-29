@@ -779,7 +779,10 @@ repeat 4 and 64 dp at repeat 10; position clamps to the viewport. No physics or
 Compose state update occurs per move/frame. Short OK injects either:
 
 * `synthetic_touch`: touchscreen/finger `ACTION_DOWN` + `ACTION_UP`;
-* `mouse_hover`: mouse `ACTION_HOVER_MOVE` plus mouse-source DOWN/UP primary click.
+* `mouse_hover`: mouse `ACTION_HOVER_MOVE` plus mouse-source primary `ACTION_BUTTON_PRESS/RELEASE` generic-motion click
+  (`actionButton=BUTTON_PRIMARY`, pressed/released button state). Chromium uses
+  those changed-button events for DOM mouse down/up; mouse-source touch DOWN/UP
+  alone is not a click.
 
 `CURSOR_INJECT` records acceptance, source, mode and position; DOM
 `W0_CURSOR_CLICK` / `W0_CURSOR_HOVER` are independent positive controls. Menu and

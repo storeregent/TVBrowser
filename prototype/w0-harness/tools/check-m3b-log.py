@@ -49,6 +49,7 @@ def check(path, mode):
         injections = data('CURSOR_INJECT')
         assert len(injections) == 1 and injections[0]['mode'] == expected
         assert injections[0]['source'] == (0x1002 if mode == 'cursor_touch' else 0x2002)
+        assert (injections[0]['downAction'], injections[0]['upAction'], injections[0]['actionButton']) == ((0, 1, 0) if mode == 'cursor_touch' else (11, 12, 1)), 'wrong touch/mouse button protocol'
         assert injections[0]['downAccepted'] is True and injections[0]['upAccepted'] is True
         assert len(messages('W0_CURSOR_CLICK')) == 1, 'no DOM click at cursor'
         if mode == 'cursor_mouse':

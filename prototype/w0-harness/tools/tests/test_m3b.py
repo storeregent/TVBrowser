@@ -81,7 +81,7 @@ const vm=require('node:vm'),assert=require('node:assert/strict');
     def test_cursor_is_view_not_composable_and_preserves_long_ok_order(self):
         source = (KOTLIN/'lab/CursorLab.kt').read_text()
         for required in ('object : View(context)', 'Choreographer.FrameCallback', 'dispatchTouchEvent',
-                         'dispatchGenericMotionEvent', 'ACTION_HOVER_MOVE', 'TOOL_TYPE_MOUSE', 'SOURCE_MOUSE', 'recycle()'):
+                         'dispatchGenericMotionEvent', 'ACTION_HOVER_MOVE', 'ACTION_BUTTON_PRESS', 'ACTION_BUTTON_RELEASE', 'actionButton = MotionEvent.BUTTON_PRIMARY', 'TOOL_TYPE_MOUSE', 'SOURCE_MOUSE', 'recycle()'):
             self.assertIn(required, source)
         for forbidden in ('mutableStateOf', '@Composable', 'LaunchedEffect'):
             self.assertNotIn(forbidden, source)
@@ -127,6 +127,7 @@ const vm=require('node:vm'),assert=require('node:assert/strict');
             for mode, source, check in (('synthetic_touch', 0x1002, 'cursor_touch'), ('mouse_hover', 0x2002, 'cursor_mouse')):
                 rows = [('CURSOR_INJECT', dict(mode=mode, source=source, downAccepted=True, upAccepted=True, hoverAccepted=True)),
                         ('CONSOLE', dict(message='W0_CURSOR_CLICK', source='https://appassets.androidplatform.net/assets/m3b/cursor.html'))]
+                rows[0][1].update(dict(downAction=0, upAction=1, actionButton=0) if mode == 'synthetic_touch' else dict(downAction=11, upAction=12, actionButton=1))
                 rows.append(('CURSOR_FRAME_STATS', dict(mode=mode, samples=8)))
                 if mode == 'mouse_hover':
                     rows.append(('CONSOLE', dict(message='W0_CURSOR_HOVER', source=rows[1][1]['source'])))

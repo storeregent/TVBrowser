@@ -86,9 +86,9 @@ class CursorLab(context: Context, private val settings: SettingsStore, private v
     }
     private fun event(action: Int, mouse: Boolean, down: Long): MotionEvent {
         val prop = MotionEvent.PointerProperties().apply { id = 0; toolType = if (mouse) MotionEvent.TOOL_TYPE_MOUSE else MotionEvent.TOOL_TYPE_FINGER }
-        val coords = MotionEvent.PointerCoords().apply { x = point.x; y = point.y; pressure = if (action == MotionEvent.ACTION_UP) 0f else 1f; size = 1f }
+        val coords = MotionEvent.PointerCoords().apply { x = point.x; y = point.y; pressure = if (action in listOf(MotionEvent.ACTION_UP, MotionEvent.ACTION_BUTTON_RELEASE)) 0f else 1f; size = 1f }
         return MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, 1, arrayOf(prop), arrayOf(coords), 0,
-            if (mouse && action == MotionEvent.ACTION_DOWN) MotionEvent.BUTTON_PRIMARY else 0,
+            if (mouse && action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_BUTTON_PRESS)) MotionEvent.BUTTON_PRIMARY else 0,
             1f, 1f, 0, 0, if (mouse) InputDevice.SOURCE_MOUSE else InputDevice.SOURCE_TOUCHSCREEN, 0)
     }
     private fun hover(): Boolean {
@@ -101,13 +101,24 @@ class CursorLab(context: Context, private val settings: SettingsStore, private v
         val mouse = mode == "mouse_hover"
         val hoverAccepted = if (mouse) hover() else false
         val down = SystemClock.uptimeMillis()
-        val a = event(MotionEvent.ACTION_DOWN, mouse, down)
-        val b = event(MotionEvent.ACTION_UP, mouse, down)
+        // Chromium consumes mouse DOWN/UP for stream bookkeeping, but DOM
+        // mousedown/up use generic BUTTON_PRESS/RELEASE + changed actionButton.
+        // See ui/base/EventForwarder and content/browser/ContentUiEventHandler.
+        val downAction = if (mouse) MotionEvent.ACTION_BUTTON_PRESS else MotionEvent.ACTION_DOWN
+        val upAction = if (mouse) MotionEvent.ACTION_BUTTON_RELEASE else MotionEvent.ACTION_UP
+        val a = event(downAction, mouse, down)
+        val b = event(upAction, mouse, down)
+        if (mouse) { a.actionButton = MotionEvent.BUTTON_PRIMARY; b.actionButton = MotionEvent.BUTTON_PRIMARY }
+        view.requestFocus()
         val acceptedDown: Boolean; val acceptedUp: Boolean
-        try { acceptedDown = view.dispatchTouchEvent(a); acceptedUp = view.dispatchTouchEvent(b) }
+        try {
+            acceptedDown = if (mouse) view.dispatchGenericMotionEvent(a) else view.dispatchTouchEvent(a)
+            acceptedUp = if (mouse) view.dispatchGenericMotionEvent(b) else view.dispatchTouchEvent(b)
+        }
         finally { a.recycle(); b.recycle() }
         SessionLog.log("CURSOR_INJECT", jsonObject("mode" to mode, "x" to point.x, "y" to point.y,
             "source" to (if (mouse) InputDevice.SOURCE_MOUSE else InputDevice.SOURCE_TOUCHSCREEN),
+            "downAction" to downAction, "upAction" to upAction, "actionButton" to (if (mouse) MotionEvent.BUTTON_PRIMARY else 0),
             "hoverAccepted" to hoverAccepted, "downAccepted" to acceptedDown, "upAccepted" to acceptedUp))
         return true
     }
