@@ -201,7 +201,7 @@ Outputs land in `./m1-run-<timestamp>/`: `device-properties.txt`,
 
 | Control | Action |
 |---|---|
-| D-pad OK | Click focused item; **long-press OK inside a page** toggles the HUD (≈0.6 s) |
+| D-pad OK | Click focused item; **long-press OK (≥600 ms) toggles the HUD both ways**, with page or HUD-button focus; DPAD_CENTER / ENTER / NUMPAD_ENTER are equivalent |
 | **Menu key** | Toggles the HUD anywhere (some remotes map this to a gear/… key) |
 | D-pad Up/Down | Move focus (HUD buttons / page links, per WebView native focus navigation) |
 | **Back** | Inside a page: WebView history back. Otherwise returns to the previous screen. On Home: exits cleanly |
@@ -213,9 +213,15 @@ Notes:
 * Plain text that does **not** parse as a URL is ignored — the harness never
   calls a search engine (zero-initiated-traffic rule). `example.com` becomes
   `https://example.com`.
-* Long-press OK on a focused link may still open the page's native long-press
-  menu (the press reaches the WebView); the UP event is consumed so no click
-  fires. Use the Menu key if that is ambiguous.
+* M2.4 consumes held OK DOWN repeats and long-release UP before the WebView/
+  HUD receives them, so a held release does not click the focused button/link.
+  In Browser the initial DOWN is buffered: WebView HTML buttons may click on
+  Enter DOWN. Short release replays the original DOWN then UP; long release
+  discards the buffered DOWN. Outside Browser, short events pass through.
+  Menu behavior is unchanged.
+  `LONG_OK_DETECTED {durationMs,keyCode}` precedes each `HUD_TOGGLED` with
+  `trigger:"long_ok"`. The reducer requires a matching initial DOWN and a
+  ≥600 ms duration; a repeat/flag alone cannot manufacture a long press.
 * Typing is easiest with a USB/Bluetooth keyboard, or from your computer:
   `adb shell input text 'example.com'`.
 
@@ -668,3 +674,42 @@ the existing **full A-suite as the alt smoke test**, followed by C on alt when
 smoke succeeds. This item's separate budget is **1 hour / 2 CI runs**; if still
 unavailable, its STATUS.txt says **UNVERIFIED** and standard C remains mandatory.
 No physical-device results are implied by any of these emulator checks.
+
+
+## 11. M2.4 — long-press OK toggle (0.3.1-m2.4)
+
+Founder finding: on the Haier physical remote, long OK showed the HUD once and
+then stopped working. The old handler only showed it when hidden, and only
+recognized DPAD_CENTER. The shared activity now uses the pure JVM-tested
+`LongOkPolicy` reducer. In Browser, a qualifying UP toggles regardless of HUD
+visibility/focus, is consumed to prevent a click, and logs duration/key code.
+Repeated DOWN events for all three OK codes are consumed without toggling;
+short presses still click (the original DOWN/UP pair is dispatched on short
+release in Browser). Buffering initial DOWN is necessary because WebView HTML
+buttons can click on Enter DOWN, before a hold is known. Canceled buffered
+releases are discarded, and leaving/stopping Browser cannot replay a stale key.
+
+The blocking emulator regression runs before A/B/C (unchanged gates):
+
+```bash
+tools/emulator-m24-checks.sh dev.tvbrowse.w0harness ./acceptance-out-m24
+```
+
+It uses the bundled `m24-long-ok.html` click sentinel (no external resources),
+asserts HUD Back focus, runs `adb shell input keyevent --longpress 23` twice and
+`adb shell input keyevent --longpress 66` twice, and requires four alternating
+hide/show events, four `LONG_OK_DETECTED` records ≥600 ms, repeated DOWNs and
+**no HUD/page click**. A short-OK positive control then must click the page.
+UI dumps, screenshots, native logs and SUMMARY.md join the emulator artifact.
+
+API 34's shell injector uses the system `long_press_timeout` and can reuse the
+initial timestamp on UP. The check temporarily sets that timeout to **650 ms**
+(and restores its previous value on exit). The reducer retains the greatest
+matching repeat/UP event duration; it does **not** trust FLAG_LONG_PRESS or
+wall-clock queue delays. This lets the exact requested adb commands test the
+unchanged 600 ms threshold rather than silently testing a shorter press.
+
+**Physical remote: NOT TESTED by the agent.** Founder must re-test repeated
+long OK with the HUD hidden/shown and a HUD button focused, plus short clicks,
+on the Haier remote. Keyboard Enter/numpad Enter can be checked separately.
+Emulator/JVM PASS is not a physical-device fix confirmation. M3b remains on hold.
