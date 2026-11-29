@@ -15,6 +15,7 @@ Maintained by the Lead Orchestrator. Each entry records **what the founder decid
 | — | Harness PRs **#7 (M1)** and **#8 (M1 checklist + M1.1 brief)** merged | 2026-11-28 | GitHub merge history | M1.1 = PR #9 |
 | F-H5 | **Benchmark build approved**: a non-debuggable, R8-on, profileable `benchmark` build type (suffix `.bench`, CI debug key) for representative cold-start/T-18 numbers. Amends HARNESS_BRIEF §7 "No release builds" for this build type only | 2026-11-28 | Founder chat (option "Haan, approve") | Still no Play upload or publishing. Spec: `prototype/HARNESS_M1_1_FIX_BRIEF.md` H-6 |
 | F-H6 | **Backup Android agent approved.** When the Android Engineer is stuck, the founder stops it and a Backup agent completes the task (ownership moves; the two never work at once) | 2026-11-28 | Founder chat ("1 Backup Agent rakho…") | Protocol: `prototype/BACKUP_AGENT_PROTOCOL.md`. First use: M2 / PR #12, handoff `prototype/handoffs/M2_HANDOFF.md` |
+| — | **First takeover under F-H6:** the Primary was stopped at `142a3d4` (PR #12, merged). The Backup delivered M2.2 as PR #14, in about 1 h and 3 CI runs | 2026-11-29 | Founder chat + GitHub | Lead review: ACCEPT, R4 waived (pre-existing video-fullscreen emulator flake). M2.3 follow-up assigned to the Backup |
 
 ## Still open, needed soon
 
