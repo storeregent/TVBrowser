@@ -1,0 +1,8 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; media-src 'self'"><link rel="icon" href="data:,"><title>M27 local P1 video</title><style>body{background:#101824;color:white;font:22px sans-serif;padding:20px}button{font-size:24px;padding:16px;margin-right:16px}video{display:block;width:85%;max-height:60vh;background:black}button:focus{outline:5px solid #55aaff}</style></head><body>
+<button id="fsbtn">Go fullscreen</button><button id="play">Play local clip</button>
+<p>Original synthetic 25 s test pattern, running timer + 440 Hz tone. H.264 baseline + AAC-LC; no network dependency.</p>
+<video id="v" src="test-pattern.mp4" controls loop preload="none"></video>
+<script>
+document.getElementById('play').addEventListener('click',function(){document.getElementById('v').play().catch(function(e){console.log('M27_VIDEO '+JSON.stringify({event:'error',code:0,currentTime:0,source:'local',message:String(e)}));});});
+document.getElementById('fsbtn').addEventListener('click',function(){var v=document.getElementById('v');var f=v.requestFullscreen||v.webkitRequestFullscreen;if(f)f.call(v);});
+</script><script src="video-diagnostics.js" data-source="local"></script></body></html>

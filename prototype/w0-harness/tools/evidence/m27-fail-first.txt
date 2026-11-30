@@ -1,0 +1,5 @@
+Base: main 32b71e63989bf41875c5d712c7f7c78148ae139f (after PR28).
+Command: python3 -B tools/m27-fail-first.py harness/src/main/java/dev/tvbrowse/w0harness/web/WebViewPool.kt
+HOST SIMULATION ONLY: real m27 checker; same PID 1234, legacy source SHA256=f6df0ec54e55fb769b2d1288438304f2c35b2249dcc453d979eca28148da1712
+FAIL-FIRST (expected against main before fix): expected two M27_TIMER_FIRED events, got 1 (paused timers after in-process relaunch)
+Exit status: 1 (required FAIL-FIRST, host simulation, NOT emulator/device evidence)

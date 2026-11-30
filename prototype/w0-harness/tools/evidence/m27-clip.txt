@@ -1,0 +1,8 @@
+Host generation/inspection only; NOT Android/emulator/physical playback evidence.
+imageio-ffmpeg: 0.8.2
+Generation command: python tools/generate-m27-clip.py (full ffmpeg command committed there)
+bytes: 1058068 sha256: ffef46d535a469c04f4ee6ab6ce3161f5c0ba76b89aff0fbaf1e5a944ea17a56
+  Duration: 00:00:25.00, start: 0.000000, bitrate: 338 kb/s
+  Stream #0:0[0x1](und): Video: h264 (Constrained Baseline) (avc1 / 0x31637661), yuv420p(progressive), 480x270 [SAR 1:1 DAR 16:9], 269 kb/s, 24 fps, 24 tbr, 12288 tbn (default)
+  Stream #0:1[0x2](und): Audio: aac (LC) (mp4a / 0x6134706D), 44100 Hz, stereo, fltp, 64 kb/s (default)
+Host initial-frame/audio decode exit: 0

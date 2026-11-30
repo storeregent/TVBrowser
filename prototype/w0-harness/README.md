@@ -911,3 +911,54 @@ hold-time HUD response (not release), one toggle per hold and no click in focus
 and cursor modes, Menu/short OK unchanged, then the actual Example.com → Home →
 Wikipedia → English → Back → portal → Back → Home → Back → exit sequence. Confirm
 Device Info shows `0.4.0-m2.5` (alt suffix where applicable) and the new build SHA.
+
+## M2.7: process timer ownership, relaunch regression, local media
+
+Android's WebView API explicitly documents `pauseTimers()` as pausing **all
+layout, parsing and JavaScript timers for all WebViews**, not just the receiver;
+`resumeTimers()` resumes them all. Both call `checkThread()` before invoking the
+provider. Source read before implementation:
+[AOSP WebView.java, Android 14, lines 1366–1383](https://github.com/aosp-mirror/platform_frameworks_base/blob/android-14.0.0_r1/core/java/android/webkit/WebView.java#L1366-L1383),
+[API reference](https://developer.android.com/reference/android/webkit/WebView#pauseTimers()).
+Destroying an Activity/pool must not discard process-wide timer intent. See the
+assignment's confirmed same-process device trace (R1), not a per-view assumption.
+
+`HarnessApplication.webViewTimers` is the single-purpose owner; it weakly tracks
+valid WebView handles and keeps a pure `WebViewTimerState`. Empty-pool resume is
+pending until creation in `createWebView`, `ensurePrewarm`, or the popup lab.
+Only a successful native call acknowledges an effect. A background creation
+cannot resume timers. Activity identities prevent a late old Activity stop from
+pausing a newer resumed Activity. No AppState timer flag, Activity reference, UA
+or blocklist change. `WEBVIEW_TIMERS {action,applied,via,liveInstances,paused}`
+reports pending/no-op/failed calls as applied=false. `WEBVIEW_PROCESS` identifies
+PID and a distinct Activity instance UUID on each creation.
+
+Fail-first evidence is committed in `tools/evidence/m27-fail-first.txt`.
+It is a **host simulation, not an emulator/device result**, of main's literal
+empty lifecycle loops and the documented global native state; it invokes the
+same `check-m27-log.py` as the real adb gate. To reproduce (expected exit 1):
+
+```sh
+git show 32b71e63989bf41875c5d712c7f7c78148ae139f:prototype/w0-harness/harness/src/main/java/dev/tvbrowse/w0harness/web/WebViewPool.kt > /tmp/m27-main-pool.kt
+python3 -B tools/m27-fail-first.py /tmp/m27-main-pool.kt
+```
+
+The blocking gate `tools/emulator-m27-checks.sh` navigates the normal Home URL
+entry with verified D-pad/OK and IME Done, Back-exits, verifies PID survives,
+relaunches **without force-stop or clear**, and loads the timer page again.
+Both 500 ms timeouts and animation-frame callbacks must appear, the second
+within 5 s of load, with a deferred applied=true resume through a real handle.
+An OS-killed/replaced PID fails; it is not retried as a cold-start substitute.
+
+Tests offers **P1 fullscreen video (local clip)** and **P1 video (network)**.
+The local 25 s testsrc2 + running timestamp + quiet 440 Hz sine clip is original
+synthetic media, H.264 Constrained Baseline level 3.0, yuv420p, 480×270 at 24 fps,
+AAC-LC stereo 44.1 kHz, 1,058,068 bytes. No third-party movie content is bundled.
+Reproduce with `pip install imageio-ffmpeg==0.8.2` then
+`python tools/generate-m27-clip.py` (requires the named DejaVu font; glyphs only
+are rendered, no font file is bundled). The committed script prints the exact
+ffmpeg command. Both pages have passive M27_VIDEO playing/timeupdate(1,5 s)/error
+and avc1/mp4a, ac-3, ec-3 canPlayType diagnostics. They do not autoplay/preload.
+The local media UI probe is isolated and **advisory** under swiftshader; it must
+not turn an unavailable codec, unverified focus or timeout into playback PASS.
+A source HEAD/host decode is not physical TV playback evidence.

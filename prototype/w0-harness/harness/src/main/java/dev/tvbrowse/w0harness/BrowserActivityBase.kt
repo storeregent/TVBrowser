@@ -69,7 +69,10 @@ abstract class BrowserActivityBase : ComponentActivity() {
 
     // ------------------------------------------------------------------ lifecycle
 
+    private val activityInstance = java.util.UUID.randomUUID().toString()
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        SessionLog.log("WEBVIEW_PROCESS", jsonObject("pid" to android.os.Process.myPid(), "activityInstance" to activityInstance))
         SessionLog.log(
             "ACTIVITY_CREATE",
             jsonObject(

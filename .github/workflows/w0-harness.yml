@@ -221,6 +221,7 @@ jobs:
             timeout 120 adb install -r prototype/w0-harness/harness/build/outputs/apk/alt/debug/harness-alt-debug.apk > prototype/w0-harness/acceptance-out-m3/install-alt.txt 2>&1 || echo "::warning::alt install UNVERIFIED; see install-alt.txt (1h / 2-run budget)"
             adb shell rm -f /sdcard/Android/data/dev.tvbrowse.w0harness/files/tabs-state.json || true
             PKG=dev.tvbrowse.w0harness.bench; timeout 120 adb install -r prototype/w0-harness/harness/build/outputs/apk/standard/benchmark/harness-standard-benchmark.apk || { echo "::error::bench-apk-install-failed rc=$?"; exit 1; }; BS=0; for N in 1 2 3; do timeout 30 adb shell am force-stop "$PKG" || true; sleep 2; adb logcat -c || true; ST="$(timeout 30 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 2>&1 | tr '\n' ' ' | tail -c 200)"; OK=0; for T in 1 2 3 4 5; do sleep 8; if timeout 60 adb logcat -d | grep -q COLD_START_FIRST_FRAME; then OK=1; break; fi; done; if [ "$OK" = "1" ]; then echo "::notice::bench cold-start $N ok"; else BS=1; echo "::error::bench-cold-start-$N missing COLD_START_FIRST_FRAME after 40s; monkey: $ST pid: $(timeout 20 adb shell pidof "$PKG" | tr -d '\r' | tr '\n' ' ')"; [ "$N" != "1" ] || echo "::error::bench-diag w0h-lines: $(timeout 60 adb logcat -d | grep -c ' W0H ' || true) tail: $(timeout 60 adb logcat -d 2>/dev/null | tail -c 350 | tr '\n' ' ')"; fi; done; [ "$BS" = "0" ] || exit 1
+            (cd prototype/w0-harness && tools/emulator-m27-checks.sh dev.tvbrowse.w0harness acceptance-out-m27) || exit 1
             (cd prototype/w0-harness && tools/emulator-m26-checks.sh dev.tvbrowse.w0harness acceptance-out-m26) || exit 1
             (cd prototype/w0-harness && tools/emulator-m25-checks.sh dev.tvbrowse.w0harness acceptance-out-m25) || exit 1
             (cd prototype/w0-harness && tools/emulator-m24-checks.sh dev.tvbrowse.w0harness acceptance-out-m24) || exit 1
@@ -250,7 +251,7 @@ jobs:
       - name: Publish check summary
         if: always()
         run: |
-          for d in acceptance-out-m26 acceptance-out-m25 acceptance-out-m24 acceptance-out acceptance-out-m2 acceptance-out-alt acceptance-out-m3/standard acceptance-out-m3/alt; do
+          for d in acceptance-out-m27 acceptance-out-m26 acceptance-out-m25 acceptance-out-m24 acceptance-out acceptance-out-m2 acceptance-out-alt acceptance-out-m3/standard acceptance-out-m3/alt; do
             if [ -f "$d/SUMMARY.md" ]; then
               cat "$d/SUMMARY.md" >> "$GITHUB_STEP_SUMMARY"
             fi
@@ -264,6 +265,7 @@ jobs:
           retention-days: 30
           if-no-files-found: warn
           path: |
+            prototype/w0-harness/acceptance-out-m27/
             prototype/w0-harness/acceptance-out-m26/
             prototype/w0-harness/acceptance-out-m25/
             prototype/w0-harness/acceptance-out-m24/
