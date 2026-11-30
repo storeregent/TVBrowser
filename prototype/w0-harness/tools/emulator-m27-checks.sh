@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Blocking same-PID Back-exit/relaunch, then an isolated ADVISORY video probe.
+# Blocking same-PID Back-exit/relaunch only. Media runs last in its own CI step.
 set -Eeuo pipefail
 PKG="${1:-dev.tvbrowse.w0harness}"
 OUT="${2:-acceptance-out-m27}"
@@ -11,7 +11,6 @@ cleanup() {
   if [ -n "$LOG_PID" ]; then kill "$LOG_PID" 2>/dev/null || true; wait "$LOG_PID" 2>/dev/null || true; fi
   if [ "$rc" = 0 ]; then
     echo '- [x] M2.7 blocking same-PID timer/RAF and truthful deferred timer resume (emulator)' > "$OUT/SUMMARY.md"
-    cat "$OUT/video-status.txt" >> "$OUT/SUMMARY.md"
   else
     echo '- [ ] **FAIL** M2.7 same-PID timer gate (emulator)' > "$OUT/SUMMARY.md"
     echo '::error::M2.7 gate failed'
@@ -70,15 +69,3 @@ wait_count 'M27_TIMER_FIRED' 2 5
 wait_count 'M27_RAF_FIRED' 2 5
 python3 "$SCRIPT_DIR/check-m27-log.py" "$OUT/navigation.txt" "$PID1" "$PID2"
 timeout 20 adb exec-out screencap -p > "$OUT/timer-relaunched.png"
-# Never let software-rendered media wedge the blocking driver indefinitely.
-key 4
-expect_focus Example.com
-VIDEO_RC=0
-timeout --kill-after=5s 150s "$SCRIPT_DIR/emulator-m27-video.sh" "$PKG" "$OUT" > "$OUT/video-driver.txt" 2>&1 || VIDEO_RC=$?
-if [ "$VIDEO_RC" = 0 ]; then
-  echo '- [x] ADVISORY local clip playing + currentTime >2s (emulator only)' > "$OUT/video-status.txt"
-  echo '::notice::M2.7 local clip advisory PASS: playing + currentTime >2s, remote UI path'
-else
-  echo "- [ ] ADVISORY local clip UNVERIFIED/FAIL (rc=$VIDEO_RC; see video-driver.txt)" > "$OUT/video-status.txt"
-  echo "::warning::M2.7 local clip advisory UNVERIFIED/FAIL rc=$VIDEO_RC; not a blocking timer failure"
-fi

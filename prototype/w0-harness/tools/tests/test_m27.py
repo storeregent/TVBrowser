@@ -2,6 +2,7 @@
 import copy
 import importlib.util
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -88,13 +89,62 @@ class M27Test(unittest.TestCase):
         self.assertIn('"$PID1" = "$PID_EXIT"',gate)
         self.assertIn('"$PID1" = "$PID2"',gate)
         self.assertIn('check-m27-log.py',gate)
-        self.assertIn('timeout --kill-after=5s 150s',gate)
+        self.assertNotIn('emulator-m27-video.sh',gate)
+        self.assertNotIn('video-status.txt',gate)
+        advisory=(ROOT/'tools/emulator-m27-advisory.sh').read_text()
+        self.assertIn('timeout --kill-after=5s 150s',advisory)
+        for text in ('health before','health after','adb get-state','adb shell pidof',
+                     'adb shell am force-stop','-name.stderr', 'trap cleanup EXIT'):
+            self.assertIn(text.replace('-name.stderr','-$name.stderr'),advisory)
         self.assertNotIn('input tap',gate+helper)
         self.assertNotIn('w0h.action',gate+helper)
         self.assertIn('expect_focus "$1" || return 1; key 23',helper)
         workflow=(ROOT/'../../.github/workflows/w0-harness.yml').resolve().read_text()
         self.assertIn('tools/emulator-m27-checks.sh dev.tvbrowse.w0harness acceptance-out-m27) || exit 1',workflow)
+        last=workflow.index('- name: LAST device action')
+        for driver in ('emulator-m26-checks.sh','emulator-m25-checks.sh','emulator-m24-checks.sh',
+                       'ci-m3-checks.sh','run-m2.sh','emulator-m1.1-checks.sh','emulator-m2-checks.sh'):
+            self.assertLess(workflow.index(driver),last)
+        step=workflow[last:workflow.index('- name: Report check failures',last)]
+        for text in ('continue-on-error: true','timeout-minutes: 10','force-avd-creation: false',
+                     'tools/emulator-m27-advisory.sh'):
+            self.assertIn(text,step)
+        self.assertIn('prototype/w0-harness/acceptance-out-m27-video/',workflow)
         proof=(ROOT/'tools/evidence/m27-fail-first.txt').read_text()
         self.assertIn('Exit status: 1',proof)
         self.assertIn('expected two M27_TIMER_FIRED events, got 1',proof)
         self.assertIn('32b71e63989bf41875c5d712c7f7c78148ae139f',proof)
+
+    def test_advisory_health_survives_probe_timeout_and_records_stderr(self):
+        # Host fake commands only: validates orchestration, NOT media/adb health.
+        with tempfile.TemporaryDirectory() as temp:
+            base=Path(temp)
+            fake=base/'bin'; fake.mkdir()
+            (fake/'timeout').write_text("""#!/usr/bin/env bash
+case "$*" in *150s*) exit "$PROBE_RC" ;; esac
+[[ "$1" != --kill-after=* ]] || shift
+shift
+exec "$@"
+""")
+            (fake/'adb').write_text("""#!/usr/bin/env bash
+case "$*" in
+  get-state) echo device ;;
+  'shell pidof '*) exit 1 ;;
+  'shell am force-stop '*) echo diagnostic-stderr >&2; exit 42 ;;
+  *) exit 0 ;;
+esac
+""")
+            for file in fake.iterdir(): file.chmod(0o755)
+            for rc in (0, 124):
+                out=base/str(rc)
+                env=dict(os.environ, PATH=str(fake)+os.pathsep+os.environ['PATH'],PROBE_RC=str(rc))
+                result=subprocess.run(['bash',str(ROOT/'tools/emulator-m27-advisory.sh'),
+                                       'test.fake',str(out)],env=env,capture_output=True,text=True,timeout=10)
+                self.assertEqual(result.returncode,rc,result.stdout+result.stderr)
+                for phase in ('before','after'):
+                    self.assertEqual((out/f'{phase}-get-state.rc').read_text().strip(),'0')
+                    self.assertEqual((out/f'{phase}-pidof.rc').read_text().strip(),'1')
+                    self.assertEqual((out/f'{phase}-force-stop.rc').read_text().strip(),'42')
+                    self.assertIn('diagnostic-stderr',(out/f'{phase}-force-stop.stderr').read_text())
+                self.assertIn('ADVISORY',(out/'SUMMARY.md').read_text())
+                if rc: self.assertIn('UNVERIFIED/FAIL',(out/'SUMMARY.md').read_text())

@@ -963,3 +963,26 @@ and avc1/mp4a, ac-3, ec-3 canPlayType diagnostics. They do not autoplay/preload.
 The local media UI probe is isolated and **advisory** under swiftshader; it must
 not turn an unavailable codec, unverified focus or timeout into playback PASS.
 A source HEAD/host decode is not physical TV playback evidence.
+
+
+### M2.7.1: local media runs LAST, independently advisory
+
+Per [Lead review](https://github.com/storeregent/TVBrowser/pull/29#issuecomment-7290289307),
+`emulator-m27-checks.sh` now contains only the unchanged blocking timer path.
+The workflow completes M2.7 timers → M2.6 → M2.5 → M2.4 → C → A/B before
+its separate **LAST device action** local-clip step (`continue-on-error: true`,
+10-minute action deadline). The emulator-runner action terminates its emulator
+when its script finishes, so this advisory action reboots the same persisted
+AVD (`force-avd-creation: false`); it does not claim same-process continuity with
+the blocking suites. No blocking device action follows it.
+
+`emulator-m27-advisory.sh` starts its own logcat and fresh Home state, runs the
+existing remote-only media probe with a 150s + 5s kill deadline, and snapshots
+adb health **before and after** (also on child failure/timeout). Each phase records
+`get-state`, `pidof`, and `am force-stop` stdout, stderr, and exact rc under
+`acceptance-out-m27-video/`; commands are individually bounded to 10s + 2s.
+The after snapshot captures the PID before force-stop. A missing PID may be
+normal when the app is not running; inspect all three signals rather than
+inferring a wedge from one command. Health diagnostics never imply playback.
+Evidence and advisory summary are uploaded even on failure. A probe failure
+remains UNVERIFIED/FAIL and cannot suppress an earlier blocking failure.
