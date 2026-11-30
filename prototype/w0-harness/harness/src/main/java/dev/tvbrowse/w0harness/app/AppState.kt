@@ -16,6 +16,8 @@ object AppState {
     var screen by mutableStateOf(Screen.Home)
     var hudVisible by mutableStateOf(true)
     var currentUrl by mutableStateOf<String?>(null)
+    var homeLoadOverlay by mutableStateOf<dev.tvbrowse.w0harness.web.PageLoadRules.Overlay?>(null)
+    var pageError by mutableStateOf<dev.tvbrowse.w0harness.web.PageLoadRules.PageError?>(null)
     var pendingHomeRoot = false
     fun openFromHome(url: String) {
         pendingHomeRoot = true

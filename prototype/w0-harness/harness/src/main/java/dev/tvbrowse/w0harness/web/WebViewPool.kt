@@ -18,6 +18,8 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.SslErrorHandler
+import android.net.http.SslError
 import android.widget.FrameLayout
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewAssetLoader
@@ -103,6 +105,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
         enabled = settings.testBlocklistEnabled()
     }
     val swProbe: ServiceWorkerProbe = ServiceWorkerProbe(blocklist, assetLoader) { url -> openM3bPage(url); activeWebView }
+    val loadDiagnostics: LoadDiagnostics = LoadDiagnostics { activeWebView }
     val cursorLab = CursorLab(activity, settings) { currentWebView }
     val browserContainer = FrameLayout(activity).apply {
         addView(hostContainer, FrameLayout.LayoutParams(-1, -1))
@@ -390,6 +393,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
      */
     private fun destroyTabInstance(tabId: Int, reason: String, keepRestoreBundle: Boolean) {
         val wv = live.remove(tabId) ?: return
+        loadDiagnostics.destroyed(wv)
         pendingHomeRoots.remove(wv)
         swProbe.onViewDestroyed(wv)
         viewToTab.remove(wv)
@@ -445,6 +449,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
 
     /** Kept for the activity teardown path (M1 name). */
     fun destroyAll(reason: String) {
+        loadDiagnostics.shutdown()
         destroyAllLive(reason, keepRestoreBundle = false)
     }
 
@@ -538,6 +543,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
      */
     fun switchTo(tabId: Int, trigger: String): Boolean {
         if (swProbe.deferNavigation()) return false
+        loadDiagnostics.clearUi("tab_switch")
         popupLab.beforeTabChange()
         if (!manager.switchTo(tabId)) return false
         SessionLog.log(
@@ -634,11 +640,34 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
             return
         }
         if (fromHome) {
+            loadDiagnostics.homeRequested(wv, url)
             wv.stopLoading()
             pendingHomeRoots[wv] = url
-        } else pendingHomeRoots.remove(wv)
+        } else {
+            loadDiagnostics.clearUi("navigation")
+            pendingHomeRoots.remove(wv)
+        }
         SessionLog.log("LOAD_URL", jsonObject("url" to url, "fromHome" to fromHome))
         wv.loadUrl(url)
+    }
+
+    fun retryPageError() {
+        val error = AppState.pageError ?: return
+        loadUrl(error.url, fromHome = error.fromHome)
+    }
+    fun errorHome() {
+        loadDiagnostics.clearUi("home_button")
+        AppState.screen = Screen.Home
+    }
+    fun openP1Video() {
+        if (swProbe.deferNavigation()) return
+        loadDiagnostics.clearUi("video_lab")
+        popupLab.end()
+        leaveOfflineLab() // preload=none: network only after explicit Play.
+        ensureCreated()
+        AppState.pendingUrl = null
+        loadUrl(LOCAL_ASSET_BASE + "m2-video.html")
+        AppState.screen = Screen.Browser
     }
 
     /** Reset only the explicitly requested Home load, never a restore/tab/lab
@@ -663,6 +692,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
         val tabId = manager.activeTabId ?: return
         val expected = manager.forward(tabId)?.currentUrl
         val wv = live[tabId] ?: return
+        loadDiagnostics.clearUi("forward")
         pendingHomeRoots.remove(wv)
         if (expected != null) {
             logStackNav(tabId, expected, wv)
@@ -676,6 +706,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
     fun reload() {
         if (swProbe.deferNavigation()) return
         val wv = activeWebView ?: return
+        loadDiagnostics.clearUi("reload")
         pendingHomeRoots.remove(wv)
         SessionLog.log("WEB_RELOAD", jsonObject("url" to (AppState.currentUrl ?: "")))
         wv.reload()
@@ -696,6 +727,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
         if (popupLab.closeWindow(null)) return true
         val tabId = manager.activeTabId ?: return false
         val wv = live[tabId] ?: return false
+        loadDiagnostics.clearUi("back")
         pendingHomeRoots.remove(wv)
         val expected = manager.back(tabId)?.currentUrl
         if (expected != null) {
@@ -940,6 +972,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
     private inner class HarnessWebViewClient : WebViewClient() {
 
         override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+            loadDiagnostics.started(view, url)
             AppState.currentUrl = url
             SessionLog.log("PAGE_STARTED", jsonObject("url" to url, "tabId" to viewToTab[view]))
             super.onPageStarted(view, url, favicon)
@@ -957,11 +990,13 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
         }
 
         override fun onPageCommitVisible(view: WebView, url: String) {
+            loadDiagnostics.committed(view, url)
             commitHomeRoot(view, url)
             super.onPageCommitVisible(view, url)
         }
 
         override fun onPageFinished(view: WebView, url: String) {
+            loadDiagnostics.finished(view, url)
             commitHomeRoot(view, url)
             popupLab.pageFinished(view, url)
             swProbe.pageFinished(view, url)
@@ -986,7 +1021,8 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
             request: WebResourceRequest,
             error: WebResourceError,
         ) {
-            if (request.isForMainFrame) {
+            if (PageLoadRules.networkError(request.isForMainFrame)) {
+                loadDiagnostics.error(view, request.url.toString(), "NET_${error.errorCode}")
                 SessionLog.log(
                     "RECEIVED_ERROR",
                     jsonObject(
@@ -1000,12 +1036,31 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
             super.onReceivedError(view, request, error)
         }
 
+        override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
+            if (request.isForMainFrame) {
+                SessionLog.log("MAIN_FRAME_HTTP_ERROR", jsonObject("url" to request.url.toString(), "status" to response.statusCode))
+                if (PageLoadRules.httpError(true, response.statusCode)) loadDiagnostics.error(view, request.url.toString(), "HTTP_${response.statusCode}")
+            }
+            super.onReceivedHttpError(view, request, response)
+        }
+
+        override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
+            SessionLog.log("SSL_ERROR", jsonObject("url" to error.url, "code" to error.primaryError, "action" to "cancel"))
+            handler.cancel() // Never proceed/bypass certificate failures.
+            if (view.url == error.url) loadDiagnostics.error(view, error.url, "SSL_${error.primaryError}")
+        }
+
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             return request.isForMainFrame && (swProbe.deferNavigation() || popupLab.guard(view, request.url.toString()))
         }
 
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
             val url = request.url.toString()
+            if (url == LOCAL_ASSET_BASE + "m26/missing.html") return WebResourceResponse("text/html", "UTF-8", 404, "Not Found",
+                mapOf("Cache-Control" to "no-store"), ByteArrayInputStream(
+                    ("<!doctype html><html><head><meta http-equiv=\"Content-Security-Policy\" " +
+                        "content=\"default-src 'none'; img-src data:\"><link rel=\"icon\" href=\"data:,\">" +
+                        "<title>Local 404</title></head><body><h1>Local 404 content</h1></body></html>").toByteArray()))
             if (blocklist.matches(url)) {
                 val count = swProbe.mainBlocked.incrementAndGet()
                 SessionLog.log("WEBVIEW_TEST_BLOCKED", jsonObject("url" to url, "count" to count))

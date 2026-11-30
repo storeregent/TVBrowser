@@ -1,6 +1,7 @@
 package dev.tvbrowse.w0harness.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,6 +13,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -38,14 +43,37 @@ import dev.tvbrowse.w0harness.web.WebViewPool
 @Composable
 fun BrowserScreen(pool: WebViewPool, onNavigateBack: () -> Unit) {
     val hudFocusRequester = remember { FocusRequester() }
-    DisposableEffect(Unit) { onDispose { pool.cursorLab.setPageVisible(false) } }
+    val retryFocusRequester = remember { FocusRequester() }
+    val pageError = AppState.pageError
+    val loadCovered = AppState.homeLoadOverlay != null || (AppState.pendingHomeRoot && AppState.pendingUrl != null)
+    var returningFromError by remember { mutableStateOf(false) }
+    DisposableEffect(Unit) { onDispose {
+        pool.cursorLab.setPageVisible(false)
+        pool.loadDiagnostics.clearUi("browser_hidden")
+    } }
 
-    LaunchedEffect(AppState.hudVisible) {
-        pool.cursorLab.setPageVisible(!AppState.hudVisible)
-        if (AppState.hudVisible) {
+    // A single coordinator prevents HUD changes from stealing panel focus.
+    // Wait for the composition/AndroidView visibility update before requesting
+    // focus; a hidden-HUD Retry must not focus the covered WebView while loading.
+    LaunchedEffect(AppState.hudVisible, pageError, loadCovered, AppState.webViewError, AppState.crashGuardTripped) {
+        pool.cursorLab.setPageVisible(!AppState.hudVisible && pageError == null && !loadCovered)
+        withFrameNanos { }
+        if (pageError != null && !loadCovered && AppState.webViewError == null && !AppState.crashGuardTripped) {
+            retryFocusRequester.requestFocus()
+            returningFromError = true
+            SessionLog.log("MAIN_FRAME_ERROR_PANEL_FOCUS", jsonObject("target" to "Retry"))
+        } else if (AppState.hudVisible) {
             hudFocusRequester.requestFocus()
-        } else {
+            if (returningFromError && pageError == null) {
+                SessionLog.log("MAIN_FRAME_ERROR_PANEL_FOCUS", jsonObject("target" to "HUD Back"))
+                returningFromError = false
+            }
+        } else if (pageError == null && !loadCovered) {
             pool.focusPage()
+            if (returningFromError) {
+                SessionLog.log("MAIN_FRAME_ERROR_PANEL_FOCUS", jsonObject("target" to "WebView"))
+                returningFromError = false
+            }
         }
     }
 
@@ -115,10 +143,35 @@ fun BrowserScreen(pool: WebViewPool, onNavigateBack: () -> Unit) {
                         pool.loadUrl(pending, fromHome = homeRoot)
                     }
                 }
-                AndroidView(
-                    factory = { pool.browserContainer },
-                    modifier = Modifier.fillMaxWidth().weight(1f),
-                )
+                // pendingUrl is observable: cover on the FIRST Browser composition,
+                // before the effect can attach the old WebView or start the load.
+                val loadingUrl = if (AppState.pendingHomeRoot) AppState.pendingUrl else null
+                val coverUrl = loadingUrl ?: AppState.homeLoadOverlay?.url
+                Box(Modifier.fillMaxWidth().weight(1f)) {
+                    AndroidView(
+                        factory = { pool.browserContainer.apply {
+                            visibility = if (coverUrl != null || pageError != null) android.view.View.INVISIBLE else android.view.View.VISIBLE
+                        } },
+                        update = { it.visibility = if (coverUrl != null || pageError != null) android.view.View.INVISIBLE else android.view.View.VISIBLE },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    if (coverUrl != null) {
+                        Box(Modifier.fillMaxSize().background(HarnessColors.Background).padding(32.dp), contentAlignment = Alignment.Center) {
+                            Text("Loading ${dev.tvbrowse.w0harness.web.PageLoadRules.host(coverUrl)}…", color = HarnessColors.OnBackground, fontSize = 20.sp)
+                        }
+                    } else if (pageError != null) {
+                        Column(Modifier.fillMaxSize().background(HarnessColors.Background).padding(32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text("Page could not load", color = HarnessColors.OnBackground, fontSize = 20.sp)
+                            Text(pageError.url, color = HarnessColors.MutedText, fontSize = 14.sp)
+                            Text(pageError.code, color = HarnessColors.OnBackground)
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                TvButton(onClick = { pool.retryPageError() }, focusRequester = retryFocusRequester) { Text("Retry") }
+                                TvButton(onClick = { pool.errorHome() }) { Text("Home") }
+                                TvButton(onClick = { pool.loadDiagnostics.showPage() }) { Text("Show page") }
+                            }
+                        }
+                    }
+                }
             }
         }
     }

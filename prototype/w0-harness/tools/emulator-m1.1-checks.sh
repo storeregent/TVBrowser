@@ -37,6 +37,7 @@ check() { # check <id> <desc> <0|1>
 shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null || true; }
 
 dumpui() { # dumpui <name> — uiautomator dump can fail while an IME is up; rm the old file first and retry so we never pull a STALE dump
+  rm -f "$OUT/$1.xml"
   adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
   for _ in 1 2 3; do
     adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && break
@@ -113,17 +114,34 @@ wait_boot_or_app() { # wait until our UI text appears
   return 1
 }
 
-navigate_to_url_entry() { # from initial focus: UP -> button row, LEFT x4 -> Device Info, UP -> top row (URL entry or Go); fix left if we landed on Go
-  adb shell input keyevent 19; sleep 1
-  adb shell input keyevent 21; sleep 1
-  adb shell input keyevent 21; sleep 1
-  adb shell input keyevent 21; sleep 1
-  adb shell input keyevent 21; sleep 1
-  adb shell input keyevent 19; sleep 1.5
-  dumpui nav_probe
-  local L
-  L="$(focused_node "$OUT/nav_probe.xml")"; L="${L%%|*}"
-  if [ "$L" = "Go" ]; then adb shell input keyevent 21; sleep 1.5; fi
+navigate_to_url_entry() {
+  local label step key initial=0
+  # Never issue navigation from an unknown initial focus (late startup/restore).
+  for step in $(seq 1 12); do
+    dumpui nav_initial
+    label="$(focused_node "$OUT/nav_initial.xml")"; label="${label%%|*}"
+    if [ "$label" = "Example.com" ]; then initial=1; break; fi
+    sleep 1
+  done
+  if [ "$initial" != 1 ]; then
+    check "A3-navigation" "expected initial Example.com focus, got '$label'; refusing OK" 1
+    return 1
+  fi
+  for step in $(seq 1 16); do
+    case "$label" in
+      URL) return 0 ;;
+      Example.com|Device\ Info|Logs|Settings|Tests|Mark\ step) key=19 ;;
+      Go) key=21 ;;
+      *) check "A3-navigation" "unexpected focused node '$label'; refusing OK" 1; return 1 ;;
+    esac
+    adb shell input keyevent "$key"
+    sleep 0.5
+    dumpui "nav_step_$step"
+    label="$(focused_node "$OUT/nav_step_$step.xml")"; label="${label%%|*}"
+    note "   A3-navigation step $step key=$key verified focus='$label'"
+  done
+  check "A3-navigation" "URL unreachable in 16 verified steps (last '$label'); refusing OK" 1
+  return 1
 }
 
 fresh_launch() {
@@ -209,7 +227,7 @@ if [ "$COVERAGE_BAD" = "0" ]; then RC=0; else RC=1; fi; check "A2" "coverage: UR
 adb logcat -c >/dev/null 2>&1 || true
 fresh_launch || true
 sleep 2
-navigate_to_url_entry
+navigate_to_url_entry || exit 1
 dumpui a3_before_ok
 adb shell input keyevent 23 >/dev/null 2>&1 || true   # OK -> edit mode
 sleep 2
@@ -235,7 +253,7 @@ check "A3" "IME Done commits and loads the URL (LOAD_URL in log)" $?
 adb logcat -c >/dev/null 2>&1 || true
 fresh_launch || true
 sleep 2
-navigate_to_url_entry
+navigate_to_url_entry || exit 1
 adb shell input keyevent 23 >/dev/null 2>&1 || true   # OK -> edit mode + IME
 sleep 2
 adb shell input keyevent 4 >/dev/null 2>&1 || true    # BACK: closes IME (system) or exits edit (app)

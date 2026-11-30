@@ -7,7 +7,7 @@
     { "label": "MDN Web Docs", "url": "https://developer.mozilla.org/", "note": "Modern web platform features" },
     { "label": "BBC News", "url": "https://www.bbc.com/news", "note": "Media-heavy news site" },
     { "label": "P2 adblock reference (Turtlecute)", "url": "https://adblock.turtlecute.org", "note": "P2 reference run: harness is the plain-WebView baseline" },
-    { "label": "Big Buck Bunny - HTML5 video (CC BY 3.0)", "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4", "note": "P1 fullscreen/decoder: (c) Blender Foundation | Peach project, licence CC BY 3.0 (peach.blender.org); host: commondatastorage.googleapis.com (Google GTV sample bucket); ~10 min, loops" },
+    { "label": "Big Buck Bunny - HTML5 video (CC BY 3.0)", "url": "https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4", "note": "P1 fullscreen/decoder: (c) Blender Foundation | Peach project, licence CC BY 3.0 (peach.blender.org); host: archive.org (Internet Archive); ~10 min, loops" },
     { "label": "Local data URL", "url": "data:text/html,<title>w0</title><h1>Local data URL</h1><p>Rendered offline, no network request.</p>", "note": "Offline rendering check" }
   ]
 }

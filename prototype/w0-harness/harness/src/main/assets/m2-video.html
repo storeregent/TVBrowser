@@ -3,8 +3,8 @@
   W0 harness M2 fullscreen VIDEO page (P1 / FR-14, F5). Served locally from the
   appassets.androidplatform.net/assets/ origin (WebViewAssetLoader).
   Video: Big Buck Bunny (c) Blender Foundation | Peach project, CC BY 3.0
-  (https://peach.blender.org); hosted by the Google GTV sample bucket
-  (commondatastorage.googleapis.com). preload="none": this bundled page fetches
+  (https://peach.blender.org); hosted by Internet Archive
+  (archive.org). preload="none": this bundled page fetches
   NOTHING until the tester presses Play (zero harness-initiated traffic).
   The Fullscreen button is the FIRST focusable element (same pattern as
   m2-fullscreen.html) so D-pad focus + OK calls video.requestFullscreen()
@@ -26,7 +26,7 @@
   <button id="fsbtn">Go fullscreen</button>
   <p>Big Buck Bunny (c) Blender Foundation | Peach, CC BY 3.0 — press Play to stream.</p>
   <video id="v"
-         src="https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4"
+         src="https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4"
          controls loop preload="none"></video>
   <script>
     document.getElementById("fsbtn").addEventListener("click", function () {
