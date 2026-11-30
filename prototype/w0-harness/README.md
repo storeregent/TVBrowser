@@ -1047,7 +1047,7 @@ Five pure JVM cases cover precedence, redirects, repeat requests and blank tabs.
   blocking predicate. The existing playback advisory remains LAST and advisory.
 
 CI builds an immutable-main `28848eb` control APK with ONLY the identical slow
-response/asset fixture and passive actual FULLSCREEN_FOCUS diagnostic (no
+response/asset fixture and passive actual FULLSCREEN_FOCUS/DOM-focus diagnostics (no
 navigation/focus/key fix). `prepare-m28-baseline.py` creates this in RUNNER_TEMP
 from git archive; it does not change the working checkout or branch. Before
 installing the fixed APK, both real remote gates run independently on that
@@ -1059,3 +1059,11 @@ not a host simulation or claim that main had the new fixture before the task.
 
 All previous blocking suites and summary thresholds remain unchanged. New gates
 precede them. No physical-device fix/playback/performance claim is made.
+
+M2.8 remote setup refinement: native WebView/virtual-child focus is checked in a
+fresh UI dump and the inert clip wrapper passively logs `focusin` active-element
+IDs. Only verified `fsbtn` focus may receive OK. This avoids relying on a
+provider-specific accessibility text label for HTML buttons. The same passive
+listener is copied into the baseline control; it never calls focus/click/play.
+Control setup errors include diagnostic tails in annotations and cannot count
+as either requested FAIL-FIRST assertion.

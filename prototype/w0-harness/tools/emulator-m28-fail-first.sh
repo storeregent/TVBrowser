@@ -14,7 +14,7 @@ for mode in a b; do
   case "$mode" in a) assertion=a ;; b) assertion=focus ;; esac
   grep -q "M28_${assertion^^}_ASSERT_FAIL" "$OUT/$mode/$assertion-assertion.txt" || {
     echo "::error::M28 baseline $mode failed setup, not expected assertion"
-    tail -c 1800 "$OUT/$mode-driver.txt"; exit 1;
+    echo "::error::M28 baseline details $(tail -c 3500 "$OUT/$mode-driver.txt" | tr '\n' ' ')"; exit 1;
   }
   echo "::notice::M28 baseline $mode FAIL-FIRST confirmed at shared assertion, rc=$rc"
 done

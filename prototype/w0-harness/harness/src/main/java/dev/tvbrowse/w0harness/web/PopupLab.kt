@@ -153,6 +153,7 @@ class PopupLab(private val pool: WebViewPool, private val settings: SettingsStor
                     prompt(url) { allow ->
                         if (allow && contexts.containsKey(view)) {
                             context.origins.add(origin)
+                            AppState.requestedUrl = url
                             view.loadUrl(url)
                         } else if (!allow) closeWindow(view)
                     }

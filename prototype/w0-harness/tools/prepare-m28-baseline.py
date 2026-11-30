@@ -24,6 +24,13 @@ p.write_text(s)
 asset=Path('harness/src/main/assets/m28/slow.html')
 (dest/asset).parent.mkdir(parents=True,exist_ok=True)
 (dest/asset).write_bytes((root/asset).read_bytes())
+# Passive DOM focus logging is identical on control/fixed; no focus mutation.
+video=Path('harness/src/main/assets/m27/video-local.html')
+source=(root/video).read_text()
+listener=source.split('// Passive focus evidence only:',1)[1].split("document.getElementById('play').addEventListener",1)[0]
+p=dest/video
+s=p.read_text().replace("document.getElementById('play').addEventListener",'// Passive focus evidence only:'+listener+"document.getElementById('play').addEventListener",1)
+p.write_text(s)
 p=dest/r/'BrowserActivityBase.kt';s=p.read_text()
 needle='                fullscreenOverlay.requestFocus()'
 assert s.count(needle)==1

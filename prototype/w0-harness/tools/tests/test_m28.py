@@ -46,6 +46,9 @@ class M28Tests(unittest.TestCase):
             self.assertNotIn('AppState.requestedUrl',pool)
             self.assertIn('Thread.sleep(8000)',pool)
             self.assertIn('"inCustom" to view.hasFocus()',activity)
+            video=(Path(temp)/'harness/src/main/assets/m27/video-local.html').read_text()
+            self.assertIn('M28_PAGE_FOCUS',video)
+            self.assertNotIn('.focus()',video)
 
     def test_wiring_remote_assertions_and_no_gate_relaxation(self):
         pool=(K/'web/WebViewPool.kt').read_text()

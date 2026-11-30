@@ -16,7 +16,7 @@ cleanup() {
   else
     echo "- [ ] **FAIL** M2.8 $MODE remote gate" > "$OUT/SUMMARY.md"
     echo "::error::M2.8 $MODE gate failed"
-    tail -c 1800 "$OUT/remote.txt" 2>/dev/null || true
+    echo "::error::M28 remote-tail $(tail -c 1800 "$OUT/remote.txt" 2>/dev/null | tr '\n' ' ')"
   fi
   exit "$rc"
 }
@@ -70,18 +70,37 @@ if [ "$MODE" = b ] || [ "$MODE" = both ]; then
   url_from_home 'https://appassets.androidplatform.net/assets/m27/video-local.html'
   wait_log '"event":"PAGE_FINISHED".*m27/video-local.html'
   key 82 # Menu hides HUD, focusing actual page (cursor OFF after clear)
-  # Verify fresh accessibility focus; move only on known page targets.
+  # Verify native page focus AND passive DOM focus, rather than guessing how
+  # virtual HTML buttons are labelled by a particular uiautomator provider.
   for attempt in $(seq 1 8); do
     dump_ui
-    label="$(focused)"; label="${label%%|*}"
-    echo "fullscreen-button attempt=$attempt focus=$label" >> "$OUT/remote.txt"
+    label="$(python3 - "$OUT/navigation.txt" <<'PYFOCUS'
+import json,sys
+focus=''
+for line in open(sys.argv[1]):
+    try:
+        row=json.loads(line[line.index('{'):]);message=row.get('data',{}).get('message','')
+        if message.startswith('M28_PAGE_FOCUS '):focus=json.loads(message.split(' ',1)[1])['id']
+    except (ValueError,KeyError):pass
+print(focus)
+PYFOCUS
+)"
+    echo "fullscreen-button attempt=$attempt DOM-focus=$label" >> "$OUT/remote.txt"
     case "$label" in
-      'Go fullscreen') break ;;
-      'Play local clip') key 21 ;;
+      fsbtn) break ;;
+      play) key 21 ;;
       *) key 20 ;;
     esac
   done
-  ok 'Go fullscreen'
+  [ "$label" = fsbtn ] || { echo "::error::M28 no verified fullscreen button focus: $label"; exit 1; }
+  python3 - "$OUT/ui.xml" <<'PY'
+import sys,xml.etree.ElementTree as E
+def page_focus(node, in_page=False):
+    in_page=in_page or node.get('class')=='android.webkit.WebView'
+    return (in_page and node.get('focused')=='true') or any(page_focus(c,in_page) for c in node)
+assert page_focus(E.parse(sys.argv[1]).getroot()), 'native focus is not on page'
+PY
+  key 23 # native page focus + passive fsbtn evidence verified above
   wait_log FULLSCREEN_SHOW
   # Wait for the view's posted focus log, not a decoder/media event.
   sleep .3
@@ -98,6 +117,9 @@ if [ "$MODE" = b ] || [ "$MODE" = both ]; then
   dump_ui
   python3 - "$OUT/ui.xml" <<'PY'
 import sys,xml.etree.ElementTree as E
-assert any(n.get('focused')=='true' and n.get('class')=='android.webkit.WebView' for n in E.parse(sys.argv[1]).iter('node')), 'page did not regain focus'
+def page_focus(node, in_page=False):
+    in_page=in_page or node.get('class')=='android.webkit.WebView'
+    return (in_page and node.get('focused')=='true') or any(page_focus(c,in_page) for c in node)
+assert page_focus(E.parse(sys.argv[1]).getroot()), 'page did not regain focus'
 PY
 fi

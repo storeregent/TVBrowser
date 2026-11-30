@@ -550,7 +550,10 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
         savedBundles.remove(id)
         manager.closeTab(id)
         SessionLog.log("TAB_CLOSED", jsonObject("tabId" to id, "tabs" to manager.tabCount))
-        manager.activeTabId?.let { rebuildTab(it, reason = "after_close") }
+        manager.activeTabId?.let { rebuildTab(it, reason = "after_close") } ?: run {
+            AppState.requestedUrl = null
+            AppState.currentUrl = null
+        }
         persistTabState("tab_closed")
     }
 
@@ -801,6 +804,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
             return
         }
         SessionLog.log("CRASH_TRIGGER", jsonObject("method" to "chrome_crash", "tabId" to manager.activeTabId))
+        AppState.requestedUrl = "chrome://crash"
         wv.loadUrl("chrome://crash")
     }
 
