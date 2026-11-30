@@ -29,6 +29,8 @@ import dev.tvbrowse.w0harness.util.jsonObject
  *    log writer synchronously (bounded wait) before delegating (D-4).
  */
 class HarnessApplication : Application() {
+    val webViewTimers = dev.tvbrowse.w0harness.web.WebViewTimers()
+
 
     private val lifecycleWatcher = object : ActivityLifecycleCallbacks {
         private var startedCount = 0

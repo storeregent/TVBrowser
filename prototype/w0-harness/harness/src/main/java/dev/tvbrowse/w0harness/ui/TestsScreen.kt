@@ -50,7 +50,8 @@ private val ENTRIES = listOf(
     TestEntry("Switch to tab 1", "P3 — TAB_SWITCH latency (§5.3)", "M2", 14),
     TestEntry("Standby mode: prewarm / MRU / none", "T-05 — cycles the setting, live set follows", "M2", 15),
     TestEntry("Fullscreen test page (local)", "P1 fullscreen part — onShowCustomView container (D-gap-09)", "M2", 16),
-    TestEntry("P1 fullscreen video (bundled page)", "CC BY 3.0; press Play to stream, no preload", "M2.6", 18),
+    TestEntry("P1 fullscreen video (local clip)", "25 s synthetic H.264 + AAC-LC, no network", "M2.7", 19),
+    TestEntry("P1 video (network)", "CC BY 3.0; press Play to stream, no preload", "M2.6", 18),
     TestEntry("Offer session restore", "T-12 — shows the Restore-session dialog on Home", "M2", 17),
     TestEntry("Popup policy 1 / 2 / 3", "P8 — cycle transient / evict standby / transport-free tab", "M3a", 20),
     TestEntry("Popup: same origin", "Recent OK → allow", "M3a", 21, "same"),
@@ -166,6 +167,7 @@ private fun onTestEntry(entry: TestEntry, pool: WebViewPool, settings: SettingsS
             pool.loadUrl(WebViewPool.LOCAL_ASSET_BASE + "m2-fullscreen.html")
         }
         18 -> pool.openP1Video()
+        19 -> pool.openP1Video(local = true)
         20 -> { pool.setPopupPolicy(settings.popupPolicy() % 3 + 1); AppState.actionResult = "Popup policy ${settings.popupPolicy()}" }
         21 -> pool.openPopupScenario(entry.argument)
         22 -> pool.popupLab.closeWindow(null)

@@ -69,7 +69,10 @@ abstract class BrowserActivityBase : ComponentActivity() {
 
     // ------------------------------------------------------------------ lifecycle
 
+    private val activityInstance = java.util.UUID.randomUUID().toString()
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        SessionLog.log("WEBVIEW_PROCESS", jsonObject("pid" to android.os.Process.myPid(), "activityInstance" to activityInstance))
         SessionLog.log(
             "ACTIVITY_CREATE",
             jsonObject(
@@ -112,6 +115,11 @@ abstract class BrowserActivityBase : ComponentActivity() {
         }
         pool.destroyAll("activity_destroyed")
         super.onDestroy()
+    }
+
+    override fun onPause() {
+        pool.onActivityPaused()
+        super.onPause()
     }
 
     /** D-4: flush the async log writer when the app goes to the background. */

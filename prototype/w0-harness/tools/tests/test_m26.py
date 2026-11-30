@@ -18,7 +18,7 @@ class M26Test(unittest.TestCase):
         self.assertIn(url, (ROOT/'harness/src/main/assets/test-urls.json').read_text())
         self.assertIn('controls loop preload="none"', page)
         self.assertIn('CC BY 3.0', page)
-        self.assertIn('P1 fullscreen video (bundled page)', (KOTLIN/'ui/TestsScreen.kt').read_text())
+        self.assertIn('P1 video (network)', (KOTLIN/'ui/TestsScreen.kt').read_text())
         workflow = (ROOT/'../../.github/workflows/w0-harness.yml').resolve().read_text()
         self.assertIn('continue-on-error: true\n        run: python3 -B tools/check-video-source.py', workflow)
         self.assertIn('tools/emulator-m26-checks.sh dev.tvbrowse.w0harness acceptance-out-m26) || exit 1', workflow)

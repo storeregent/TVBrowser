@@ -54,6 +54,9 @@ import dev.tvbrowse.w0harness.util.jsonObject
  * network (brief §1.5).
  */
 class WebViewPool(private val activity: Activity, private val settings: SettingsStore) {
+    private val timers = (activity.application as dev.tvbrowse.w0harness.HarnessApplication).webViewTimers
+    private val timerActivity = System.identityHashCode(activity)
+
 
     /** The single container exposed to Compose. Outlives screen navigation. */
     val hostContainer: FrameLayout = FrameLayout(activity)
@@ -148,6 +151,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
 
     internal fun labLiveCount(): Int = live.size + (if (prewarm != null) 1 else 0) + popupLab.extraCount
     internal fun labCreateView(): WebView = WebView(activity).also {
+        timers.created(it, "labCreateView")
         configure(it)
         it.settings.setSupportMultipleWindows(true)
     }
@@ -155,6 +159,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
         detach(view)
         view.stopLoading()
         runCatching { view.clearHistory() }
+        timers.destroyed(view)
         view.destroy()
     }
     internal fun labShow(view: WebView) {
@@ -275,6 +280,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
         val durationMs = SystemClock.uptimeMillis() - start
         val isFirst = AppState.firstWebViewConstructorMs == null
         if (isFirst) AppState.firstWebViewConstructorMs = durationMs
+        timers.created(created, "createWebView")
         configure(created)
         popupLab.registerNewTab(created)
         live[tabId] = created
@@ -317,6 +323,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
         val wv = runCatching {
             @SuppressLint("SetJavaScriptEnabled")
             WebView(activity).apply {
+                timers.created(this, "ensurePrewarm")
                 configure(this)
             }
         }.getOrNull() ?: return
@@ -335,6 +342,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
     private fun destroyPrewarm(reason: String) {
         prewarm?.let { wv ->
             SessionLog.log("WEBVIEW_PREWARM_DESTROY", jsonObject("reason" to reason))
+            timers.destroyed(wv)
             runCatching { wv.destroy() }
         }
         prewarm = null
@@ -427,6 +435,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
             }
         }
         runCatching { wv.clearHistory() }
+        timers.destroyed(wv)
         runCatching { wv.destroy() }
         SessionLog.log(
             "WEBVIEW_DESTROY",
@@ -659,14 +668,14 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
         loadDiagnostics.clearUi("home_button")
         AppState.screen = Screen.Home
     }
-    fun openP1Video() {
+    fun openP1Video(local: Boolean = false) {
         if (swProbe.deferNavigation()) return
         loadDiagnostics.clearUi("video_lab")
         popupLab.end()
-        leaveOfflineLab() // preload=none: network only after explicit Play.
+        if (!local) leaveOfflineLab() // network wrapper fetches only on Play.
         ensureCreated()
         AppState.pendingUrl = null
-        loadUrl(LOCAL_ASSET_BASE + "m2-video.html")
+        loadUrl(LOCAL_ASSET_BASE + if (local) "m27/video-local.html" else "m2-video.html")
         AppState.screen = Screen.Browser
     }
 
@@ -945,26 +954,19 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
 
     // ---------------------------------------------------------------- activity timers (§5.3, C-15)
 
-    /** Background: global pauseTimers + cookie flush (never per-standby, C-15). */
+    fun onActivityPaused() { timers.notResumed(timerActivity) }
+
+    /** Timer intent survives this pool and all of its WebView handles. */
     fun onActivityStopped() {
         cursorLab.setPageVisible(false)
-        SessionLog.log("WEBVIEW_TIMERS_PAUSED", jsonObject("reason" to "activity stopped"))
-        runCatching {
-            for (wv in live.values) wv.pauseTimers()
-            prewarm?.pauseTimers()
-            CookieManager.getInstance().flush()
-        }
+        timers.pause(timerActivity, "activity_stopped")
+        runCatching { CookieManager.getInstance().flush() }
         persistTabState("activity_stopped")
     }
 
-    /** Foreground: resumeTimers is global. */
     fun onActivityResumed() {
         cursorLab.setPageVisible(AppState.screen == Screen.Browser && !AppState.hudVisible)
-        runCatching {
-            for (wv in live.values) wv.resumeTimers()
-            prewarm?.resumeTimers()
-        }
-        SessionLog.log("WEBVIEW_TIMERS_RESUMED", jsonObject("reason" to "activity resumed"))
+        timers.resume(timerActivity, "activity_resumed")
     }
 
     // ---------------------------------------------------------------- clients
