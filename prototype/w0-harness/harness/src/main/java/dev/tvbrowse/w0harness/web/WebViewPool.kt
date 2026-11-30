@@ -954,6 +954,8 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
 
     // ---------------------------------------------------------------- activity timers (§5.3, C-15)
 
+    fun onActivityPaused() { timers.notResumed(timerActivity) }
+
     /** Timer intent survives this pool and all of its WebView handles. */
     fun onActivityStopped() {
         cursorLab.setPageVisible(false)

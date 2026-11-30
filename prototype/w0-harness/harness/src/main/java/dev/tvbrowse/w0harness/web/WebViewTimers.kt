@@ -28,6 +28,11 @@ class WebViewTimers {
         if (action == null) log(WebViewTimerState.Action.RESUME, false, via)
         else apply(action, via)
     }
+    fun notResumed(activity: Int) {
+        uiThread()
+        resumedActivities.remove(activity)
+        if (resumedActivities.isEmpty()) state.notResumed()
+    }
     fun pause(activity: Int, via: String) {
         uiThread()
         resumedActivities.remove(activity)

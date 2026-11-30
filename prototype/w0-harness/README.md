@@ -927,7 +927,8 @@ assignment's confirmed same-process device trace (R1), not a per-view assumption
 valid WebView handles and keeps a pure `WebViewTimerState`. Empty-pool resume is
 pending until creation in `createWebView`, `ensurePrewarm`, or the popup lab.
 Only a successful native call acknowledges an effect. A background creation
-cannot resume timers. Activity identities prevent a late old Activity stop from
+cannot resume timers. onPause marks a handle owner non-resumed before onStop,
+so even a deferred resume cannot run during that lifecycle gap. Activity identities prevent a late old Activity stop from
 pausing a newer resumed Activity. No AppState timer flag, Activity reference, UA
 or blocklist change. `WEBVIEW_TIMERS {action,applied,via,liveInstances,paused}`
 reports pending/no-op/failed calls as applied=false. `WEBVIEW_PROCESS` identifies

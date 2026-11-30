@@ -37,8 +37,16 @@ timeout 20 adb shell am force-stop "$PKG"
 timeout 20 adb shell pm clear "$PKG" > "$OUT/clear.txt"
 timeout 20 adb logcat -c
 timeout 20 adb shell am start -n "$PKG/dev.tvbrowse.w0harness.EntryActivity" > "$OUT/launch.txt"
-PID1="$(timeout 20 adb shell pidof "$PKG" | tr -d '\r')"
-[ -n "$PID1" ]
+# am start may return before Zygote has published the new PID. This bounded
+# startup wait is only for the FIRST launch, never a relaunch/PID replacement.
+PID1=''
+for attempt in $(seq 1 60); do
+  PID1="$(timeout 20 adb shell pidof "$PKG" | tr -d '\r' || true)"
+  [ -z "$PID1" ] || break
+  echo "waiting for first launch PID attempt=$attempt" >> "$OUT/launch.txt"
+  sleep 0.2
+done
+[ -n "$PID1" ] || { echo '::error::M27 first launch has no PID'; exit 1; }
 adb logcat --pid="$PID1" -v time -s W0H:I '*:S' > "$OUT/navigation.txt" 2>&1 &
 LOG_PID=$!
 wait_count '"event":"COLD_START_FIRST_FRAME"' 1

@@ -49,6 +49,13 @@ class WebViewTimerStateTest {
         assertTrue(s.paused); assertEquals(RESUME, s.created())
         s.applied(RESUME); assertFalse(s.paused)
     }
+    @Test fun onPauseBeforeOnStopCannotApplyDeferredResume() {
+        val s = WebViewTimerState()
+        s.resume(0); s.notResumed()
+        assertNull(s.created())
+        assertEquals(RESUME, s.resume(1)); s.applied(RESUME)
+        assertFalse(s.paused)
+    }
     @Test fun initialResumeWithoutViewsAppliesOnceToFirstCreatedView() {
         val s = WebViewTimerState()
         assertNull(s.resume(0)); assertEquals(RESUME, s.created())

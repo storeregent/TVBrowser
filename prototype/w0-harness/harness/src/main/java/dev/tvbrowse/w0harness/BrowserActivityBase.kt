@@ -117,6 +117,11 @@ abstract class BrowserActivityBase : ComponentActivity() {
         super.onDestroy()
     }
 
+    override fun onPause() {
+        pool.onActivityPaused()
+        super.onPause()
+    }
+
     /** D-4: flush the async log writer when the app goes to the background. */
     override fun onStop() {
         okPress = null

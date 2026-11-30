@@ -23,6 +23,8 @@ class WebViewTimerState {
         pending = Action.RESUME
         return pending.takeIf { live > 0 }
     }
+    // onPause precedes onStop: do not fulfill a deferred resume in that gap.
+    fun notResumed() { resumed = false }
     fun created(): Action? = when {
         resumed && pending == Action.RESUME -> Action.RESUME
         !resumed && pending == Action.PAUSE -> Action.PAUSE
