@@ -15,11 +15,13 @@ object AppState {
     var popupPrompt by mutableStateOf<String?>(null)
     var screen by mutableStateOf(Screen.Home)
     var hudVisible by mutableStateOf(true)
+    var requestedUrl by mutableStateOf<String?>(null)
     var currentUrl by mutableStateOf<String?>(null)
     var homeLoadOverlay by mutableStateOf<dev.tvbrowse.w0harness.web.PageLoadRules.Overlay?>(null)
     var pageError by mutableStateOf<dev.tvbrowse.w0harness.web.PageLoadRules.PageError?>(null)
     var pendingHomeRoot = false
     fun openFromHome(url: String) {
+        requestedUrl = url
         pendingHomeRoot = true
         pendingUrl = url
         screen = Screen.Browser

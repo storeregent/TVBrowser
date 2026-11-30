@@ -44,6 +44,13 @@ import dev.tvbrowse.w0harness.web.WebViewPool
 fun BrowserScreen(pool: WebViewPool, onNavigateBack: () -> Unit) {
     val hudFocusRequester = remember { FocusRequester() }
     val retryFocusRequester = remember { FocusRequester() }
+    DisposableEffect(pool) {
+        pool.restoreHudFocus = {
+            hudFocusRequester.requestFocus()
+            SessionLog.log("FULLSCREEN_RETURN_FOCUS", jsonObject("target" to "HUD Back", "hasFocus" to (pool.hostContainer.rootView.findFocus() != null)))
+        }
+        onDispose { pool.restoreHudFocus = null }
+    }
     val pageError = AppState.pageError
     val loadCovered = AppState.homeLoadOverlay != null || (AppState.pendingHomeRoot && AppState.pendingUrl != null)
     var returningFromError by remember { mutableStateOf(false) }
@@ -180,7 +187,7 @@ fun BrowserScreen(pool: WebViewPool, onNavigateBack: () -> Unit) {
 @Composable
 private fun HudBar(pool: WebViewPool, onNavigateBack: () -> Unit, focusRequester: FocusRequester) {
     // Reading the delegated state during composition subscribes to changes.
-    val currentUrl = AppState.currentUrl
+    val hudUrl = dev.tvbrowse.w0harness.web.HudUrlRules.display(AppState.pendingUrl ?: AppState.requestedUrl, AppState.currentUrl)
     Column(
         Modifier.fillMaxWidth().background(HarnessColors.HudBackground).padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -198,7 +205,7 @@ private fun HudBar(pool: WebViewPool, onNavigateBack: () -> Unit, focusRequester
             }) { Text("Hide (Menu)") }
         }
         Text(
-            currentUrl ?: "(no page loaded)",
+            hudUrl.text,
             fontSize = 13.sp,
             color = HarnessColors.MutedText,
             maxLines = 1,
