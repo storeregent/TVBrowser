@@ -39,6 +39,7 @@ wait_for '"event":"COLD_START_FIRST_FRAME"'
 hook -e w0h.action home_url -e w0h.value "$BASE/m25/example.html"
 wait_for '"event":"HOME_NAV_ROOT"'
 wait_for '"reason":"commit_visible"'
+wait_for '"event":"PAGE_FINISHED"'
 timeout 15 adb shell input keyevent 4
 wait_for '"event":"BACK_DISPATCH"'
 hook -e w0h.action home_url -e w0h.value "$BASE/m26/missing.html"
@@ -55,6 +56,14 @@ from pathlib import Path
 import sys
 import xml.etree.ElementTree as ET
 out = Path(sys.argv[1])
+def fail(exc_type, exc, tb):
+    import traceback
+    detail = ''.join(traceback.format_exception(exc_type, exc, tb)).replace('\n', ' | ')
+    print('::error::M2.6 assertion: ' + detail, flush=True)
+    for line in (out/'navigation.txt').read_text().splitlines():
+        if any(event in line for event in ('HOME_LOAD_OVERLAY', 'MAIN_FRAME_', 'LOAD_TIMING', 'NON_LOCAL_REQUEST', 'RECEIVED_ERROR')):
+            print('::notice::M2.6 diagnostic: ' + line, flush=True)
+sys.excepthook = fail
 texts = {n.get('text') for n in ET.parse(out/'panel.xml').iter('node')}
 for text in ('Page could not load', 'HTTP_404', 'Retry', 'Home', 'https://appassets.androidplatform.net/assets/m26/missing.html'):
     assert text in texts, (text, texts)
@@ -62,14 +71,14 @@ rows = []
 for line in (out/'navigation.txt').read_text().splitlines():
     try: rows.append(json.loads(line[line.index('{'):]))
     except (ValueError, json.JSONDecodeError): pass
-assert any(r['event'] == 'MAIN_FRAME_HTTP_ERROR' and r['data']['status'] == 404 for r in rows)
+assert any(r['event'] == 'MAIN_FRAME_HTTP_ERROR' and r['data']['status'] == 404 for r in rows), 'No main-frame HTTP 404 in parsed events'
 timing = [r['data'] for r in rows if r['event'] == 'LOAD_TIMING']
-assert timing and all(all(k in r for k in ('url','startedMs','commitMs','finishedMs')) for r in timing)
-assert any(r['commitMs'] is not None and r['finishedMs'] is not None for r in timing)
+assert timing and all(all(k in r for k in ('url','startedMs','commitMs','finishedMs')) for r in timing), ('Missing timing keys', timing)
+assert any(r['commitMs'] is not None and r['finishedMs'] is not None for r in timing), ('No completed timing', timing)
 overlays = [r['data'] for r in rows if r['event'] == 'HOME_LOAD_OVERLAY']
-assert sum(r['state'] == 'shown' for r in overlays) == 2
-assert any(r['state'] == 'hidden' and r['reason'] == 'commit_visible' for r in overlays)
-assert any(r['state'] == 'hidden' and r['reason'] == 'main_frame_error' for r in overlays)
-assert not any(r['event'] in ('NON_LOCAL_REQUEST', 'SW_PROBE_READY') for r in rows)
+assert sum(r['state'] == 'shown' for r in overlays) == 2, ('Expected two Home covers', overlays)
+assert any(r['state'] == 'hidden' and r['reason'] == 'commit_visible' for r in overlays), ('Missing commit-visible hide', overlays)
+assert any(r['state'] == 'hidden' and r['reason'] == 'main_frame_error' for r in overlays), ('Missing main-frame-error hide', overlays)
+assert not any(r['event'] in ('NON_LOCAL_REQUEST', 'SW_PROBE_READY') for r in rows), ('Unexpected network/lab event', rows)
 print('M2.6 emulator local 404 + overlay + timing assertions PASS')
 PY
