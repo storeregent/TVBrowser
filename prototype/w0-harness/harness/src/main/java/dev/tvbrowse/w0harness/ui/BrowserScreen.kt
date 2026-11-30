@@ -13,6 +13,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -39,17 +43,37 @@ import dev.tvbrowse.w0harness.web.WebViewPool
 @Composable
 fun BrowserScreen(pool: WebViewPool, onNavigateBack: () -> Unit) {
     val hudFocusRequester = remember { FocusRequester() }
+    val retryFocusRequester = remember { FocusRequester() }
+    val pageError = AppState.pageError
+    val loadCovered = AppState.homeLoadOverlay != null || (AppState.pendingHomeRoot && AppState.pendingUrl != null)
+    var returningFromError by remember { mutableStateOf(false) }
     DisposableEffect(Unit) { onDispose {
         pool.cursorLab.setPageVisible(false)
         pool.loadDiagnostics.clearUi("browser_hidden")
     } }
 
-    LaunchedEffect(AppState.hudVisible) {
-        pool.cursorLab.setPageVisible(!AppState.hudVisible)
-        if (AppState.hudVisible) {
+    // A single coordinator prevents HUD changes from stealing panel focus.
+    // Wait for the composition/AndroidView visibility update before requesting
+    // focus; a hidden-HUD Retry must not focus the covered WebView while loading.
+    LaunchedEffect(AppState.hudVisible, pageError, loadCovered, AppState.webViewError, AppState.crashGuardTripped) {
+        pool.cursorLab.setPageVisible(!AppState.hudVisible && pageError == null && !loadCovered)
+        withFrameNanos { }
+        if (pageError != null && !loadCovered && AppState.webViewError == null && !AppState.crashGuardTripped) {
+            retryFocusRequester.requestFocus()
+            returningFromError = true
+            SessionLog.log("MAIN_FRAME_ERROR_PANEL_FOCUS", jsonObject("target" to "Retry"))
+        } else if (AppState.hudVisible) {
             hudFocusRequester.requestFocus()
-        } else {
+            if (returningFromError && pageError == null) {
+                SessionLog.log("MAIN_FRAME_ERROR_PANEL_FOCUS", jsonObject("target" to "HUD Back"))
+                returningFromError = false
+            }
+        } else if (pageError == null && !loadCovered) {
             pool.focusPage()
+            if (returningFromError) {
+                SessionLog.log("MAIN_FRAME_ERROR_PANEL_FOCUS", jsonObject("target" to "WebView"))
+                returningFromError = false
+            }
         }
     }
 
@@ -123,7 +147,6 @@ fun BrowserScreen(pool: WebViewPool, onNavigateBack: () -> Unit) {
                 // before the effect can attach the old WebView or start the load.
                 val loadingUrl = if (AppState.pendingHomeRoot) AppState.pendingUrl else null
                 val coverUrl = loadingUrl ?: AppState.homeLoadOverlay?.url
-                val pageError = AppState.pageError
                 Box(Modifier.fillMaxWidth().weight(1f)) {
                     AndroidView(
                         factory = { pool.browserContainer.apply {
@@ -142,7 +165,7 @@ fun BrowserScreen(pool: WebViewPool, onNavigateBack: () -> Unit) {
                             Text(pageError.url, color = HarnessColors.MutedText, fontSize = 14.sp)
                             Text(pageError.code, color = HarnessColors.OnBackground)
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                TvButton(onClick = { pool.retryPageError() }) { Text("Retry") }
+                                TvButton(onClick = { pool.retryPageError() }, focusRequester = retryFocusRequester) { Text("Retry") }
                                 TvButton(onClick = { pool.errorHome() }) { Text("Home") }
                                 TvButton(onClick = { pool.loadDiagnostics.showPage() }) { Text("Show page") }
                             }

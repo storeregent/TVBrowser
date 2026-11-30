@@ -11,7 +11,7 @@ cleanup() {
   local rc=$?
   if [ -n "$PID" ]; then kill "$PID" 2>/dev/null || true; wait "$PID" 2>/dev/null || true; fi
   if [ "$rc" = 0 ]; then
-    echo '- [x] M2.6 local emulator: Home overlay, HTTP 404 panel, URL/code/Retry/Home, main-frame logs and timing' > "$OUT/SUMMARY.md"
+    echo '- [x] M2.6 local emulator: Home overlay, HTTP 404 panel, URL/code/Retry/Home, main-frame logs/timing, remote Retry/Show page and focus return' > "$OUT/SUMMARY.md"
     echo '::notice::M2.6 local emulator PASS: 404 error panel + Home overlay + timing (not physical evidence)'
   else
     echo '- [ ] **FAIL** M2.6 local emulator error/overlay acceptance' > "$OUT/SUMMARY.md"
@@ -103,19 +103,56 @@ assert not any(r['event'] in ('NON_LOCAL_REQUEST', 'SW_PROBE_READY') for r in ro
 print('M2.6 emulator local 404 + overlay + timing assertions PASS')
 PY
 
-# Exercise the real Show page button (UI coordinates from verified fresh XML,
-# not a bypass hook), then require the dismissal log and revealed WebView.
-read -r X Y < <(python3 - "$OUT/panel.xml" <<'PYCOORD'
-import re
+# All activations below use fresh verified D-pad focus + OK, never touch or
+# an adb click bypass. Read descendants for merged Compose button semantics.
+focused_label() {
+  python3 - "$OUT/panel.xml" <<'PYFOCUS'
 import sys
 import xml.etree.ElementTree as ET
-node = next(n for n in ET.parse(sys.argv[1]).iter('node') if n.get('text') == 'Show page')
-x1,y1,x2,y2 = map(int, re.findall(r'\d+', node.get('bounds')))
-print((x1+x2)//2, (y1+y2)//2)
-PYCOORD
-)
+nodes = list(ET.parse(sys.argv[1]).iter('node'))
+node = next((n for n in nodes if n.get('focused') == 'true'), None)
+if node is None:
+    print('<none>')
+else:
+    labels = [(n.get('text') or n.get('content-desc') or '').strip() for n in node.iter('node')]
+    print(node.get('class') if node.get('class') == 'android.webkit.WebView' else next((s for s in labels if s), node.get('class', '<unlabelled>')))
+PYFOCUS
+}
+verify_focus() {
+  local expected="$1" label attempt
+  for attempt in 1 2 3 4; do
+    dump_panel
+    label="$(focused_label)"
+    echo "focus expected='$expected' actual='$label'" >> "$OUT/focus.txt"
+    if [ "$label" = "$expected" ]; then return 0; fi
+    sleep 0.3
+  done
+  echo "::error::M2.6.2 expected focus '$expected', got '$label'; refusing activation"
+  return 1
+}
+press_ok() { verify_focus "$1" || return 1; timeout 45 adb shell input keyevent 23; }
+step_right() { timeout 45 adb shell input keyevent 22; verify_focus "$1"; }
+wait_count() {
+  local pattern="$1" count="$2" deadline=$((SECONDS + 30))
+  until [ "$(grep -c "$pattern" "$OUT/navigation.txt" || true)" -ge "$count" ]; do
+    if (( SECONDS >= deadline )); then echo "::error::M2.6.2 missing $pattern x$count"; return 1; fi
+    sleep 0.2
+  done
+}
+# Retry must be focused automatically, and real OK must start another Home
+# overlay and return the 404 panel, not just produce a successful adb command.
+verify_focus Retry
+cp "$OUT/panel.xml" "$OUT/panel-before-retry.xml"
+press_ok Retry
+wait_count '"state":"shown"' 3
+wait_count '"event":"MAIN_FRAME_ERROR_PANEL"' 2
+verify_focus Retry
+cp "$OUT/panel.xml" "$OUT/panel-after-retry.xml"
+grep -q 'HTTP_404' "$OUT/panel-after-retry.xml"
+step_right Home
+step_right 'Show page'
 cp "$OUT/panel.xml" "$OUT/panel-before-dismiss.xml"
-timeout 45 adb shell input tap "$X" "$Y"
+press_ok 'Show page'
 wait_for '"event":"MAIN_FRAME_ERROR_PANEL_DISMISSED"'
 dump_panel
 mv "$OUT/panel.xml" "$OUT/page-after-dismiss.xml"
@@ -128,3 +165,40 @@ assert not any(n.get('text') == 'Page could not load' for n in nodes), 'error pa
 assert any(n.get('class') == 'android.webkit.WebView' for n in nodes), 'WebView not revealed by Show page'
 print('::notice::M2.6.1 emulator Show page: panel dismissed, WebView revealed')
 PYREVEAL
+
+# HUD-visible dismissal returns to Back, never to a removed panel button.
+verify_focus Back
+# Exercise the hidden-HUD path too: reload via verified HUD focus, then Menu
+# must leave Retry focused despite the HUD being absent.
+step_right Fwd
+step_right Reload
+press_ok Reload
+wait_count '"event":"MAIN_FRAME_ERROR_PANEL"' 3
+verify_focus Retry
+timeout 45 adb shell input keyevent 82
+verify_focus Retry
+cp "$OUT/panel.xml" "$OUT/panel-hidden-hud.xml"
+step_right Home
+step_right 'Show page'
+press_ok 'Show page'
+wait_count '"event":"MAIN_FRAME_ERROR_PANEL_DISMISSED"' 2
+verify_focus android.webkit.WebView
+cp "$OUT/panel.xml" "$OUT/page-hidden-hud-revealed.xml"
+python3 - "$OUT/navigation.txt" "$OUT/page-hidden-hud-revealed.xml" <<'PYFINAL'
+import json
+import sys
+import xml.etree.ElementTree as ET
+rows=[]
+for line in open(sys.argv[1]):
+    try: rows.append(json.loads(line[line.index('{'):]))
+    except ValueError: pass
+focus=[r['data']['target'] for r in rows if r['event']=='MAIN_FRAME_ERROR_PANEL_FOCUS']
+assert all(t in focus for t in ('Retry','HUD Back','WebView')), focus
+assert sum(r['event']=='HOME_LOAD_OVERLAY' and r['data']['state']=='shown' for r in rows)==3
+assert sum(r['event']=='MAIN_FRAME_ERROR_PANEL_DISMISSED' for r in rows)==2
+assert not any(r['event'] in ('NON_LOCAL_REQUEST','SW_PROBE_READY') for r in rows)
+nodes=list(ET.parse(sys.argv[2]).iter('node'))
+assert not any(n.get('text')=='Page could not load' for n in nodes)
+assert any(n.get('class')=='android.webkit.WebView' and n.get('focused')=='true' for n in nodes)
+print('::notice::M2.6.2 emulator PASS: verified Retry + OK reload, Show page + OK, focus returns to HUD Back and hidden-HUD WebView')
+PYFINAL

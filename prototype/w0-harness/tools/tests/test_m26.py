@@ -54,6 +54,33 @@ class M26Test(unittest.TestCase):
         self.assertNotIn('gtv-videos-bucket', assets + readme)
         self.assertNotIn('Google GTV sample bucket', assets + readme)
 
+    def test_panel_focus_and_remote_activation_reject_wrong_focus(self):
+        browser = (KOTLIN/'ui/BrowserScreen.kt').read_text()
+        self.assertIn('focusRequester = retryFocusRequester', browser)
+        self.assertIn('LaunchedEffect(AppState.hudVisible, pageError, loadCovered', browser)
+        self.assertIn('MAIN_FRAME_ERROR_PANEL_FOCUS', browser)
+        self.assertIn('pageError == null && !loadCovered', browser)
+        script = (ROOT/'tools/emulator-m26-checks.sh').read_text()
+        self.assertNotIn('input tap', script)
+        self.assertIn('press_ok Retry', script)
+        self.assertIn("step_right 'Show page'", script)
+        helpers = script.split('focused_label()')[1].split('# Retry must be focused')[0]
+        for actual in ('Retry', 'Home'):
+            with tempfile.TemporaryDirectory() as tmp:
+                source = f'''set -euo pipefail
+OUT={tmp}
+sleep() {{ :; }}
+adb() {{ echo "$*" >> "$OUT/keys"; }}
+timeout() {{ shift; "$@"; }}
+dump_panel() {{ printf '%s' '<hierarchy><node focused="true" text="{actual}" class="android.widget.Button"/></hierarchy>' > "$OUT/panel.xml"; }}
+focused_label(){helpers}
+press_ok Retry
+'''
+                result = subprocess.run(['bash', '-c', source], capture_output=True, text=True)
+                keys = Path(tmp)/'keys'
+                self.assertEqual(result.returncode, 0 if actual == 'Retry' else 1, result.stderr)
+                self.assertEqual(keys.exists() and 'keyevent 23' in keys.read_text(), actual == 'Retry')
+
     def test_navigation_positive_and_unreachable_controls(self):
         script = (ROOT/'tools/emulator-m1.1-checks.sh').read_text()
         helper = script.split('navigate_to_url_entry()')[1].split('\nfresh_launch()')[0]
