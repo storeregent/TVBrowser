@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# M2.6 blocking OFFLINE emulator-only main-frame 404 + Home overlay evidence.
+set -euo pipefail
+PKG="${1:-dev.tvbrowse.w0harness}"
+OUT="${2:-acceptance-out-m26}"
+BASE=https://appassets.androidplatform.net/assets
+mkdir -p "$OUT"
+PID=""
+cleanup() {
+  local rc=$?
+  if [ -n "$PID" ]; then kill "$PID" 2>/dev/null || true; wait "$PID" 2>/dev/null || true; fi
+  if [ "$rc" = 0 ]; then
+    echo '- [x] M2.6 local emulator: Home overlay, HTTP 404 panel, URL/code/Retry/Home, main-frame logs and timing' > "$OUT/SUMMARY.md"
+    echo '::notice::M2.6 local emulator PASS: 404 error panel + Home overlay + timing (not physical evidence)'
+  else
+    echo '- [ ] **FAIL** M2.6 local emulator error/overlay acceptance' > "$OUT/SUMMARY.md"
+    echo '::error::M2.6 local emulator error/overlay gate failed; see acceptance-out-m26'
+  fi
+  exit "$rc"
+}
+trap cleanup EXIT
+trap 'exit 143' TERM
+trap 'exit 130' INT
+hook() { timeout 15 adb shell am broadcast -a dev.tvbrowse.w0harness.ADB_HOOK -p "$PKG" "$@" >> "$OUT/hooks.txt"; }
+wait_for() {
+  local pattern="$1" deadline=$((SECONDS + 30))
+  until grep -q "$pattern" "$OUT/navigation.txt"; do
+    if (( SECONDS >= deadline )); then echo "::error::M2.6 missing $pattern"; return 1; fi
+    sleep 0.2
+  done
+}
+timeout 15 adb shell am force-stop "$PKG"
+timeout 15 adb shell pm clear "$PKG" > "$OUT/clear.txt"
+timeout 15 adb logcat -c
+adb logcat -v time -s W0H:I '*:S' > "$OUT/navigation.txt" 2>&1 &
+PID=$!
+timeout 15 adb shell am start -n "$PKG/dev.tvbrowse.w0harness.EntryActivity" >> "$OUT/hooks.txt"
+wait_for '"event":"COLD_START_FIRST_FRAME"'
+hook -e w0h.action home_url -e w0h.value "$BASE/m25/example.html"
+wait_for '"event":"HOME_NAV_ROOT"'
+wait_for '"reason":"commit_visible"'
+timeout 15 adb shell input keyevent 4
+wait_for '"event":"BACK_DISPATCH"'
+hook -e w0h.action home_url -e w0h.value "$BASE/m26/missing.html"
+wait_for '"event":"MAIN_FRAME_HTTP_ERROR"'
+wait_for '"event":"MAIN_FRAME_ERROR_PANEL"'
+wait_for '"reason":"main_frame_error"'
+sleep 2
+timeout 20 adb shell uiautomator dump /sdcard/m26.xml >> "$OUT/hooks.txt"
+timeout 15 adb pull /sdcard/m26.xml "$OUT/panel.xml" >> "$OUT/hooks.txt"
+timeout 15 adb exec-out screencap -p > "$OUT/panel.png"
+python3 - "$OUT" <<'PY'
+import json
+from pathlib import Path
+import sys
+import xml.etree.ElementTree as ET
+out = Path(sys.argv[1])
+texts = {n.get('text') for n in ET.parse(out/'panel.xml').iter('node')}
+for text in ('Page could not load', 'HTTP_404', 'Retry', 'Home', 'https://appassets.androidplatform.net/assets/m26/missing.html'):
+    assert text in texts, (text, texts)
+rows = []
+for line in (out/'navigation.txt').read_text().splitlines():
+    try: rows.append(json.loads(line[line.index('{'):]))
+    except (ValueError, json.JSONDecodeError): pass
+assert any(r['event'] == 'MAIN_FRAME_HTTP_ERROR' and r['data']['status'] == 404 for r in rows)
+timing = [r['data'] for r in rows if r['event'] == 'LOAD_TIMING']
+assert timing and all(all(k in r for k in ('url','startedMs','commitMs','finishedMs')) for r in timing)
+assert any(r['commitMs'] is not None and r['finishedMs'] is not None for r in timing)
+overlays = [r['data'] for r in rows if r['event'] == 'HOME_LOAD_OVERLAY']
+assert sum(r['state'] == 'shown' for r in overlays) == 2
+assert any(r['state'] == 'hidden' and r['reason'] == 'commit_visible' for r in overlays)
+assert any(r['state'] == 'hidden' and r['reason'] == 'main_frame_error' for r in overlays)
+assert not any(r['event'] in ('NON_LOCAL_REQUEST', 'SW_PROBE_READY') for r in rows)
+print('M2.6 emulator local 404 + overlay + timing assertions PASS')
+PY

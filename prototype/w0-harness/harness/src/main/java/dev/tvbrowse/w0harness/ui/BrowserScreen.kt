@@ -1,6 +1,7 @@
 package dev.tvbrowse.w0harness.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -38,7 +39,10 @@ import dev.tvbrowse.w0harness.web.WebViewPool
 @Composable
 fun BrowserScreen(pool: WebViewPool, onNavigateBack: () -> Unit) {
     val hudFocusRequester = remember { FocusRequester() }
-    DisposableEffect(Unit) { onDispose { pool.cursorLab.setPageVisible(false) } }
+    DisposableEffect(Unit) { onDispose {
+        pool.cursorLab.setPageVisible(false)
+        pool.loadDiagnostics.clearUi("browser_hidden")
+    } }
 
     LaunchedEffect(AppState.hudVisible) {
         pool.cursorLab.setPageVisible(!AppState.hudVisible)
@@ -115,10 +119,35 @@ fun BrowserScreen(pool: WebViewPool, onNavigateBack: () -> Unit) {
                         pool.loadUrl(pending, fromHome = homeRoot)
                     }
                 }
-                AndroidView(
-                    factory = { pool.browserContainer },
-                    modifier = Modifier.fillMaxWidth().weight(1f),
-                )
+                // pendingUrl is observable: cover on the FIRST Browser composition,
+                // before the effect can attach the old WebView or start the load.
+                val loadingUrl = if (AppState.pendingHomeRoot) AppState.pendingUrl else null
+                val coverUrl = loadingUrl ?: AppState.homeLoadOverlay?.url
+                val pageError = AppState.pageError
+                Box(Modifier.fillMaxWidth().weight(1f)) {
+                    AndroidView(
+                        factory = { pool.browserContainer.apply {
+                            visibility = if (coverUrl != null || pageError != null) android.view.View.INVISIBLE else android.view.View.VISIBLE
+                        } },
+                        update = { it.visibility = if (coverUrl != null || pageError != null) android.view.View.INVISIBLE else android.view.View.VISIBLE },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    if (coverUrl != null) {
+                        Box(Modifier.fillMaxSize().background(HarnessColors.Background).padding(32.dp), contentAlignment = Alignment.Center) {
+                            Text("Loading ${dev.tvbrowse.w0harness.web.PageLoadRules.host(coverUrl)}…", color = HarnessColors.OnBackground, fontSize = 20.sp)
+                        }
+                    } else if (pageError != null) {
+                        Column(Modifier.fillMaxSize().background(HarnessColors.Background).padding(32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text("Page could not load", color = HarnessColors.OnBackground, fontSize = 20.sp)
+                            Text(pageError.url, color = HarnessColors.MutedText, fontSize = 14.sp)
+                            Text(pageError.code, color = HarnessColors.OnBackground)
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                TvButton(onClick = { pool.retryPageError() }) { Text("Retry") }
+                                TvButton(onClick = { pool.errorHome() }) { Text("Home") }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
