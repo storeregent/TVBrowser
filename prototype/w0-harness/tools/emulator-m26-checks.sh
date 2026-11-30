@@ -55,7 +55,8 @@ sleep 2
 # UiAutomation can report a null/non-idle root during a Compose focus/layout
 # transition. As in the A-suite, require a FRESH successful dump, bounded retries;
 # never use an old XML or skip the panel assertions when a dump is unavailable.
-DUMP_OK=0
+dump_panel() {
+local DUMP_OK=0 attempt
 for attempt in 1 2 3; do
   rm -f "$OUT/panel.xml"
   timeout 45 adb shell rm -f /sdcard/m26.xml
@@ -65,7 +66,9 @@ for attempt in 1 2 3; do
   echo "::notice::M2.6 fresh UI dump attempt $attempt failed: $(tail -c 1200 "$OUT/hooks.txt" | tr '\n' ' ')"
   sleep 1
 done
-[ "$DUMP_OK" = 1 ] || { echo '::error::M2.6 no fresh UI dump after 3 attempts'; exit 1; }
+[ "$DUMP_OK" = 1 ] || { echo '::error::M2.6 no fresh UI dump after 3 attempts'; return 1; }
+}
+dump_panel
 timeout 45 adb exec-out screencap -p > "$OUT/panel.png"
 python3 - "$OUT" <<'PY'
 import json
@@ -82,7 +85,7 @@ def fail(exc_type, exc, tb):
             print('::notice::M2.6 diagnostic: ' + line, flush=True)
 sys.excepthook = fail
 texts = {n.get('text') for n in ET.parse(out/'panel.xml').iter('node')}
-for text in ('Page could not load', 'HTTP_404', 'Retry', 'Home', 'https://appassets.androidplatform.net/assets/m26/missing.html'):
+for text in ('Page could not load', 'HTTP_404', 'Retry', 'Home', 'Show page', 'https://appassets.androidplatform.net/assets/m26/missing.html'):
     assert text in texts, (text, texts)
 rows = []
 for line in (out/'navigation.txt').read_text().splitlines():
@@ -99,3 +102,29 @@ assert any(r['state'] == 'hidden' and r['reason'] == 'main_frame_error' for r in
 assert not any(r['event'] in ('NON_LOCAL_REQUEST', 'SW_PROBE_READY') for r in rows), ('Unexpected network/lab event', rows)
 print('M2.6 emulator local 404 + overlay + timing assertions PASS')
 PY
+
+# Exercise the real Show page button (UI coordinates from verified fresh XML,
+# not a bypass hook), then require the dismissal log and revealed WebView.
+read -r X Y < <(python3 - "$OUT/panel.xml" <<'PYCOORD'
+import re
+import sys
+import xml.etree.ElementTree as ET
+node = next(n for n in ET.parse(sys.argv[1]).iter('node') if n.get('text') == 'Show page')
+x1,y1,x2,y2 = map(int, re.findall(r'\d+', node.get('bounds')))
+print((x1+x2)//2, (y1+y2)//2)
+PYCOORD
+)
+cp "$OUT/panel.xml" "$OUT/panel-before-dismiss.xml"
+timeout 45 adb shell input tap "$X" "$Y"
+wait_for '"event":"MAIN_FRAME_ERROR_PANEL_DISMISSED"'
+dump_panel
+mv "$OUT/panel.xml" "$OUT/page-after-dismiss.xml"
+timeout 45 adb exec-out screencap -p > "$OUT/page-after-dismiss.png"
+python3 - "$OUT/page-after-dismiss.xml" <<'PYREVEAL'
+import sys
+import xml.etree.ElementTree as ET
+nodes = list(ET.parse(sys.argv[1]).iter('node'))
+assert not any(n.get('text') == 'Page could not load' for n in nodes), 'error panel still visible after Show page'
+assert any(n.get('class') == 'android.webkit.WebView' for n in nodes), 'WebView not revealed by Show page'
+print('::notice::M2.6.1 emulator Show page: panel dismissed, WebView revealed')
+PYREVEAL

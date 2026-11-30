@@ -34,6 +34,21 @@ class M26Test(unittest.TestCase):
         self.assertNotIn('handler.proceed(', ssl)
         self.assertIn('if (request.isForMainFrame)', pool.split('override fun onReceivedHttpError')[1].split('override fun onReceivedSslError')[0])
 
+    def test_latched_error_reducer_and_show_page_wiring(self):
+        diagnostics = (KOTLIN/'web/LoadDiagnostics.kt').read_text()
+        self.assertIn('private var failedUrl: String? = null', diagnostics)
+        self.assertIn('PageErrorReducer.reduce', diagnostics)
+        self.assertNotIn('AppState.pageError = null', diagnostics)
+        self.assertNotIn('var failed:', diagnostics)
+        self.assertIn('MAIN_FRAME_ERROR_PANEL_DISMISSED', diagnostics)
+        browser = (KOTLIN/'ui/BrowserScreen.kt').read_text()
+        self.assertIn('pool.loadDiagnostics.showPage()', browser)
+        self.assertIn('Text("Show page")', browser)
+        assets = (ROOT/'harness/src/main/assets/test-urls.json').read_text()
+        readme = (ROOT/'README.md').read_text()
+        self.assertNotIn('gtv-videos-bucket', assets + readme)
+        self.assertNotIn('Google GTV sample bucket', assets + readme)
+
     def test_navigation_positive_and_unreachable_controls(self):
         script = (ROOT/'tools/emulator-m1.1-checks.sh').read_text()
         helper = script.split('navigate_to_url_entry()')[1].split('\nfresh_launch()')[0]

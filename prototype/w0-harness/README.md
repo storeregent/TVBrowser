@@ -482,10 +482,9 @@ CI debug-signing so it installs next to the debug APK. The `.bench` APKs are
   `WebViewAssetLoader` — zero network traffic) that drives
   `requestFullscreen()` from a D-pad-reachable button.
 * **HTML5 video (P1/FR-14, F5):** `test-urls.json` gained
-  **Big Buck Bunny** — `https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4`
+  **Big Buck Bunny** — `https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4`
   — © Blender Foundation / Peach open movie, licensed **CC BY 3.0**
-  (peach.blender.org); **host:** the Google GTV sample bucket
-  (`commondatastorage.googleapis.com`); ~10 min and loopable via the player's
+  (peach.blender.org); **host:** Internet Archive (`archive.org`); ~10 min and loopable via the player's
   loop control. A second bundled wrapper page `assets/m2-video.html` embeds the
   same video with `preload="none"` (fetches nothing until the tester presses
   Play) plus a D-pad-reachable **Fullscreen** button

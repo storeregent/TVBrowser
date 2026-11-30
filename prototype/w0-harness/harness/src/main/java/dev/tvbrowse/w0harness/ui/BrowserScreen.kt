@@ -144,6 +144,7 @@ fun BrowserScreen(pool: WebViewPool, onNavigateBack: () -> Unit) {
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 TvButton(onClick = { pool.retryPageError() }) { Text("Retry") }
                                 TvButton(onClick = { pool.errorHome() }) { Text("Home") }
+                                TvButton(onClick = { pool.loadDiagnostics.showPage() }) { Text("Show page") }
                             }
                         }
                     }
