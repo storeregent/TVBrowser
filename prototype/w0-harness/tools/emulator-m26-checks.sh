@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # M2.6 blocking OFFLINE emulator-only main-frame 404 + Home overlay evidence.
 # Assertion failures are mirrored to annotations for restricted-network reviews.
-set -euo pipefail
+set -Eeuo pipefail
 PKG="${1:-dev.tvbrowse.w0harness}"
 OUT="${2:-acceptance-out-m26}"
 BASE=https://appassets.androidplatform.net/assets
@@ -16,13 +16,17 @@ cleanup() {
   else
     echo '- [ ] **FAIL** M2.6 local emulator error/overlay acceptance' > "$OUT/SUMMARY.md"
     echo '::error::M2.6 local emulator error/overlay gate failed; see acceptance-out-m26'
+    if [ -f "$OUT/navigation.txt" ]; then
+      while IFS= read -r line; do echo "::notice::M2.6 failure log: $line"; done < <(tail -n 30 "$OUT/navigation.txt")
+    fi
   fi
   exit "$rc"
 }
+trap 'rc=$?; echo "::error::M2.6 command failed rc=$rc line=$LINENO command=$BASH_COMMAND"' ERR
 trap cleanup EXIT
 trap 'exit 143' TERM
 trap 'exit 130' INT
-hook() { timeout 15 adb shell am broadcast -a dev.tvbrowse.w0harness.ADB_HOOK -p "$PKG" "$@" >> "$OUT/hooks.txt"; }
+hook() { timeout 45 adb shell am broadcast -a dev.tvbrowse.w0harness.ADB_HOOK -p "$PKG" "$@" >> "$OUT/hooks.txt"; }
 wait_for() {
   local pattern="$1" deadline=$((SECONDS + 30))
   until grep -q "$pattern" "$OUT/navigation.txt"; do
@@ -30,27 +34,39 @@ wait_for() {
     sleep 0.2
   done
 }
-timeout 15 adb shell am force-stop "$PKG"
-timeout 15 adb shell pm clear "$PKG" > "$OUT/clear.txt"
-timeout 15 adb logcat -c
+timeout 45 adb shell am force-stop "$PKG"
+timeout 45 adb shell pm clear "$PKG" > "$OUT/clear.txt"
+timeout 45 adb logcat -c
 adb logcat -v time -s W0H:I '*:S' > "$OUT/navigation.txt" 2>&1 &
 PID=$!
-timeout 15 adb shell am start -n "$PKG/dev.tvbrowse.w0harness.EntryActivity" >> "$OUT/hooks.txt"
+timeout 45 adb shell am start -n "$PKG/dev.tvbrowse.w0harness.EntryActivity" >> "$OUT/hooks.txt"
 wait_for '"event":"COLD_START_FIRST_FRAME"'
 hook -e w0h.action home_url -e w0h.value "$BASE/m25/example.html"
 wait_for '"event":"HOME_NAV_ROOT"'
 wait_for '"reason":"commit_visible"'
 wait_for '"event":"PAGE_FINISHED"'
-timeout 15 adb shell input keyevent 4
+timeout 45 adb shell input keyevent 4
 wait_for '"event":"BACK_DISPATCH"'
 hook -e w0h.action home_url -e w0h.value "$BASE/m26/missing.html"
 wait_for '"event":"MAIN_FRAME_HTTP_ERROR"'
 wait_for '"event":"MAIN_FRAME_ERROR_PANEL"'
 wait_for '"reason":"main_frame_error"'
 sleep 2
-timeout 20 adb shell uiautomator dump /sdcard/m26.xml >> "$OUT/hooks.txt"
-timeout 15 adb pull /sdcard/m26.xml "$OUT/panel.xml" >> "$OUT/hooks.txt"
-timeout 15 adb exec-out screencap -p > "$OUT/panel.png"
+# UiAutomation can report a null/non-idle root during a Compose focus/layout
+# transition. As in the A-suite, require a FRESH successful dump, bounded retries;
+# never use an old XML or skip the panel assertions when a dump is unavailable.
+DUMP_OK=0
+for attempt in 1 2 3; do
+  rm -f "$OUT/panel.xml"
+  timeout 45 adb shell rm -f /sdcard/m26.xml
+  if timeout 60 adb shell uiautomator dump /sdcard/m26.xml >> "$OUT/hooks.txt" 2>&1 &&
+      timeout 45 adb pull /sdcard/m26.xml "$OUT/panel.xml" >> "$OUT/hooks.txt" 2>&1 &&
+      [ -s "$OUT/panel.xml" ]; then DUMP_OK=1; break; fi
+  echo "::notice::M2.6 fresh UI dump attempt $attempt failed: $(tail -c 1200 "$OUT/hooks.txt" | tr '\n' ' ')"
+  sleep 1
+done
+[ "$DUMP_OK" = 1 ] || { echo '::error::M2.6 no fresh UI dump after 3 attempts'; exit 1; }
+timeout 45 adb exec-out screencap -p > "$OUT/panel.png"
 python3 - "$OUT" <<'PY'
 import json
 from pathlib import Path
