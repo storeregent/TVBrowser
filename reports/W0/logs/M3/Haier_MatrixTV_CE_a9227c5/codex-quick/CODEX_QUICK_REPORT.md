@@ -18,7 +18,7 @@
 
 ## Evidence and notes
 
-Evidence directory: `reports/W0/logs/M2/Haier_MatrixTV_CE_254b46d/`
+Evidence directory: `reports/W0/logs/M3/Haier_MatrixTV_CE_a9227c5/codex-quick/` (moved here by the Lead; the original upload pointed at the 254b46d folder in error)
 
 The current app log is in `w0logs-quick-a9227c5/`. It records page-finished events for the bundled MP4, Turtlecute, and YouTube URLs, along with fullscreen show/hide events. The video's external media URL reached `PAGE_FINISHED`; the player still did not advance from 0:00 in the observed UI.
 
