@@ -12,7 +12,7 @@ W0 has **4 tracks**. Only one has been worked so far.
 
 | Track | What it is | State |
 |---|---|---|
-| W0-2 technical spike (device) | Harness and device tests (P1–P8) | **About 75%.** The Codex run on `a9227c5` found R1: JS timers stay paused after an in-process relaunch, so P1 video, YouTube and Turtlecute fail. Fix = M2.7, then the device rerun |
+| W0-2 technical spike (device) | Harness and device tests (P1–P8) | **About 85%.** M2.7 fixed R1 (confirmed on the device). Local clip, YouTube and P2 (median 11%) are measured. Still open: P1 with counts, the Codex adb rows, and the cosmetic N4 (M2.8) |
 | W0-1 procure + recruit | Low-RAM device, testers, Play account, landing page | **Not started.** Only the Haier device exists |
 | W0-3 demand + teardown + policy | D-1 waitlist and interviews, TV Bro teardown, policy questions | **Not started.** The audit rated the market **RED**, so this is now the biggest risk |
 | W0-4 v1.3 | PRD/TECH_SPEC v1.3 from the results | Waits for the other tracks |
@@ -23,9 +23,9 @@ W0 has **4 tracks**. Only one has been worked so far.
 
 | # | Who | What | Output |
 |---|---|---|---|
-| A0 | Backup → Lead → Founder | **M2.7** (`prototype/handoffs/M2_7_ASSIGNMENT.md`): fix R1, bundled P1 clip, media logs. Lead review → founder merge | PR |
-| A1 | Founder (+ Codex) | On the M2.7 build, **fresh process**: send the missing numbers from the `a9227c5` run: **P1** (Locked x/10 and Unlocked x/3 video stops), **Turtlecute** % ×2, and whether YouTube/Turtlecute now load (any error code) | Short chat message |
-| A2 | Codex (adb) | Run `tools/run-m3.sh` + `tools/run-m2.sh` on `a9227c5`, benchmark APK included. Covers checklist §2, §4, §6, §8.1, §8.2, §8.4 (P3: 10 tabs, 30 min `meminfo`) and T-18 cold start. Upload to `reports/W0/logs/M3/Haier_MatrixTV_CE_a9227c5/` | Logs + zip |
+| A0 | Done | M2.7 merged (`28848eb`); founder results in `logs/M3/Haier_MatrixTV_CE_28848eb/FOUNDER_REPORT.md`. Optional **M2.8** (`prototype/handoffs/M2_8_ASSIGNMENT.md`): HUD URL fix N4 | — |
+| A1 | Founder (+ Codex for logs) | **P1 protocol:** Settings → cursor OFF; Locked variant; local clip fullscreen + playing; do not touch the remote for ≥5 min; then press **D-pad Right** (never Back/OK); write: fullscreen yes/no, playing yes/no, worked on first press yes/no. ×10 Locked, then ×3 Unlocked. Codex pulls the logs afterwards | Counts + log zip |
+| A2 | Codex (adb) | Run `tools/run-m3.sh` + `tools/run-m2.sh` on `28848eb` (or the M2.8 build), benchmark APK included. Covers checklist §2, §4, §6, §8.1, §8.2, §8.4 (P3: 10 tabs, 30 min `meminfo`) and T-18 cold start. Upload to `reports/W0/logs/M3/Haier_MatrixTV_CE_<sha>/` | Logs + zip |
 | A3 | Lead | **W0 technical final report**: each D-2 assumption (A-01/02/03/05/12/13/18/23/26) → PASS / FAIL / BLOCKED / NOT TESTED, with evidence and what changes in the TECH_SPEC | `reports/W0/W0_TECHNICAL_FINAL_REPORT.md` |
 | A4 | QA agent | Fill `docs/validation/validation-results.md` from A3 (QA-owned file) | PR |
 | A5 | Founder | **F-05 decision.** The Haier is 1.4 GB with a multiprocess WebView, so the low-RAM / single-process risk (R-02, NFR-01/06) **cannot be tested** on it. Buy or borrow a 1–2 GB Android TV / Google TV box, or accept the risk explicitly | Decision |
