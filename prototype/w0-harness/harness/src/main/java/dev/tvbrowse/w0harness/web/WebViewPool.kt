@@ -1057,7 +1057,10 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
             val url = request.url.toString()
             if (url == LOCAL_ASSET_BASE + "m26/missing.html") return WebResourceResponse("text/html", "UTF-8", 404, "Not Found",
-                mapOf("Cache-Control" to "no-store"), ByteArrayInputStream("<title>Local 404</title>".toByteArray()))
+                mapOf("Cache-Control" to "no-store"), ByteArrayInputStream(
+                    ("<!doctype html><html><head><meta http-equiv=\"Content-Security-Policy\" " +
+                        "content=\"default-src 'none'; img-src data:\"><link rel=\"icon\" href=\"data:,\">" +
+                        "<title>Local 404</title></head><body><h1>Local 404 content</h1></body></html>").toByteArray()))
             if (blocklist.matches(url)) {
                 val count = swProbe.mainBlocked.incrementAndGet()
                 SessionLog.log("WEBVIEW_TEST_BLOCKED", jsonObject("url" to url, "count" to count))

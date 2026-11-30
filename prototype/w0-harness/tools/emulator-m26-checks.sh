@@ -80,7 +80,7 @@ def fail(exc_type, exc, tb):
     import traceback
     detail = ''.join(traceback.format_exception(exc_type, exc, tb)).replace('\n', ' | ')
     print('::error::M2.6 assertion: ' + detail, flush=True)
-    for line in (out/'navigation.txt').read_text().splitlines():
+    for line in reversed((out/'navigation.txt').read_text().splitlines()):
         if any(event in line for event in ('HOME_LOAD_OVERLAY', 'MAIN_FRAME_', 'LOAD_TIMING', 'NON_LOCAL_REQUEST', 'RECEIVED_ERROR')):
             print('::notice::M2.6 diagnostic: ' + line, flush=True)
 sys.excepthook = fail
@@ -99,7 +99,7 @@ overlays = [r['data'] for r in rows if r['event'] == 'HOME_LOAD_OVERLAY']
 assert sum(r['state'] == 'shown' for r in overlays) == 2, ('Expected two Home covers', overlays)
 assert any(r['state'] == 'hidden' and r['reason'] == 'commit_visible' for r in overlays), ('Missing commit-visible hide', overlays)
 assert any(r['state'] == 'hidden' and r['reason'] == 'main_frame_error' for r in overlays), ('Missing main-frame-error hide', overlays)
-assert not any(r['event'] in ('NON_LOCAL_REQUEST', 'SW_PROBE_READY') for r in rows), ('Unexpected network/lab event', rows)
+assert not any(r['event'] in ('NON_LOCAL_REQUEST', 'SW_PROBE_READY') for r in rows), ('Unexpected network/lab event', [r for r in rows if r['event'] in ('NON_LOCAL_REQUEST', 'SW_PROBE_READY')])
 print('M2.6 emulator local 404 + overlay + timing assertions PASS')
 PY
 

@@ -41,6 +41,11 @@ class M26Test(unittest.TestCase):
         self.assertNotIn('AppState.pageError = null', diagnostics)
         self.assertNotIn('var failed:', diagnostics)
         self.assertIn('MAIN_FRAME_ERROR_PANEL_DISMISSED', diagnostics)
+        pool = (KOTLIN/'web/WebViewPool.kt').read_text()
+        fixture = pool.split('if (url == LOCAL_ASSET_BASE + "m26/missing.html")')[1].split('if (blocklist.matches(url))')[0]
+        self.assertIn("default-src 'none'; img-src data:", fixture)
+        self.assertIn('data:,', fixture)  # no implicit /favicon.ico request
+        self.assertIn('404, "Not Found"', fixture)
         browser = (KOTLIN/'ui/BrowserScreen.kt').read_text()
         self.assertIn('pool.loadDiagnostics.showPage()', browser)
         self.assertIn('Text("Show page")', browser)
