@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # M2.6 blocking OFFLINE emulator-only main-frame 404 + Home overlay evidence.
+# Assertion failures are mirrored to annotations for restricted-network reviews.
 set -euo pipefail
 PKG="${1:-dev.tvbrowse.w0harness}"
 OUT="${2:-acceptance-out-m26}"
