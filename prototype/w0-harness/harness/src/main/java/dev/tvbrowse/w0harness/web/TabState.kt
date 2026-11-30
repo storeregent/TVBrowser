@@ -31,6 +31,9 @@ data class TabState(
             copy(urlStack = urlStack.take(index + 1) + url, index = index + 1)
         }
 
+    /** An explicit Home load replaces only this tab's navigation root. */
+    fun homeRoot(url: String): TabState = copy(urlStack = listOf(url), index = 0, scrollY = 0, title = null)
+
     /** App-owned back; null when there is nothing behind the current entry. */
     fun back(): TabState? = if (index > 0) copy(index = index - 1) else null
 

@@ -201,7 +201,7 @@ Outputs land in `./m1-run-<timestamp>/`: `device-properties.txt`,
 
 | Control | Action |
 |---|---|
-| D-pad OK | Click focused item; **long-press OK (≥600 ms) toggles the HUD both ways**, with page or HUD-button focus; DPAD_CENTER / ENTER / NUMPAD_ENTER are equivalent |
+| D-pad OK | Click focused item; **long-press OK toggles the HUD once while held (first matching repeat ≥600 ms or flagged long press)**, with page or HUD-button focus; DPAD_CENTER / ENTER / NUMPAD_ENTER are equivalent |
 | **Menu key** | Toggles the HUD anywhere (some remotes map this to a gear/… key) |
 | **Blue (PROG_BLUE / keycode 186)** | Toggle cursor ↔ focus mode in Browser (Settings / Tests are alternatives if remote has no color key) |
 | D-pad Up/Down | Move focus (HUD buttons / page links, per WebView native focus navigation) |
@@ -214,15 +214,13 @@ Notes:
 * Plain text that does **not** parse as a URL is ignored — the harness never
   calls a search engine (zero-initiated-traffic rule). `example.com` becomes
   `https://example.com`.
-* M2.4 consumes held OK DOWN repeats and long-release UP before the WebView/
-  HUD receives them, so a held release does not click the focused button/link.
-  In Browser the initial DOWN is buffered: WebView HTML buttons may click on
-  Enter DOWN. Short release replays the original DOWN then UP; long release
-  discards the buffered DOWN. Outside Browser, short events pass through.
-  Menu behavior is unchanged.
-  `LONG_OK_DETECTED {durationMs,keyCode}` precedes each `HUD_TOGGLED` with
-  `trigger:"long_ok"`. The reducer requires a matching initial DOWN and a
-  ≥600 ms duration; a repeat/flag alone cannot manufacture a long press.
+* M2.5 acts on the first matching held DOWN at ≥600 ms or with
+  FLAG_LONG_PRESS, logs `LONG_OK_DETECTED {durationMs,keyCode,phase:"held"}`,
+  and consumes subsequent repeats + UP. Release does not toggle or click.
+  The initial Browser DOWN remains buffered (HTML buttons can click on Enter
+  DOWN); short UP replays DOWN/UP once, but a held toggle discards it. A stray
+  flag/repeat cannot toggle without a matching initial OK DOWN (23/66/160).
+  Menu and cursor short-OK behavior are unchanged. See §13 for the Home root fix.
 * Typing is easiest with a USB/Bluetooth keyboard, or from your computer:
   `adb shell input text 'example.com'`.
 
@@ -679,6 +677,8 @@ No physical-device results are implied by any of these emulator checks.
 
 ## 11. M2.4 — long-press OK toggle (0.3.1-m2.4)
 
+**Historical M2.4 behavior below is superseded by M2.5 §13 for held timing.**
+
 Founder finding: on the Haier physical remote, long OK showed the HUD once and
 then stopped working. The old handler only showed it when hidden, and only
 recognized DPAD_CENTER. The shared activity now uses the pure JVM-tested
@@ -850,3 +850,65 @@ the prior setting on EXIT; app long-OK threshold remains 600 ms.
 Host/static checks and pure JVM rules do not substitute for emulator results;
 none substitutes for physical Haier/other-device P7/T-08 validation.
 **Physical device and unsupported-provider runtime: NOT TESTED by the agent.**
+
+
+## 13. M2.5 — long OK while held + fresh Home navigation root (0.4.0-m2.5)
+
+Founder F1/F2 were recorded from the Haier remote in the Lead's manual findings
+report (not independently reproduced on physical hardware by this agent).
+
+**F1:** `LongOkPolicy` now toggles on the first matching repeat DOWN whose
+elapsed event duration is ≥600 ms **or** whose FLAG_LONG_PRESS is set, never on
+UP. The press retains a toggled bit, so later repeats and UP are consumed with
+no second toggle, keyboard replay, HUD activation or cursor injection. Matching
+initial DOWN and key/downTime are required; canceled/non-Browser streams cannot
+initiate a toggle. A long UP without a qualifying held repeat is consumed, not
+replayed into a page. Short presses remain buffered/replayed as before.
+`LONG_OK_DETECTED` now includes `phase:"held"`. The still-blocking M2.4 emulator
+check additionally requires DOWN → detection → HUD toggle → UP for each of the
+four holds, and rejects release-time toggles. Its 650ms shell timeout is still
+temporary/restored; the app threshold remains 600ms, with the explicit native
+long-press flag alternative. No timer or new remote mapping was introduced.
+
+**F2:** both Home typed Go and Home test-list selection mark the pending URL as
+an explicit Home navigation. When that load commits in its active tab, its
+WebView history and app-owned stack become a single new root, with scroll/title
+reset and old saveState bundle discarded. `HOME_NAV_ROOT {tabId,url,stackSize,index}`
+logs the commit. The commit-visible callback (page-finished fallback) checks the
+pending request against the current load's original URL so server redirects can
+settle at the new root, while unrelated/stale finishes cannot reset a later
+page. The marker is removed once committed: subsequent in-page links build
+history normally. Regular adb URL loads, explicit tab actions, restore,
+popup-lab and SW-lab loads **do not** set that Home-only marker. The SW cleanup
+navigation deferral remains in force.
+
+New diagnostic hook (same Home queue, only accepted while Home is visible):
+
+```bash
+adb shell am broadcast -a dev.tvbrowse.w0harness.ADB_HOOK -p dev.tvbrowse.w0harness \
+  -e w0h.action home_url -e w0h.value https://appassets.androidplatform.net/assets/m25/example.html
+```
+
+The blocking F2 emulator driver runs **offline stand-ins**, not real network
+requests to Example.com or Wikipedia:
+
+```bash
+tools/emulator-m25-checks.sh dev.tvbrowse.w0harness acceptance-out-m25
+```
+
+It clears the selected app's data (**pull prior logs first**), opens the local
+Example stand-in through the shared Home queue, presses Back to Home, opens the
+local Wikipedia portal through that queue, hides HUD and presses real OK on its
+focused English link. Three real Back presses must give portal → Home → activity
+exit. Native PAGE_FINISHED/STACK_NAV/BACK_DISPATCH and exactly two single-entry
+HOME_NAV_ROOT records must agree; any Example revisit, extra root at an in-page
+link, missing activity finish, nonlocal request or entry into a lab fails.
+SUMMARY, raw logs and a portal screenshot join the emulator artifact and job
+summary. This checks the navigation model, not live Wikipedia compatibility.
+Existing A/B/C and the upgraded M2.4 gates remain blocking; B8c/B8d stay advisory.
+
+**Physical remote/site retest: NOT TESTED by the agent.** Founder should verify
+hold-time HUD response (not release), one toggle per hold and no click in focus
+and cursor modes, Menu/short OK unchanged, then the actual Example.com → Home →
+Wikipedia → English → Back → portal → Back → Home → Back → exit sequence. Confirm
+Device Info shows `0.4.0-m2.5` (alt suffix where applicable) and the new build SHA.

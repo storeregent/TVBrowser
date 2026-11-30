@@ -37,6 +37,7 @@ enum class AdbAction {
     MARK_STEP,
     // M2 triggers (brief §5.3/§5.4)
     OPEN_TAB,
+    HOME_URL,
     SWITCH_TAB,
     CRASH_ACTIVE,
     TERMINATE_RENDERER,
@@ -109,6 +110,7 @@ object AdbExtras {
                 "export_all" -> AdbAction.EXPORT_ALL
                 "mark_step" -> AdbAction.MARK_STEP
                 "open_tab" -> AdbAction.OPEN_TAB
+                "home_url" -> AdbAction.HOME_URL
                 "switch_tab" -> AdbAction.SWITCH_TAB
                 "crash_active" -> AdbAction.CRASH_ACTIVE
                 "terminate_renderer" -> AdbAction.TERMINATE_RENDERER

@@ -350,6 +350,7 @@ abstract class BrowserActivityBase : ComponentActivity() {
                     "NAV_REQUEST",
                     jsonObject("source" to "adb", "requested" to raw, "normalized" to normalized),
                 )
+                AppState.pendingHomeRoot = false
                 AppState.pendingUrl = normalized
                 AppState.screen = Screen.Browser
             }
@@ -372,6 +373,13 @@ abstract class BrowserActivityBase : ComponentActivity() {
                     performExportAll()
                 }
                 // ---------------------------------------------------------------- M2 triggers (§5.3/§5.4)
+                // Same queue as Home typed/test-list selection; ordinary adb URL,
+                // tabs/restore and labs deliberately do NOT request a fresh root.
+                AdbAction.HOME_URL -> {
+                    val url = adb.value?.let { UrlNormalizer.normalize(it) }
+                    if (AppState.screen == Screen.Home && url != null) AppState.openFromHome(url)
+                    else SessionLog.log("ADB_HOOKS_IGNORED", jsonObject("reason" to "home_url_needs_Home_and_valid_URL_value"))
+                }
                 AdbAction.OPEN_TAB -> {
                     val normalized = adb.url?.let { UrlNormalizer.normalize(it) }
                     if (adb.url != null && normalized == null) {
@@ -518,7 +526,7 @@ abstract class BrowserActivityBase : ComponentActivity() {
             pool.popupLab.lastOkMs = android.os.SystemClock.elapsedRealtime()
         }
         val ok = LongOkPolicy.reduce(okPress, event.keyCode, event.action, event.repeatCount,
-            event.downTime, event.eventTime, AppState.screen == Screen.Browser, event.isCanceled)
+            event.downTime, event.eventTime, AppState.screen == Screen.Browser, event.isCanceled, event.isLongPress)
         okPress = ok.press
         when (ok.action) {
             LongOkPolicy.Action.BUFFER_DOWN -> {
@@ -541,9 +549,9 @@ abstract class BrowserActivityBase : ComponentActivity() {
             }
             LongOkPolicy.Action.TOGGLE_HUD -> {
                 pendingOkDown = null
-                SessionLog.log("LONG_OK_DETECTED", jsonObject("durationMs" to ok.durationMs, "keyCode" to event.keyCode))
+                SessionLog.log("LONG_OK_DETECTED", jsonObject("durationMs" to ok.durationMs, "keyCode" to event.keyCode, "phase" to "held"))
                 toggleHud("long_ok")
-                return true // Consume UP even with a HUD button focused: no click.
+                return true // Held DOWN toggled; remaining repeats and UP cannot click/replay.
             }
             LongOkPolicy.Action.PASS -> Unit
         }

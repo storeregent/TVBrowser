@@ -109,8 +109,10 @@ fun BrowserScreen(pool: WebViewPool, onNavigateBack: () -> Unit) {
                 // composed (singleTask onNewIntent from an adb hook): observe it.
                 LaunchedEffect(AppState.pendingUrl) {
                     AppState.pendingUrl?.let { pending ->
-                        pool.loadUrl(pending)
+                        val homeRoot = AppState.pendingHomeRoot
+                        AppState.pendingHomeRoot = false
                         AppState.pendingUrl = null
+                        pool.loadUrl(pending, fromHome = homeRoot)
                     }
                 }
                 AndroidView(
