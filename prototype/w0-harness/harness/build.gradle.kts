@@ -27,8 +27,8 @@ android {
         applicationId = "dev.tvbrowse.w0harness"
         minSdk = 26
         targetSdk = 36
-        versionCode = 11
-        versionName = "0.4.5-m2.9"
+        versionCode = 12
+        versionName = "0.4.6-m2.9.1"
     }
 
     flavorDimensions.add("mode")
@@ -92,6 +92,8 @@ android {
         // style issues from the release-like config; release builds are not produced.
         checkReleaseBuilds = false
     }
+
+    androidResources { noCompress += "mp4" } // openFd requires an uncompressed APK asset.
 
     buildFeatures {
         compose = true

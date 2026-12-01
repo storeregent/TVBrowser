@@ -66,21 +66,47 @@ action() {
   key "$code"
   python3 "$SCRIPT_DIR/check-m29.py" outcome "$OUT/navigation.txt" "$OUT/$name-before.json" "$assertion" | tee "$OUT/$name-outcome.txt"
 }
-timeout 30 adb shell am force-stop "$PKG"
-timeout 30 adb shell pm clear "$PKG" > "$OUT/clear.txt"
-timeout 20 adb logcat -c
-adb logcat -v time -s W0H:I '*:S' > "$OUT/navigation.txt" 2>&1 &
-LOG_PID=$!
-timeout 30 adb shell am start -n "$PKG/dev.tvbrowse.w0harness.EntryActivity" > "$OUT/launch.txt"
-wait_log COLD_START_FIRST_FRAME
-url_from_home 'https://appassets.androidplatform.net/assets/m27/video-local.html'
-wait_log '"event":"PAGE_FINISHED".*m27/video-local.html'
-key 82
-page_button play
-python3 "$SCRIPT_DIR/check-m29.py" ready "$OUT/navigation.txt" | tee "$OUT/ready.txt"
+setup_media() {
+  local attempt
+  # Only metadata setup can repeat, once. No fullscreen/action/outcome occurs here.
+  for attempt in 1 2; do
+    timeout 30 adb shell am force-stop "$PKG"
+    if [ -n "$LOG_PID" ]; then kill "$LOG_PID" 2>/dev/null || true; wait "$LOG_PID" 2>/dev/null || true; LOG_PID=''; fi
+    timeout 30 adb shell pm clear "$PKG" > "$OUT/clear-$attempt.txt"
+    timeout 20 adb logcat -c
+    adb logcat -v time -s W0H:I '*:S' > "$OUT/navigation.txt" 2>&1 &
+    LOG_PID=$!
+    timeout 30 adb shell am start -n "$PKG/dev.tvbrowse.w0harness.EntryActivity" > "$OUT/launch-$attempt.txt"
+    wait_log COLD_START_FIRST_FRAME
+    url_from_home 'https://appassets.androidplatform.net/assets/m27/video-local.html'
+    wait_log '"event":"PAGE_FINISHED".*m27/video-local.html'
+    key 82
+    page_button play
+    if python3 "$SCRIPT_DIR/check-m29.py" ready "$OUT/navigation.txt" > "$OUT/ready-$attempt.txt"; then
+      cp "$OUT/ready-$attempt.txt" "$OUT/ready.txt"
+      cat "$OUT/ready.txt"
+      return 0
+    fi
+    cp "$OUT/navigation.txt" "$OUT/setup-$attempt-navigation.txt"
+    if [ "$attempt" = 2 ]; then cat "$OUT/ready-$attempt.txt"; return 1; fi
+    python3 - "$OUT/setup-$attempt-navigation.txt" <<'PYRETRY' | tee "$OUT/setup-retry.txt"
+import json,sys
+rows=[]
+for line in open(sys.argv[1]):
+    try:
+        r=json.loads(line[line.index('{'):]);msg=r.get('data',{}).get('message','')
+        if msg.startswith(('M29_STATE ','M27_VIDEO ')):rows.append(msg)
+    except ValueError:pass
+print('::warning::M29_SETUP_RETRY '+json.dumps({'attempt':1,'reason':'metadata_not_ready_after_20s','mediaEvents':rows}))
+PYRETRY
+  done
+  return 1
+}
+setup_media
 page_button fsbtn
 wait_log FULLSCREEN_SHOW
 wait_log 'M29_STATE.*fullscreen\\":true'
+python3 "$SCRIPT_DIR/check-m291.py" seekable "$OUT/navigation.txt" | tee "$OUT/seekable.txt"
 action ok-first 23 toggle
 action ok-second 23 toggle
 # Explicit pause stabilizes seek measurement; real rewind keys put timeline in
@@ -109,6 +135,7 @@ action seek-left 21 left
 # result fields as well as the independently observed page state above.
 wait_log '"event":"FULLSCREEN_MEDIA".*"keyCode":21.*"action":"rewind"'
 python3 "$SCRIPT_DIR/check-m29.py" media "$OUT/navigation.txt" | tee "$OUT/media-results.txt"
+python3 "$SCRIPT_DIR/check-m291.py" final "$OUT/navigation.txt" | tee "$OUT/range-evidence.txt"
 key 4
 wait_log FULLSCREEN_HIDE
 wait_log FULLSCREEN_RETURN_FOCUS

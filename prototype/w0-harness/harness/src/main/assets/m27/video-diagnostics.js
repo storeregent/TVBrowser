@@ -28,13 +28,15 @@
 // M2.9 evidence only: observe state/focus, never change focus/playback/time.
 (function () {
   var v = document.getElementById('v');
-  function state() {
+  function state(event) {
     var fs = document.fullscreenElement || document.webkitFullscreenElement;
-    console.log('M29_STATE ' + JSON.stringify({paused:v.paused, currentTime:v.currentTime,
+    var seekable=[];for(var i=0;i<v.seekable.length;i++)seekable.push({start:v.seekable.start(i),end:v.seekable.end(i)});
+    console.log('M29_STATE ' + JSON.stringify({event:typeof event==='string'?event:(event&&event.type)||'sample',
+      networkState:v.networkState,seekable:seekable,paused:v.paused, currentTime:v.currentTime,
       duration:Number.isFinite(v.duration)?v.duration:null, readyState:v.readyState,
       fullscreen:!!fs, activeElement:document.activeElement?document.activeElement.id:null}));
   }
-  ['loadedmetadata','playing','pause','seeked'].forEach(function(e){v.addEventListener(e,state);});
+  ['loadstart','loadedmetadata','stalled','suspend','error','playing','pause','seeking','seeked'].forEach(function(e){v.addEventListener(e,state);});
   document.addEventListener('fullscreenchange',state);
   document.addEventListener('webkitfullscreenchange',state);
   document.addEventListener('focusin',state);

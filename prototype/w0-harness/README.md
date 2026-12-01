@@ -1207,3 +1207,47 @@ Historical M2.8 optional reproduction scripts must be paired with their pinned
 M2.8 gate/assets from c218104, not the M2.9 fallback fixture used by today's
 fixed-build native-delivery regression. Historical proof is already captured;
 there is no reason to rerun it as a permanent CI prerequisite.
+
+### M2.9.1 — local media byte ranges and bounded metadata setup
+
+Lead review [7311477144](https://github.com/storeregent/TVBrowser/pull/33#issuecomment-7311477144)
+authorizes this follow-up. Version **0.4.6-m2.9.1 / code 12**. The M2.9
+`1fe8288` push remains actual seek-failure evidence (6.840604s → 0 after Right),
+not proof of the root cause. Its PR run failed metadata setup. Do not replace
+or reinterpret the earlier fail-first.
+
+`LocalMediaServer` intercepts only local HTTPS `appassets.androidplatform.net/assets/**.mp4`
+after the existing blocklist/local-origin policy. It uses `AssetManager.openFd`
+and `AssetFileDescriptor.createInputStream` (asset-relative offset, descriptor
+closed with stream), then skips to the selected range and bounds every read/skip.
+`androidResources.noCompress += "mp4"` explicitly guarantees openFd support.
+No sockets, new origin, external request, JS bridge or playback action is added.
+
+The pure `MediaRange` parser implements single `bytes=a-b`, `bytes=a-`, `bytes=-n`:
+206 includes Content-Range/Content-Length/Accept-Ranges; no Range returns200
+with length/Accept-Ranges; malformed, multipart, overflowing, empty or
+unsatisfiable ranges return416 with `Content-Range: bytes */length` and empty
+body. End/suffix beyond EOF clamp to the asset. Missing/invalid assets return404.
+`MEDIA_RANGE {path,range,status,start,end,length,error}` records actual responses.
+Parser/header/bounded-stream JVM tests cover these boundaries and stream close.
+References: [RFC 9110 range requests](https://www.rfc-editor.org/rfc/rfc9110.html#name-range-requests),
+[Android AssetFileDescriptor source](https://github.com/aosp-mirror/platform_frameworks_base/blob/main/core/java/android/content/res/AssetFileDescriptor.java),
+[AndroidX default AssetsPathHandler source](https://github.com/androidx/androidx/blob/androidx-main/webkit/webkit/src/main/java/androidx/webkit/WebViewAssetLoader.java).
+
+Passive M29_STATE now includes seekable ranges, networkState and event name at
+fullscreen, seeking/seeked, loadstart/loadedmetadata/stalled/suspend/error,
+play/pause and periodic fullscreen samples. It never changes media/focus.
+`check-m291.py` adds proof of fullscreen seekable covering[0,25], actual206
+serving, and seek events; it prints compact evidence in CI notice annotations.
+All pre-existing M2.9 outcome assertions and M2.8 fallback checks are unchanged.
+
+Only readyState<1 after20s permits **one** metadata SETUP retry. The failed
+attempt navigation/media events are archived, `M29_SETUP_RETRY` includes media
+events, then force-stop/clear/re-navigation/verified Play repeats from Home.
+The second setup failure is terminal. Fullscreen/outcome actions run once,
+outside this loop; no outcome assertion is retried. Pure-host executable
+control-flow tests exercise ready-first, fail-then-ready, and fail-twice cases.
+The old blocking driver is unchanged and the M2.7 clip advisory stays last.
+
+M2.9.1 acceptance status and exact paired runs are maintained in PR33's §9 report;
+host/JVM/emulator evidence is never a physical-device or frame-decode PASS.

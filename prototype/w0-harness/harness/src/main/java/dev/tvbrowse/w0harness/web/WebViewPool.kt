@@ -1114,6 +1114,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
             val host = request.url.host?.lowercase()
             if (host in listOf(PopupRules.PRIMARY, PopupRules.SECONDARY)) {
                 if (!local) return emptyResponse("Local origin path not served")
+                LocalMediaServer.intercept(activity.assets, request)?.let { return it }
                 return (if (host == PopupRules.SECONDARY) secondAssetLoader else assetLoader)
                     .shouldInterceptRequest(request.url) ?: emptyResponse("Missing local asset")
             }
