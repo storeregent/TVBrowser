@@ -1,0 +1,26 @@
+M2.9 one-time real-emulator FAIL-FIRST (not a host model)
+Base app: 41f35e15cea0a0f4d3b7d05573a7cec4424ab749, M2.8 media-key routing unchanged.
+Gate-only/passive-observation commit: 983abff94445c09107eff11876660b776b65250b
+Workflow push: https://github.com/storeregent/TVBrowser/actions/runs/46611894750
+Emulator job: 142521213048
+Build/JVM: success. Emulator gate: failure as required at first OK OUTCOME.
+Only changes vs base at that commit: passive media state observations, shared
+outcome checker, verified-remote gate, workflow invocation/evidence collection.
+No browser media-key handler/focus/playback fix or test-only action hook.
+
+Exact check-run annotation (API retrieved):
+M29_OUTCOME_FAIL toggle before= {'paused': False, 'currentTime': 5.898798,
+'duration': 25, 'readyState': 4, 'fullscreen': True, 'activeElement': 'fsbtn'}
+after= {'paused': False, 'currentTime': 11.052075, 'duration': 25,
+'readyState': 4, 'fullscreen': True, 'activeElement': ''}
+M29 rc=1 line=67 command=tee "$OUT/$name-outcome.txt"
+
+This proves the actual remote Play -> metadata ready -> fullscreen -> OK path
+reached the outcome assertion: video remained unpaused while time advanced.
+It is not a missing-delivery-log or setup failure. It supports the outcome
+failure; the after activeElement differs, so do not claim DOM focus always
+remained on fsbtn throughout this emulator trial.
+
+No recurring baseline/control build/run is retained in CI. Final CI tests
+only the fixed APK. Local observations and current CI status are separate.
+No physical-device testing was performed by this agent.

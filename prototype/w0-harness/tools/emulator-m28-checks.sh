@@ -67,8 +67,9 @@ if [ "$MODE" = a ] || [ "$MODE" = both ]; then
 fi
 if [ "$MODE" = b ] || [ "$MODE" = both ]; then
   fresh_home
-  url_from_home 'https://appassets.androidplatform.net/assets/m27/video-local.html'
-  wait_log '"event":"PAGE_FINISHED".*m27/video-local.html'
+  # M2.9 owns video keys; preserve this native delivery contract on no-video fallback.
+  url_from_home 'https://appassets.androidplatform.net/assets/m29/fallback.html'
+  wait_log '"event":"PAGE_FINISHED".*m29/fallback.html'
   key 82 # Menu hides HUD, focusing actual page (cursor OFF after clear)
   # Verify native page focus AND passive DOM focus, rather than guessing how
   # virtual HTML buttons are labelled by a particular uiautomator provider.
@@ -107,12 +108,24 @@ PY
   python3 "$SCRIPT_DIR/check-m28.py" focus "$OUT/navigation.txt" | tee "$OUT/focus-assertion.txt"
   key 22
   key 23
+  wait_log '"event":"FULLSCREEN_KEY".*"keyCode":23.*"action":"UP"'
   # Chosen fullscreen hold policy: consume without HUD toggle or click replay.
   timeout 20 adb shell input keyevent --longpress 23
   key 4
   wait_log FULLSCREEN_HIDE
   wait_log FULLSCREEN_RETURN_FOCUS
   python3 "$SCRIPT_DIR/check-m28.py" keys "$OUT/navigation.txt" | tee "$OUT/keys-assertion.txt"
+  python3 - "$OUT/navigation.txt" <<'PY'
+import json,sys
+rows=[]
+for line in open(sys.argv[1]):
+    try: rows.append(json.loads(line[line.index('{'):]))
+    except ValueError:pass
+for code in (22,23):
+    assert any(r.get('event')=='FULLSCREEN_MEDIA' and r['data'].get('keyCode')==code and
+               r['data'].get('found') is False and r['data'].get('fallback') is True for r in rows), 'no truthful no-video fallback'
+PY
+
   # This path entered with hidden HUD; page must own focus again on Back.
   dump_ui
   python3 - "$OUT/ui.xml" <<'PY'

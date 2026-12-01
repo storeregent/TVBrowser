@@ -64,7 +64,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
     /** Fullscreen (custom view) host, implemented by the activity (§5.2 M2 part). */
     interface FullscreenHost {
         /** Attaches the custom view to the full-window overlay container. */
-        fun enterFullscreen(view: View, callback: WebChromeClient.CustomViewCallback)
+        fun enterFullscreen(owner: WebView, view: View, callback: WebChromeClient.CustomViewCallback)
 
         /** Hides the overlay when it is showing; returns whether it was. */
         fun exitFullscreen(): Boolean
@@ -312,7 +312,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
         }
         applySafeBrowsing(wv)
         wv.webViewClient = HarnessWebViewClient()
-        wv.webChromeClient = HarnessChromeClient()
+        wv.webChromeClient = HarnessChromeClient(wv)
     }
 
     /** Blank, detached, warm WebView for standby mode (a); never attached. */
@@ -1114,6 +1114,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
             val host = request.url.host?.lowercase()
             if (host in listOf(PopupRules.PRIMARY, PopupRules.SECONDARY)) {
                 if (!local) return emptyResponse("Local origin path not served")
+                LocalMediaServer.intercept(activity.assets, request)?.let { return it }
                 return (if (host == PopupRules.SECONDARY) secondAssetLoader else assetLoader)
                     .shouldInterceptRequest(request.url) ?: emptyResponse("Missing local asset")
             }
@@ -1127,7 +1128,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
 
     private fun emptyResponse(message: String) = WebResourceResponse("text/plain", "UTF-8", ByteArrayInputStream(message.toByteArray()))
 
-    private inner class HarnessChromeClient : WebChromeClient() {
+    private inner class HarnessChromeClient(private val owner: WebView) : WebChromeClient() {
         override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean =
             popupLab.createWindow(view, isUserGesture, resultMsg)
 
@@ -1158,7 +1159,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
                     "requestedFrom" to (AppState.currentUrl ?: ""),
                 ),
             )
-            fullscreenHost?.enterFullscreen(view, callback)
+            fullscreenHost?.enterFullscreen(owner, view, callback)
                 ?: run {
                     SessionLog.log("FULLSCREEN_HOST_MISSING", jsonObject())
                     runCatching { callback.onCustomViewHidden() }

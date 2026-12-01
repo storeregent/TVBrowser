@@ -229,6 +229,23 @@ jobs:
             (cd prototype/w0-harness && tools/ci-m3-checks.sh) || exit 1
             cd prototype/w0-harness && { timeout 900 tools/run-m2.sh dev.tvbrowse.w0harness "$PWD/acceptance-out-m2/run-m2"; R3=$?; timeout 900 tools/emulator-m1.1-checks.sh dev.tvbrowse.w0harness acceptance-out; R1=$?; timeout 900 tools/emulator-m2-checks.sh dev.tvbrowse.w0harness acceptance-out-m2; R2=$?; AF="$(grep -c '\*\*FAIL\*\*' acceptance-out/SUMMARY.md 2>/dev/null || true)"; AF="${AF:-1}"; AL="$(grep -c '^- \[' acceptance-out/SUMMARY.md 2>/dev/null || true)"; AL="${AL:-0}"; BF="$(grep -c '\*\*FAIL\*\*' acceptance-out-m2/SUMMARY.md 2>/dev/null || true)"; BF="${BF:-1}"; BL="$(grep -c '^- \[' acceptance-out-m2/SUMMARY.md 2>/dev/null || true)"; BL="${BL:-0}"; echo "::notice::m1.1-rc=$R1 m2-rc=$R2 run-m2-rc=$R3 m1.1-fails=$AF lines=$AL/18 m2-blocking-fails=$BF lines=$BL/20"; if [ "$AF" != "0" ] || [ "$AL" != "18" ] || [ "$BF" != "0" ] || [ "$BL" != "20" ]; then echo "::error::acceptance-summary-incomplete m1.1-fails=$AF lines=$AL/18 m2-blocking-fails=$BF lines=$BL/20"; exit 1; fi; [ "$R1" = "0" ] && [ "$R2" = "0" ] && [ "$R3" = "0" ] || { echo "::error::acceptance-driver-failed m1.1-rc=$R1 m2-rc=$R2 run-m2-rc=$R3"; exit 1; }; }
 
+      # Playback can wedge software rendering: run the new outcome gate AFTER
+      # all older blocking suites, on its own boot. This step is NOT advisory.
+      - name: M2.9 blocking fullscreen media OUTCOMES
+        timeout-minutes: 15
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: android-tv
+          arch: x86
+          profile: tv_1080p
+          avd-name: tv34
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-boot-timeout: 300
+          script: |
+            cd prototype/w0-harness && tools/emulator-m29-checks.sh dev.tvbrowse.w0harness acceptance-out-m29
+
       # android-emulator-runner terminates its emulator after each action. Reuse
       # the AVD, not the running process; media is deliberately a separate boot
       # after EVERY blocking suite. No blocking device action follows this step.
@@ -271,7 +288,7 @@ jobs:
       - name: Publish check summary
         if: always()
         run: |
-          for d in acceptance-out-m28 acceptance-out-m27 acceptance-out-m27-video acceptance-out-m26 acceptance-out-m25 acceptance-out-m24 acceptance-out acceptance-out-m2 acceptance-out-alt acceptance-out-m3/standard acceptance-out-m3/alt; do
+          for d in acceptance-out-m29 acceptance-out-m28 acceptance-out-m27 acceptance-out-m27-video acceptance-out-m26 acceptance-out-m25 acceptance-out-m24 acceptance-out acceptance-out-m2 acceptance-out-alt acceptance-out-m3/standard acceptance-out-m3/alt; do
             if [ -f "$d/SUMMARY.md" ]; then
               cat "$d/SUMMARY.md" >> "$GITHUB_STEP_SUMMARY"
             fi
@@ -285,6 +302,7 @@ jobs:
           retention-days: 30
           if-no-files-found: warn
           path: |
+            prototype/w0-harness/acceptance-out-m29/
             prototype/w0-harness/acceptance-out-m28/
             prototype/w0-harness/acceptance-out-m27/
             prototype/w0-harness/acceptance-out-m27-video/
