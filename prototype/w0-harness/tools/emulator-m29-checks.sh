@@ -105,6 +105,10 @@ PY
 done
 action seek-right 22 right
 action seek-left 21 left
+# Allow the browser promise/result callback to be logged, then verify native JS
+# result fields as well as the independently observed page state above.
+wait_log '"event":"FULLSCREEN_MEDIA".*"keyCode":21.*"action":"rewind"'
+python3 "$SCRIPT_DIR/check-m29.py" media "$OUT/navigation.txt" | tee "$OUT/media-results.txt"
 key 4
 wait_log FULLSCREEN_HIDE
 wait_log FULLSCREEN_RETURN_FOCUS

@@ -1100,3 +1100,110 @@ provider-specific accessibility text label for HTML buttons. The same passive
 listener is copied into the baseline control; it never calls focus/click/play.
 Control setup errors include diagnostic tails in annotations and cannot count
 as either requested FAIL-FIRST assertion.
+
+## M2.9: browser-owned fullscreen media actions (0.4.5-m2.9 / code 11)
+
+The assignment was not yet present on main at task start; it was read at docs
+PR32 head `f35e576d52f464673f3e8f03fbeb777f9048c2d4`, alongside the founder N5
+report. This implements the user's matching explicit M2.9 brief; docs PR32 is
+not merged/switched into this branch. Physical results in that report are
+historical, not evidence of this new build.
+
+### Sources read before the action implementation
+
+- [Android14 WebView.evaluateJavascript source/docs](https://github.com/aosp-mirror/platform_frameworks_base/blob/android-14.0.0_r1/core/java/android/webkit/WebView.java#L874-L894):
+  asynchronous evaluation in the displayed page; call and callback on UI thread.
+- [WHATWG Fullscreen spec source](https://github.com/whatwg/fullscreen/blob/main/fullscreen.bs),
+  [fullscreenElement](https://fullscreen.spec.whatwg.org/#dom-document-fullscreenelement):
+  identifies the fullscreen element, not the page's activeElement.
+- [WHATWG HTML media source](https://github.com/whatwg/html/blob/main/source),
+  [play](https://html.spec.whatwg.org/multipage/media.html#dom-media-play),
+  [currentTime](https://html.spec.whatwg.org/multipage/media.html#dom-media-currenttime),
+  [readyState](https://html.spec.whatwg.org/multipage/media.html#dom-media-readystate):
+  play can reject (NotAllowedError/NotSupportedError); pause changes paused;
+  setting currentTime seeks; HAVE_METADATA=1 provides duration, not proof of
+  decoded frames. Source sections were read through GitHub API, not guessed.
+- [Chromium FullScreenView](https://github.com/chromium/chromium/blob/main/android_webview/java/src/org/chromium/android_webview/FullScreenView.java):
+  existing native key dispatch continues into content. That proves delivery,
+  not which DOM node handles it or whether video reacts (the M2.8 gap).
+
+### Action and fallback contract
+
+Fullscreen short OK (23/66/160), Play-Pause85 toggle; Play126/Pause127 are
+explicit; Left/Right21/22 and Rewind89/Fast-forward90 seek -/+10 seconds,
+clamped to [0,duration]. Each completed press produces one action; held repeats
+are consumed to avoid duplicate async toggles. Long-OK retains the M2.8 consume,
+no HUD toggle/no click policy. Up/Down/other keys and Back keep native routing.
+
+The WebChromeClient supplies its actual owning WebView at fullscreen entry;
+the controller never chooses a later active tab. A serialized bounded queue
+executes the bundled JS against that owner on UI thread, selecting fullscreen
+VIDEO/AUDIO, then a video descendant, then the largest playing video in that
+document. It does not traverse cross-origin iframes or move DOM focus. Pending
+play promises are polled to settlement (2.5s bound, native 3s watchdog); errors,
+timeouts and unknown JS results are logged, not promoted to playback success.
+A random per-operation temporary property pins that same media element across
+promise polls, removed on settlement/cancellation. Exit/destroy cancels queued
+work and stale callbacks cannot steal focus or control a replacement session.
+
+`found=false` alone triggers **exactly one original DOWN/UP pair** through the
+M2.8 custom hierarchy. Script errors/unknown results are not falsely called
+"no video" and do not replay a potentially already-executed action. Rejected
+play does not disable autoplay policy or inject a second native click. A native
+nonfocusable bottom label shows Playing/Paused/+10s/−10s/No video control for
+1.5s without exposing Compose HUD or stealing key focus. FULLSCREEN_MEDIA logs
+key/action/found/fallback/pausedBefore/pausedAfter/tBefore/tAfter/readyState/error.
+The fields are actual JS state; they do not establish decoded/visible frames.
+
+Passive diagnostics now record fullscreenchange, activeElement, paused,
+currentTime and readyState. No passive observer plays/seeks/focuses anything;
+no JavascriptInterface, action adb hook, touch tap or test-only page-action
+bridge is added.
+
+### Blocking gates and preserved delivery regression
+
+`emulator-m29-checks.sh` opens the existing local clip by verified remote path,
+verifies native page plus DOM Play focus, presses OK, requires metadata within
+20s (explicit blocking failure otherwise), then verifies Go fullscreen focus
+and enters. Two OK presses must each change paused; real Pause stabilizes seek
+measurement, and real Rewind keys place the short looping clip away from its
+end. Right must advance currentTime>=5s; Left must decrease>=5s. Assertions use
+independent passive page observations AND browser FULLSCREEN_MEDIA JS result
+fields, not FULLSCREEN_KEY delivery. Back/hide must restore actual page focus.
+Swiftshader inability to reach metadata is a failure, never a skip.
+
+M2.8's old focus/native-delivery/exit assertions are retained verbatim, now on
+an inert **non-media fullscreen** fixture (`m29/fallback.html`), plus explicit
+found=false/fallback=true checks. This is necessary because video keys now
+belong to the browser and must not also be delivered to a possibly wrong DOM
+button. It preserves the old routing contract on its intended M2.9 fallback
+branch; M2.9 adds the stronger real-video outcome contract. Old HUD/timer/error/
+Home/held-key/C/A/B gates are unchanged. M2.7 playback advisory remains LAST,
+separate, and advisory. No new physical TV PASS claim.
+
+### One-time FAIL-FIRST evidence (captured, never rebuilt in final CI)
+
+On unchanged `41f35e1` app routing plus passive observations/new gate only,
+commit **983abff94445c09107eff11876660b776b65250b**,
+[push46611894750](https://github.com/storeregent/TVBrowser/actions/runs/46611894750)
+(emulator job142521213048) failed at the **first real OK outcome**:
+
+```text
+M29_OUTCOME_FAIL toggle
+before: paused=false currentTime=5.898798 readyState=4 fullscreen=true activeElement=fsbtn
+after:  paused=false currentTime=11.052075 readyState=4 fullscreen=true activeElement=""
+```
+
+Remote Play/metadata/fullscreen setup completed; time advanced but paused did
+not toggle. This is actual Android outcome evidence, not a host simulation or
+setup failure. It does not prove activeElement stayed fsbtn after the key.
+Exact annotation/provenance is in `tools/evidence/m29-fail-first.txt`.
+No historical control build/run is retained. Final M2.9 gate is its own
+**blocking**, timeout-bounded emulator action after the older full driver and
+before the LAST M2.7 advisory, on a separate boot of the persisted AVD. A decoder
+or metadata failure still fails M2.9, but cannot poison earlier blocking suites.
+
+Historical M2.8 optional reproduction scripts must be paired with their pinned
+M2.8 gate/assets from c218104, not the M2.9 fallback fixture used by today's
+fixed-build native-delivery regression. Historical proof is already captured;
+there is no reason to rerun it as a permanent CI prerequisite.

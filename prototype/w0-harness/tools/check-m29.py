@@ -25,6 +25,21 @@ def outcome(before, after, action):
 
 if __name__=='__main__':
     mode,path=sys.argv[1:3]
+    if mode=='media':
+        records=[]
+        for line in Path(path).read_text(errors='replace').splitlines():
+            try: row=json.loads(line[line.index('{'):])
+            except ValueError: continue
+            if row.get('event')=='FULLSCREEN_MEDIA': records.append(row['data'])
+        for code,action,count in ((23,'toggle',2),(22,'forward',1),(21,'rewind',1)):
+            matches=[d for d in records if d.get('keyCode')==code and d.get('action')==action]
+            assert len(matches)>=count, (code,action,'missing browser result',records)
+            for data in matches:
+                assert data.get('found') is True and data.get('fallback') is False and not data.get('error'),data
+                before=dict(paused=data['pausedBefore'],currentTime=data['tBefore'],readyState=data['readyState'],fullscreen=True)
+                after=dict(paused=data['pausedAfter'],currentTime=data['tAfter'],readyState=data['readyState'],fullscreen=True)
+                outcome(before,after,{'toggle':'toggle','forward':'right','rewind':'left'}[action])
+        print('FULLSCREEN_MEDIA real JS results agree: 2 OK toggles and +/-seek outcomes');sys.exit(0)
     if mode=='before':
         data=states(path);assert data and data[-1]['fullscreen']
         Path(sys.argv[3]).write_text(json.dumps({'count':len(data),'state':data[-1]}));sys.exit(0)

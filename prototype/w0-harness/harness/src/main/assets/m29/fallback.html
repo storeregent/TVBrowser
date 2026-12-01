@@ -1,0 +1,7 @@
+<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:"><link rel="icon" href="data:,"><title>M29 non-media fullscreen fallback</title><style>body{background:#101824;color:white;font:22px sans-serif;padding:20px}button{font-size:24px;padding:16px;margin:16px}button:focus{outline:5px solid #55aaff}#stage:fullscreen{background:#102030;color:white;font:32px sans-serif}</style></head><body>
+<button id="fsbtn">Go fullscreen</button><button id="play">Non-media target</button>
+<div id="stage">Non-media fullscreen: browser media keys must fall back to the custom hierarchy. No video/audio or action bridge.</div>
+<script>
+document.addEventListener('focusin',function(){console.log('M28_PAGE_FOCUS '+JSON.stringify({id:document.activeElement.id}));});
+document.getElementById('fsbtn').addEventListener('click',function(){document.getElementById('stage').requestFullscreen();});
+</script></body></html>
