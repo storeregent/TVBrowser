@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Prepare immutable-main APK with ONLY local slow fixture + passive focus log.
-No navigation/focus/key fix is backported. CI builds this for real fail-first.
+No navigation/focus/key fix is backported. Optional one-time reproduction only.
 """
 from pathlib import Path
 import subprocess

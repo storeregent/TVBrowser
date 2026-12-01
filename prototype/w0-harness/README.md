@@ -1046,16 +1046,49 @@ Five pure JVM cases cover precedence, redirects, repeat requests and blank tabs.
   not codecs. No Play button/autoplay is requested; decoder success is not a
   blocking predicate. The existing playback advisory remains LAST and advisory.
 
-CI builds an immutable-main `28848eb` control APK with ONLY the identical slow
-response/asset fixture and passive actual FULLSCREEN_FOCUS/DOM-focus diagnostics (no
-navigation/focus/key fix). `prepare-m28-baseline.py` creates this in RUNNER_TEMP
-from git archive; it does not change the working checkout or branch. Before
-installing the fixed APK, both real remote gates run independently on that
-control and MUST fail at their shared HUD/focus assertions, not setup failures.
-`emulator-m28-fail-first.sh` rejects an unexpected PASS or infrastructure error.
-Control logs live in `acceptance-out-m28-baseline/{a,b}/`; fixed gate evidence in
-`acceptance-out-m28/`. This is real Android control evidence when CI executes,
-not a host simulation or claim that main had the new fixture before the task.
+### M2.8.1: one-time FAIL-FIRST evidence, not a recurring gate
+
+Per [Lead review](https://github.com/storeregent/TVBrowser/pull/31#issuecomment-7295932433),
+the historical control build/run has been removed from the workflow entirely
+(option a). CI now installs only the current APK and runs the **unchanged**
+`emulator-m28-checks.sh` followed by every previous blocking suite. No historical
+control install, second APK build, full-history checkout, or baseline device
+probe precedes the real regression gates. The M2.7 playback advisory stays
+separate, LAST and advisory. App code and fixed-build gates are unchanged.
+
+The one-time real-Android evidence was captured in **push run 46536440691**,
+head `c218104d46f887bcc2194af0462ee82aae217417`:
+[workflow](https://github.com/storeregent/TVBrowser/actions/runs/46536440691),
+[emulator job](https://github.com/storeregent/TVBrowser/actions/runs/46536440691/job/142264992686).
+Its annotations confirm both required negative controls:
+
+```text
+M28 baseline a FAIL-FIRST confirmed at shared assertion, rc=1
+M28 baseline b FAIL-FIRST confirmed at shared assertion, rc=1
+M2.8 both blocking remote gate PASS (emulator only; not playback)
+```
+
+That run also passed the full old driver and local-clip playback advisory.
+Emulator artifact **15436716837** (`w0-harness-emulator-m1.1-c218104`) contains
+`acceptance-out-m28-baseline/{a,b}/`, `a-driver.txt`/`b-driver.txt`, and fixed
+`acceptance-out-m28/` evidence. Full-driver archives: artifact **15436507043**.
+These are historical emulator results, not physical-TV results or a claim that
+new commits have passed without being tested.
+
+The control was immutable main **28848eb** with ONLY identical slow local
+response/asset and passive actual custom/DOM-focus diagnostics, no URL/focus/key
+fix backport. Its negative driver rejected setup failures as proof. The prior
+PR run **46536447949** hit adb `error: closed` in control-B setup before the
+focus assertion; that invalid proof was correctly rejected. Repeating this
+one-time control permanently in blocking CI added avoidable flake/device time.
+
+`prepare-m28-baseline.py` and `emulator-m28-fail-first.sh` remain available for
+**optional manual reproduction**, not invoked by the workflow. If reproducing,
+fetch `28848eb7b4aa8bc0c4e2ebe974e6ff18e49822aa` explicitly before preparing the
+control outside the checkout. The host preparation unit test uses synthetic
+source excerpts to test archive/fixture/logging transformation without fetching
+Git history, building an APK or contacting a device; it does not recapture
+FAIL-FIRST evidence. Existing HUD/focus/key checker negative controls remain.
 
 All previous blocking suites and summary thresholds remain unchanged. New gates
 precede them. No physical-device fix/playback/performance claim is made.

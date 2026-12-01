@@ -1,8 +1,11 @@
 """Host/static controls. Emulator baseline/fixed evidence is produced in CI."""
 import importlib.util
+import io
+import runpy
+import tarfile
+from unittest.mock import patch
 import json
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
 
@@ -38,7 +41,21 @@ class M28Tests(unittest.TestCase):
 
     def test_baseline_preparation_has_no_fix_and_only_fixture_logging(self):
         with tempfile.TemporaryDirectory() as temp:
-            subprocess.run(['python3',str(ROOT/'tools/prepare-m28-baseline.py'),temp],check=True,capture_output=True)
+            # Exercise the optional archive preparer with synthetic source
+            # excerpts, not Git history/network access in every regression run.
+            archive=io.BytesIO()
+            prefix='prototype/w0-harness/harness/src/main/'
+            sources={
+                prefix+'java/dev/tvbrowse/w0harness/web/WebViewPool.kt': '            val url = request.url.toString()\n',
+                prefix+'java/dev/tvbrowse/w0harness/BrowserActivityBase.kt': '                fullscreenOverlay.requestFocus()\n',
+                prefix+'assets/m27/video-local.html': "document.getElementById('play').addEventListener('click',function(){});",
+            }
+            with tarfile.open(fileobj=archive,mode='w') as tar:
+                for name,text in sources.items():
+                    data=text.encode();info=tarfile.TarInfo(name);info.size=len(data)
+                    tar.addfile(info,io.BytesIO(data))
+            with patch('subprocess.check_output',return_value=archive.getvalue()), patch('sys.argv',['prepare',temp]):
+                runpy.run_path(str(ROOT/'tools/prepare-m28-baseline.py'),run_name='__main__')
             activity=(Path(temp)/'harness/src/main/java/dev/tvbrowse/w0harness/BrowserActivityBase.kt').read_text()
             self.assertIn('fullscreenOverlay.requestFocus()',activity)
             self.assertNotIn('dispatchContentKey',activity)
@@ -69,3 +86,6 @@ class M28Tests(unittest.TestCase):
         workflow=(ROOT/'../../.github/workflows/w0-harness.yml').resolve().read_text()
         self.assertIn('tools/emulator-m28-checks.sh dev.tvbrowse.w0harness acceptance-out-m28) || exit 1',workflow)
         self.assertLess(workflow.index('tools/emulator-m28-checks.sh'),workflow.index('- name: LAST device action'))
+        self.assertNotIn('prepare-m28-baseline.py',workflow)
+        self.assertNotIn('emulator-m28-fail-first.sh',workflow)
+        self.assertNotIn('fetch-depth: 0',workflow)
