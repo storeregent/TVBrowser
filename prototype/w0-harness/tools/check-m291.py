@@ -31,18 +31,23 @@ def covering(states):
 
 if __name__ == '__main__':
     mode, path = sys.argv[1:3]
-    end = time.monotonic() + (5 if mode == 'seekable' else 0)
+    # Passive browser events may arrive after the synchronous JS action result.
+    # This waits only for evidence delivery; it never repeats a media action.
+    end = time.monotonic() + 5
     while True:
         states, ranges, results = evidence(path)
         good = covering(states)
-        if good or time.monotonic() >= end:
+        events = {s.get('event') for s in states}
+        complete = bool(good) and (mode != 'final' or (
+            any(r['status'] == 206 for r in ranges) and {'seeking', 'seeked'} <= events))
+        if complete or time.monotonic() >= end:
             break
         time.sleep(.1)
+    print('::notice::M291_RANGE_EVIDENCE ' + json.dumps({'seekableState': good[-1] if good else None,
+          'ranges': ranges, 'mediaResults': results if mode == 'final' else [],
+          'seekEvents': [s for s in states if s.get('event') in ('seeking', 'seeked')],
+          'observedEvents': sorted(str(e) for e in events)}), flush=True)
     assert good, 'No fullscreen passive seekable range covering [0,25]'
     if mode == 'final':
         assert any(r['status'] == 206 for r in ranges), 'No real media 206 response observed'
-        events = {s.get('event') for s in states}
         assert {'seeking', 'seeked'} <= events, ('missing passive seek events', events)
-    print('::notice::M291_RANGE_EVIDENCE ' + json.dumps({'seekableState': good[-1], 'ranges': ranges,
-          'mediaResults': results if mode == 'final' else [],
-          'seekEvents': [s for s in states if s.get('event') in ('seeking', 'seeked')]}))

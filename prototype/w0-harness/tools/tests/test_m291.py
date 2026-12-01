@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import subprocess
 import tempfile
+import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -30,6 +31,24 @@ class M291Tests(unittest.TestCase):
             self.assertEqual(states[0]['networkState'], 2)
             self.assertEqual(ranges[0]['status'], 206)
             self.assertTrue(results[0]['found'])
+
+    def test_final_evidence_waits_for_passive_event_delivery(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d)/'log'
+            def state(event):
+                return dict(event='CONSOLE', data=dict(message='M29_STATE '+json.dumps(dict(
+                    event=event, fullscreen=True, duration=25, seekable=[dict(start=0,end=25)]))))
+            rows = [dict(event='MEDIA_RANGE',data=dict(status=206)),state('fullscreenchange')]
+            path.write_text('\n'.join(json.dumps(r) for r in rows)+'\n')
+            proc = subprocess.Popen(['python3', str(ROOT/'tools/check-m291.py'), 'final', str(path)],
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            time.sleep(.25)
+            self.assertIsNone(proc.poll(), 'Must wait for passive seek event delivery')
+            with path.open('a') as f:
+                for event in ('seeking','seeked'): f.write(json.dumps(state(event))+'\n')
+            out, err = proc.communicate(timeout=5)
+            self.assertEqual(proc.returncode, 0, out+err)
+            self.assertIn('seeked',out)
 
     def run_setup(self, fail_count):
         gate = (ROOT/'tools/emulator-m29-checks.sh').read_text()
