@@ -3,6 +3,8 @@
 <p>Original synthetic 25 s test pattern, running timer + 440 Hz tone. H.264 baseline + AAC-LC; no network dependency.</p>
 <video id="v" src="test-pattern.mp4" controls loop preload="none"></video>
 <script>
+// Passive focus evidence only: no test bridge, key actions, or synthetic focus.
+document.addEventListener('focusin',function(){console.log('M28_PAGE_FOCUS '+JSON.stringify({id:document.activeElement.id}));});
 document.getElementById('play').addEventListener('click',function(){document.getElementById('v').play().catch(function(e){console.log('M27_VIDEO '+JSON.stringify({event:'error',code:0,currentTime:0,source:'local',message:String(e)}));});});
 document.getElementById('fsbtn').addEventListener('click',function(){var v=document.getElementById('v');var f=v.requestFullscreen||v.webkitRequestFullscreen;if(f)f.call(v);});
 </script><script src="video-diagnostics.js" data-source="local"></script></body></html>

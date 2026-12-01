@@ -14,6 +14,7 @@ import android.os.Looper
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
@@ -159,25 +160,47 @@ abstract class BrowserActivityBase : ComponentActivity() {
         fullscreenOverlay = FrameLayout(this).apply {
             visibility = View.GONE
             setBackgroundColor(android.graphics.Color.BLACK)
-            isFocusable = true
-            isFocusableInTouchMode = true
+            isFocusable = false
+            isFocusableInTouchMode = false
+            descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
         }
         root.addView(fullscreenOverlay, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         setContentView(root)
         pool.fullscreenHost = object : WebViewPool.FullscreenHost {
             override fun enterFullscreen(view: View, callback: android.webkit.WebChromeClient.CustomViewCallback) {
+                okPress = null
+                pendingOkDown = null
                 fullscreenCallback = callback
                 fullscreenOverlay.addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
                 fullscreenOverlay.visibility = View.VISIBLE
-                fullscreenOverlay.requestFocus()
+                view.isFocusable = true
+                view.isFocusableInTouchMode = true
+                fun focusCustomView() {
+                    if (!view.requestFocus()) (view as? ViewGroup)?.getFocusables(View.FOCUS_FORWARD)?.firstOrNull { it !== view }?.requestFocus()
+                    val target = fullscreenOverlay.findFocus()
+                    SessionLog.log("FULLSCREEN_FOCUS", jsonObject("target" to target?.javaClass?.name,
+                        "hasFocus" to (target?.hasFocus() == true), "inCustom" to isInCustomHierarchy(target)))
+                }
+                focusCustomView()
+                view.post { if (isFullscreenShowing) focusCustomView() }
             }
 
             override fun exitFullscreen(): Boolean {
                 if (!isFullscreenShowing) return false
+                val callback = fullscreenCallback
+                fullscreenCallback = null
+                okPress = null
+                pendingOkDown = null
                 fullscreenOverlay.removeAllViews()
                 fullscreenOverlay.visibility = View.GONE
-                runCatching { fullscreenCallback?.onCustomViewHidden() }
-                fullscreenCallback = null
+                runCatching { callback?.onCustomViewHidden() }
+                fullscreenOverlay.post {
+                    if (AppState.hudVisible) pool.restoreHudFocus?.invoke()
+                    else {
+                        pool.focusPage()
+                        SessionLog.log("FULLSCREEN_RETURN_FOCUS", jsonObject("target" to "WebView", "hasFocus" to (pool.currentWebView?.hasFocus() == true)))
+                    }
+                }
                 return true
             }
         }
@@ -521,11 +544,11 @@ abstract class BrowserActivityBase : ComponentActivity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         logKeyEvent(event)
-        if (AppState.screen == Screen.Browser && event.keyCode == KeyEvent.KEYCODE_PROG_BLUE) {
+        if (!isFullscreenShowing && AppState.screen == Screen.Browser && event.keyCode == KeyEvent.KEYCODE_PROG_BLUE) {
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) pool.cursorLab.setEnabled(!pool.cursorLab.enabled)
             return true
         }
-        if (AppState.screen == Screen.Browser && !AppState.hudVisible && pool.cursorLab.active && event.keyCode in 19..22) {
+        if (!isFullscreenShowing && AppState.screen == Screen.Browser && !AppState.hudVisible && pool.cursorLab.active && event.keyCode in 19..22) {
             if (event.action == KeyEvent.ACTION_DOWN) pool.cursorLab.move(event.keyCode, event.repeatCount)
             return true
         }
@@ -546,9 +569,9 @@ abstract class BrowserActivityBase : ComponentActivity() {
             LongOkPolicy.Action.REPLAY_SHORT_PRESS -> {
                 val down = pendingOkDown
                 pendingOkDown = null
-                if (pool.cursorLab.active && !AppState.hudVisible && AppState.screen == Screen.Browser && pool.cursorLab.click()) return true
-                if (down != null) super.dispatchKeyEvent(down)
-                return super.dispatchKeyEvent(event)
+                if (!isFullscreenShowing && pool.cursorLab.active && !AppState.hudVisible && AppState.screen == Screen.Browser && pool.cursorLab.click()) return true
+                if (down != null) dispatchContentKey(down, "short_replay")
+                return dispatchContentKey(event, "short_replay")
             }
             LongOkPolicy.Action.CONSUME_REPEAT -> return true
             LongOkPolicy.Action.CONSUME_UP -> {
@@ -558,7 +581,8 @@ abstract class BrowserActivityBase : ComponentActivity() {
             LongOkPolicy.Action.TOGGLE_HUD -> {
                 pendingOkDown = null
                 SessionLog.log("LONG_OK_DETECTED", jsonObject("durationMs" to ok.durationMs, "keyCode" to event.keyCode, "phase" to "held"))
-                toggleHud("long_ok")
+                if (!isFullscreenShowing) toggleHud("long_ok")
+                else SessionLog.log("FULLSCREEN_LONG_OK", jsonObject("policy" to "consume_no_hud_toggle"))
                 return true // Held DOWN toggled; remaining repeats and UP cannot click/replay.
             }
             LongOkPolicy.Action.PASS -> Unit
@@ -568,12 +592,34 @@ abstract class BrowserActivityBase : ComponentActivity() {
         }
 
         // HUD toggle: dedicated Menu key (§4.2).
-        if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_MENU) {
+        if (!isFullscreenShowing && event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_MENU) {
             toggleHud("menu_key")
             return true
         }
 
-        return super.dispatchKeyEvent(event)
+        return dispatchContentKey(event, "direct")
+    }
+
+    private fun isInCustomHierarchy(target: View?): Boolean {
+        var node = target
+        val custom = if (::fullscreenOverlay.isInitialized && fullscreenOverlay.childCount > 0) fullscreenOverlay.getChildAt(0) else null
+        while (node != null) {
+            if (node === custom) return true
+            node = node.parent as? View
+        }
+        return false
+    }
+
+    private fun dispatchContentKey(event: KeyEvent, via: String): Boolean {
+        if (!isFullscreenShowing || event.keyCode == KeyEvent.KEYCODE_BACK) return super.dispatchKeyEvent(event)
+        val focused = fullscreenOverlay.findFocus()
+        val custom = fullscreenOverlay.getChildAt(0)
+        // Dispatch into Chromium's custom hierarchy, never the host FrameLayout.
+        val handled = custom?.dispatchKeyEvent(event) ?: false
+        SessionLog.log("FULLSCREEN_KEY", jsonObject("keyCode" to event.keyCode, "action" to actionName(event.action),
+            "via" to via, "target" to focused?.javaClass?.name, "inCustom" to isInCustomHierarchy(focused),
+            "delivered" to (custom != null), "handled" to handled))
+        return handled
     }
 
     private fun logKeyEvent(event: KeyEvent) {

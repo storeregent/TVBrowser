@@ -986,3 +986,117 @@ normal when the app is not running; inspect all three signals rather than
 inferring a wedge from one command. Health diagnostics never imply playback.
 Evidence and advisory summary are uploaded even on failure. A probe failure
 remains UNVERIFIED/FAIL and cannot suppress an earlier blocking failure.
+
+## M2.8: requested HUD URL and fullscreen remote routing
+
+Source: assignment `prototype/handoffs/M2_8_ASSIGNMENT.md` on main and founder
+N4/N5 report at main. Harness version **0.4.4-m2.8 / code 10**.
+
+### Before coding: fullscreen behaviour sources
+
+Read through GitHub API before implementation:
+- [Chromium FullScreenView.java](https://github.com/chromium/chromium/blob/main/android_webview/java/src/org/chromium/android_webview/FullScreenView.java):
+  the supplied fullscreen view renders HTML controls/subtitles; `requestFocus`
+  notifies `mAwViewMethods`; `dispatchKeyEvent` forwards keys to that content
+  implementation (Back UP can request fullscreen exit). A host FrameLayout
+  holding focus is not that Chromium content path.
+- [Official AOSP WebChromeClient.java (Android14)](https://github.com/aosp-mirror/platform_frameworks_base/blob/android-14.0.0_r1/core/java/android/webkit/WebChromeClient.java):
+  onShowCustomView gives the host the view to show; host must handle
+  onHideCustomView; afterward content renders in the original WebView again.
+
+The overlay is nonfocusable, FOCUS_AFTER_DESCENDANTS. We request focus on the
+custom view, falling back to a focusable descendant, and log the actual focused
+class/hasFocus/membership in the custom hierarchy. Keys are dispatched into that
+hierarchy, never into the overlay or cursor injection. Short-OK uses the existing
+LongOkPolicy DOWN/UP replay, now through the same fullscreen dispatch path as
+D-pad. FULLSCREEN_KEY records actual dispatch, target, action, handled result,
+and whether focus is in the custom subtree; delivered does not imply consumed
+or video playback. The view may decline keys when a decoder is unavailable.
+
+**Fullscreen long-OK policy:** retain the existing 600ms buffered recognizer,
+but consume a qualifying hold/release without toggling the HUD and without
+replaying a click. This intentionally chooses the assignment's allowed policy
+alternative to passing a long hold through. Menu is also forwarded while
+fullscreen; cursor interception is bypassed. Outside fullscreen the existing
+Menu/long-OK/cursor policy is unchanged. Entry/exit clears buffered presses.
+On exit, restore HUD Back if visible via its Compose FocusRequester; otherwise
+restore WebView focus. FULLSCREEN_RETURN_FOCUS and a remote UI dump verify exit.
+
+### URL rule
+
+One added observable `requestedUrl`, set synchronously on Home queueing and
+pool navigation (normal/Home load, retry/video/Tests paths, reload/history,
+new/restored/switched tabs). `HudUrlRules.display` prefers pending request over
+old actual URL, displaying `Loading · <url>` in muted text. An active-view start
+or commit clears pending and displays the real URL, including redirects;
+background tab callbacks cannot overwrite the active HUD. A ready live tab
+uses its own actual URL immediately, and an empty tab clears the old address.
+Five pure JVM cases cover precedence, redirects, repeat requests and blank tabs.
+
+### Blocking gates and real FAIL-FIRST controls
+
+`emulator-m28-checks.sh` uses verified D-pad/OK/normal URL input only, cursor OFF:
+- A: open local A, Back Home, request B; the **first** UI dump after OK must show
+  B and never A. The exact local-only `m28/slow.html` response sleeps 8s on the
+  intercept background thread (not UI); M28_SLOW begin/end proves the dump was
+  made before response completion. A missed delay window fails, not retries.
+- B: open the inert local clip wrapper, focus/activate Go fullscreen, assert
+  actual custom hierarchy focus, dispatch D-pad and short-OK DOWN/UP, hold OK
+  without HUD toggle, Back/hide and verify page focus. This tests key delivery,
+  not codecs. No Play button/autoplay is requested; decoder success is not a
+  blocking predicate. The existing playback advisory remains LAST and advisory.
+
+### M2.8.1: one-time FAIL-FIRST evidence, not a recurring gate
+
+Per [Lead review](https://github.com/storeregent/TVBrowser/pull/31#issuecomment-7295932433),
+the historical control build/run has been removed from the workflow entirely
+(option a). CI now installs only the current APK and runs the **unchanged**
+`emulator-m28-checks.sh` followed by every previous blocking suite. No historical
+control install, second APK build, full-history checkout, or baseline device
+probe precedes the real regression gates. The M2.7 playback advisory stays
+separate, LAST and advisory. App code and fixed-build gates are unchanged.
+
+The one-time real-Android evidence was captured in **push run 46536440691**,
+head `c218104d46f887bcc2194af0462ee82aae217417`:
+[workflow](https://github.com/storeregent/TVBrowser/actions/runs/46536440691),
+[emulator job](https://github.com/storeregent/TVBrowser/actions/runs/46536440691/job/142264992686).
+Its annotations confirm both required negative controls:
+
+```text
+M28 baseline a FAIL-FIRST confirmed at shared assertion, rc=1
+M28 baseline b FAIL-FIRST confirmed at shared assertion, rc=1
+M2.8 both blocking remote gate PASS (emulator only; not playback)
+```
+
+That run also passed the full old driver and local-clip playback advisory.
+Emulator artifact **15436716837** (`w0-harness-emulator-m1.1-c218104`) contains
+`acceptance-out-m28-baseline/{a,b}/`, `a-driver.txt`/`b-driver.txt`, and fixed
+`acceptance-out-m28/` evidence. Full-driver archives: artifact **15436507043**.
+These are historical emulator results, not physical-TV results or a claim that
+new commits have passed without being tested.
+
+The control was immutable main **28848eb** with ONLY identical slow local
+response/asset and passive actual custom/DOM-focus diagnostics, no URL/focus/key
+fix backport. Its negative driver rejected setup failures as proof. The prior
+PR run **46536447949** hit adb `error: closed` in control-B setup before the
+focus assertion; that invalid proof was correctly rejected. Repeating this
+one-time control permanently in blocking CI added avoidable flake/device time.
+
+`prepare-m28-baseline.py` and `emulator-m28-fail-first.sh` remain available for
+**optional manual reproduction**, not invoked by the workflow. If reproducing,
+fetch `28848eb7b4aa8bc0c4e2ebe974e6ff18e49822aa` explicitly before preparing the
+control outside the checkout. The host preparation unit test uses synthetic
+source excerpts to test archive/fixture/logging transformation without fetching
+Git history, building an APK or contacting a device; it does not recapture
+FAIL-FIRST evidence. Existing HUD/focus/key checker negative controls remain.
+
+All previous blocking suites and summary thresholds remain unchanged. New gates
+precede them. No physical-device fix/playback/performance claim is made.
+
+M2.8 remote setup refinement: native WebView/virtual-child focus is checked in a
+fresh UI dump and the inert clip wrapper passively logs `focusin` active-element
+IDs. Only verified `fsbtn` focus may receive OK. This avoids relying on a
+provider-specific accessibility text label for HTML buttons. The same passive
+listener is copied into the baseline control; it never calls focus/click/play.
+Control setup errors include diagnostic tails in annotations and cannot count
+as either requested FAIL-FIRST assertion.

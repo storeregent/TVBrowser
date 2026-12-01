@@ -71,6 +71,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
     }
 
     var fullscreenHost: FullscreenHost? = null
+    var restoreHudFocus: (() -> Unit)? = null
 
     val manager: TabManager = TabManager().apply {
         standbyMode = StandbyMode.fromId(settings.standbyMode()) ?: StandbyMode.PREWARM
@@ -480,12 +481,16 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
      */
     private fun rebuildTab(tabId: Int, reason: String): WebView? {
         val tab = manager.tab(tabId) ?: return null
+        AppState.currentUrl = tab.currentUrl
+        AppState.requestedUrl = tab.currentUrl
         // A normal tab action may leave the lab without calling loadUrl (e.g.
         // new tab or restoring another tab). Do not leak its network lockout.
         if (!popupLab.active && tab.currentUrl != null && !PopupRules.isLocal(tab.currentUrl)) leaveOfflineLab()
         if (live.containsKey(tabId)) {
             val wv = live[tabId]!!
             attach(wv)
+            AppState.requestedUrl = null // already-live tab: its actual current URL is known
+            AppState.currentUrl = wv.url ?: tab.currentUrl
             SessionLog.log("TAB_ATTACHED", jsonObject("tabId" to tabId, "via" to "already_live", "reason" to reason))
             return wv
         }
@@ -498,6 +503,10 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
         attach(wv)
         val target = tab.currentUrl
         if (restoredVia == "url_stack" && target != null) wv.loadUrl(target)
+        else if (restoredVia == "savestate_bundle") {
+            AppState.currentUrl = wv.url ?: target
+            AppState.requestedUrl = null
+        }
         SessionLog.log(
             "TAB_RESTORED",
             jsonObject(
@@ -541,7 +550,10 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
         savedBundles.remove(id)
         manager.closeTab(id)
         SessionLog.log("TAB_CLOSED", jsonObject("tabId" to id, "tabs" to manager.tabCount))
-        manager.activeTabId?.let { rebuildTab(it, reason = "after_close") }
+        manager.activeTabId?.let { rebuildTab(it, reason = "after_close") } ?: run {
+            AppState.requestedUrl = null
+            AppState.currentUrl = null
+        }
         persistTabState("tab_closed")
     }
 
@@ -656,6 +668,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
             loadDiagnostics.clearUi("navigation")
             pendingHomeRoots.remove(wv)
         }
+        AppState.requestedUrl = url
         SessionLog.log("LOAD_URL", jsonObject("url" to url, "fromHome" to fromHome))
         wv.loadUrl(url)
     }
@@ -704,10 +717,12 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
         loadDiagnostics.clearUi("forward")
         pendingHomeRoots.remove(wv)
         if (expected != null) {
+            AppState.requestedUrl = expected
             logStackNav(tabId, expected, wv)
             if (wv.canGoForward()) wv.goForward() else wv.loadUrl(expected)
         } else if (wv.canGoForward()) {
             SessionLog.log("WEB_GO_FORWARD", jsonObject("tabId" to tabId, "stack" to "exhausted"))
+            AppState.requestedUrl = wv.copyBackForwardList().let { it.getItemAtIndex(it.currentIndex + 1)?.url }
             wv.goForward()
         }
     }
@@ -718,6 +733,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
         loadDiagnostics.clearUi("reload")
         pendingHomeRoots.remove(wv)
         SessionLog.log("WEB_RELOAD", jsonObject("url" to (AppState.currentUrl ?: "")))
+        AppState.requestedUrl = wv.url ?: AppState.currentUrl
         wv.reload()
     }
 
@@ -740,6 +756,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
         pendingHomeRoots.remove(wv)
         val expected = manager.back(tabId)?.currentUrl
         if (expected != null) {
+            AppState.requestedUrl = expected
             logStackNav(tabId, expected, wv)
             if (wv.canGoBack()) {
                 wv.goBack()
@@ -752,6 +769,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
         // Stack exhausted: fall back to the WebView's own history if it still has entries
         // (e.g. redirects pushed web history the stack collapsed).
         if (wv.canGoBack()) {
+            AppState.requestedUrl = wv.copyBackForwardList().let { it.getItemAtIndex(it.currentIndex - 1)?.url }
             SessionLog.log("WEB_GO_BACK", jsonObject("tabId" to tabId, "trigger" to trigger, "stack" to "exhausted"))
             wv.goBack()
             return true
@@ -786,6 +804,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
             return
         }
         SessionLog.log("CRASH_TRIGGER", jsonObject("method" to "chrome_crash", "tabId" to manager.activeTabId))
+        AppState.requestedUrl = "chrome://crash"
         wv.loadUrl("chrome://crash")
     }
 
@@ -975,7 +994,10 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
 
         override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
             loadDiagnostics.started(view, url)
-            AppState.currentUrl = url
+            if (view === currentWebView) {
+                AppState.currentUrl = url
+                AppState.requestedUrl = null
+            }
             SessionLog.log("PAGE_STARTED", jsonObject("url" to url, "tabId" to viewToTab[view]))
             super.onPageStarted(view, url, favicon)
         }
@@ -992,6 +1014,10 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
         }
 
         override fun onPageCommitVisible(view: WebView, url: String) {
+            if (view === currentWebView && view.url == url) {
+                AppState.currentUrl = url
+                AppState.requestedUrl = null
+            }
             loadDiagnostics.committed(view, url)
             commitHomeRoot(view, url)
             super.onPageCommitVisible(view, url)
@@ -1053,11 +1079,20 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
         }
 
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-            return request.isForMainFrame && (swProbe.deferNavigation() || popupLab.guard(view, request.url.toString()))
+            val blocked = request.isForMainFrame && (swProbe.deferNavigation() || popupLab.guard(view, request.url.toString()))
+            if (!blocked && request.isForMainFrame && view === currentWebView) AppState.requestedUrl = request.url.toString()
+            return blocked
         }
 
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
             val url = request.url.toString()
+            // M28_SLOW_FIXTURE_BEGIN: background intercept only, exact local path.
+            if (url == LOCAL_ASSET_BASE + "m28/slow.html") {
+                SessionLog.log("M28_SLOW", jsonObject("phase" to "begin"))
+                Thread.sleep(8000)
+                SessionLog.log("M28_SLOW", jsonObject("phase" to "end"))
+            }
+            // M28_SLOW_FIXTURE_END
             if (url == LOCAL_ASSET_BASE + "m26/missing.html") return WebResourceResponse("text/html", "UTF-8", 404, "Not Found",
                 mapOf("Cache-Control" to "no-store"), ByteArrayInputStream(
                     ("<!doctype html><html><head><meta http-equiv=\"Content-Security-Policy\" " +
