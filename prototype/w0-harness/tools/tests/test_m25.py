@@ -67,5 +67,5 @@ class M25Test(unittest.TestCase):
         self.assertIn('tools/emulator-m25-checks.sh dev.tvbrowse.w0harness acceptance-out-m25) || exit 1', workflow)
         self.assertIn('prototype/w0-harness/acceptance-out-m25/', workflow)
         version = (ROOT/'harness/build.gradle.kts').read_text()
-        self.assertIn('versionName = "0.4.6-m2.9.1"', version)
-        self.assertIn('versionCode = 12', version)
+        self.assertIn('versionName = "0.4.7-m2.10.1"', version)
+        self.assertIn('versionCode = 14', version)

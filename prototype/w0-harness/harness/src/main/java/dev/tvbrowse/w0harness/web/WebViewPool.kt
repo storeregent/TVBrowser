@@ -845,6 +845,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
      * D-pad-dismissible error page instead.
      */
     private fun onRenderProcessGoneInternal(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+        fullscreenHost?.exitFullscreen()
         swProbe.onViewDestroyed(view)
         val tabId = viewToTab[view]
         SessionLog.log(

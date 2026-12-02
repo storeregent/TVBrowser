@@ -43,6 +43,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Set up JDK 17 (Temurin)
         uses: actions/setup-java@v5
@@ -170,6 +172,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Set up JDK 17 (Temurin)
         uses: actions/setup-java@v5
@@ -245,6 +249,8 @@ jobs:
           emulator-boot-timeout: 300
           script: |
             cd prototype/w0-harness && tools/emulator-m29-checks.sh dev.tvbrowse.w0harness acceptance-out-m29
+            cd prototype/w0-harness && tools/emulator-m210-checks.sh dev.tvbrowse.w0harness acceptance-out-m210-pre 'pre-IME + activity' $(git rev-parse --short=7 HEAD)
+            cd prototype/w0-harness && tools/emulator-m210-checks.sh dev.tvbrowse.w0harness acceptance-out-m210-activity 'activity only' $(git rev-parse --short=7 HEAD)
 
       # android-emulator-runner terminates its emulator after each action. Reuse
       # the AVD, not the running process; media is deliberately a separate boot
@@ -288,7 +294,7 @@ jobs:
       - name: Publish check summary
         if: always()
         run: |
-          for d in acceptance-out-m29 acceptance-out-m28 acceptance-out-m27 acceptance-out-m27-video acceptance-out-m26 acceptance-out-m25 acceptance-out-m24 acceptance-out acceptance-out-m2 acceptance-out-alt acceptance-out-m3/standard acceptance-out-m3/alt; do
+          for d in acceptance-out-m210-pre acceptance-out-m210-activity acceptance-out-m29 acceptance-out-m28 acceptance-out-m27 acceptance-out-m27-video acceptance-out-m26 acceptance-out-m25 acceptance-out-m24 acceptance-out acceptance-out-m2 acceptance-out-alt acceptance-out-m3/standard acceptance-out-m3/alt; do
             if [ -f "$d/SUMMARY.md" ]; then
               cat "$d/SUMMARY.md" >> "$GITHUB_STEP_SUMMARY"
             fi
@@ -302,6 +308,7 @@ jobs:
           retention-days: 30
           if-no-files-found: warn
           path: |
+            prototype/w0-harness/acceptance-out-m210*
             prototype/w0-harness/acceptance-out-m29/
             prototype/w0-harness/acceptance-out-m28/
             prototype/w0-harness/acceptance-out-m27/
