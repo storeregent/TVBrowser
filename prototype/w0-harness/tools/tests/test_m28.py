@@ -29,7 +29,7 @@ class M28Tests(unittest.TestCase):
             p=Path(temp)/'log'
             p.write_text(json.dumps(dict(event='FULLSCREEN_FOCUS',data=dict(hasFocus=True,inCustom=False,target='android.widget.FrameLayout'))))
             with self.assertRaises(AssertionError):m.focus(p)
-            data=[dict(event='FULLSCREEN_FOCUS',data=dict(hasFocus=True,inCustom=True,target='custom')),
+            data=[dict(event='FULLSCREEN_FOCUS',data=dict(hasFocus=True,inCustom=True,target='custom',depth=1)),
                   dict(event='FULLSCREEN_HIDE'),dict(event='FULLSCREEN_RETURN_FOCUS',data=dict(hasFocus=True))]
             for code,via in ((22,'direct'),(23,'short_replay')):
                 for action in ('DOWN','UP'):
