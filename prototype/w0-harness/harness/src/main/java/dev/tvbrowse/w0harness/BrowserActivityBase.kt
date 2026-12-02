@@ -743,6 +743,7 @@ abstract class BrowserActivityBase : ComponentActivity() {
         if (event.keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
             AppState.backKeyEventsSeen++
         }
+        val focusedView = currentFocus
         SessionLog.log(
             "KEY_EVENT",
             jsonObject(
@@ -754,6 +755,8 @@ abstract class BrowserActivityBase : ComponentActivity() {
                 "deviceId" to event.deviceId,
                 "source" to event.source,
                 "longPress" to ((event.flags and KeyEvent.FLAG_LONG_PRESS) != 0),
+                "focus" to focusedView?.javaClass?.name,
+                "focusIsWebView" to (focusedView != null && focusedView === pool.currentWebView),
             ),
         )
     }

@@ -17,6 +17,13 @@ focused_nodes() {
     echo '<no-ui.xml>'
   fi
 }
+focus_diag() {
+  if [ -f "$OUT/navigation.txt" ]; then
+    python3 "$SCRIPT_DIR/check-m210.py" focus-diag "$OUT/navigation.txt" 2>/dev/null || echo '<diag-unavailable>'
+  else
+    echo '<no-navigation.txt>'
+  fi
+}
 cleanup() {
   local rc=$?
   if [ -n "$LOG_PID" ]; then kill "$LOG_PID" 2>/dev/null || true; wait "$LOG_PID" 2>/dev/null || true; fi
@@ -68,7 +75,7 @@ step_key() {
       return 0
     fi
     if (( SECONDS >= deadline )); then
-      echo "::error::M210 keyCode=$code after offset=$offset produced no focus event or dump change; focused=[$(focused_nodes)]"
+      echo "::error::M210 keyCode=$code after offset=$offset produced no focus event or dump change; focused=[$(focused_nodes)] diag=$(focus_diag)"
       return 1
     fi
     sleep .2

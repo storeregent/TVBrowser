@@ -78,6 +78,13 @@ def step_changed(nav_path, offset, prev_xml, curr_xml):
     prev=Path(prev_xml)
     return (not prev.exists()) or prev.read_bytes()!=Path(curr_xml).read_bytes()
 
+def focus_diag(path):
+    data=rows(path) if Path(path).exists() else []
+    wv=[r['data'] for r in data if r.get('event')=='WEBVIEW_FOCUS'][-6:]
+    keys=[{k:r['data'].get(k) for k in ('keyCode','action','focus','focusIsWebView')}
+          for r in data if r.get('event')=='KEY_EVENT'][-6:]
+    return json.dumps(dict(webviewFocus=wv,recentKeys=keys))
+
 def press(data, code, stage):
     route=[r['data'] for r in data if r.get('event')=='FULLSCREEN_ROUTE']
     media=[r['data'] for r in data if r.get('event')=='FULLSCREEN_MEDIA']
@@ -101,6 +108,9 @@ if __name__=='__main__':
         sys.exit(0 if key_seen(path,int(sys.argv[3]),int(sys.argv[4])) else 1)
     if mode=='step-changed':
         sys.exit(0 if step_changed(path,int(sys.argv[3]),sys.argv[4],sys.argv[5]) else 1)
+    if mode=='focus-diag':
+        print(focus_diag(path))
+        sys.exit(0)
     data=rows(path)
     if mode=='count':
         Path(sys.argv[3]).write_text(str(len(data)))
@@ -109,10 +119,13 @@ if __name__=='__main__':
     elif mode=='ready':
         sha,entry=sys.argv[3:5]
         ready=[r['data'] for r in data if r.get('event')=='FULLSCREEN_READY']
-        assert ready and ready[-1]['sha']==sha and ready[-1]['version']=='0.4.7-m2.10.1' and ready[-1]['flavor']=='standard' and ready[-1]['entry']==entry and ready[-1]['hudVisible'] is True,ready
+        assert ready and ready[-1]['sha']==sha and ready[-1]['version']=='0.4.7-m2.10.3' and ready[-1]['flavor']=='standard' and ready[-1]['entry']==entry and ready[-1]['hudVisible'] is True,ready
         focus=[r['data'] for r in data if r.get('event')=='FULLSCREEN_FOCUS']
         assert any(f.get('depth',0)>0 and f.get('inCustom') and not f.get('wrapperFallback') and f.get('target')!='android.widget.FrameLayout' for f in focus),focus
-        print('::notice::M210_READY '+json.dumps(dict(ready=ready,focus=focus)))
+        wv=[r['data'] for r in data if r.get('event')=='WEBVIEW_FOCUS'][-6:]
+        keys=[{k:r['data'].get(k) for k in ('keyCode','action','focus','focusIsWebView')}
+              for r in data if r.get('event')=='KEY_EVENT'][-8:]
+        print('::notice::M210_READY '+json.dumps(dict(ready=ready,focus=focus,webviewFocus=wv,recentKeys=keys)))
     elif mode=='back':
         assert any(r.get('event')=='BACK_DISPATCH' and r['data'].get('handledBy')=='fullscreen_exit' for r in data),'host Back callback bypassed'
         assert any(r.get('event')=='FULLSCREEN_HIDE' for r in data),'no fullscreen hide'
