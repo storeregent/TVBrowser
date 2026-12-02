@@ -23,7 +23,7 @@ W0 has **4 tracks**. Only one has been worked so far.
 
 | # | Who | What | Output |
 |---|---|---|---|
-| A0 | Backup → Lead → Founder | M2.7 (`28848eb`) and M2.8 (`41f35e1`) merged. N4 HUD URL PASS on the device; N5 fullscreen keys **FAIL** on the device. **M2.9** (`prototype/handoffs/M2_9_ASSIGNMENT.md`): browser-owned fullscreen play/pause/seek | PR |
+| A0 | Backup → Lead → Founder | M2.7–M2.9.1 merged (`e1467ad`). N4 PASS. N5 fullscreen keys still **FAIL** on the device; root cause unproven. Four external reports triaged (`reports/expert-review/`). **Next: M2.10** (`prototype/handoffs/M2_10_ASSIGNMENT.md`): a single key router with pre-IME entry, no silent drops, Chromium focus, an on-screen build banner and reasons, so the TV reports its own failure step | PR + founder device check |
 | A1 | Founder (+ Codex for logs) | **P1 protocol:** Settings → cursor OFF; Locked variant; local clip fullscreen + playing; do not touch the remote for ≥5 min; then press **D-pad Right** (never Back/OK); write: fullscreen yes/no, playing yes/no, worked on first press yes/no. ×10 Locked, then ×3 Unlocked. Codex pulls the logs afterwards | Counts + log zip |
 | A2 | Codex (adb) | Run `tools/run-m3.sh` + `tools/run-m2.sh` on `28848eb` (or the M2.8 build), benchmark APK included. Covers checklist §2, §4, §6, §8.1, §8.2, §8.4 (P3: 10 tabs, 30 min `meminfo`) and T-18 cold start. Upload to `reports/W0/logs/M3/Haier_MatrixTV_CE_<sha>/` | Logs + zip |
 | A3 | Lead | **W0 technical final report**: each D-2 assumption (A-01/02/03/05/12/13/18/23/26) → PASS / FAIL / BLOCKED / NOT TESTED, with evidence and what changes in the TECH_SPEC | `reports/W0/W0_TECHNICAL_FINAL_REPORT.md` |
