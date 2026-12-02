@@ -19,8 +19,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -51,8 +58,10 @@ fun BrowserScreen(pool: WebViewPool, onNavigateBack: () -> Unit) {
         }
         onDispose { pool.restoreHudFocus = null }
     }
+    val focusManager = LocalFocusManager.current
     val pageError = AppState.pageError
     val loadCovered = AppState.homeLoadOverlay != null || (AppState.pendingHomeRoot && AppState.pendingUrl != null)
+    val canFocusPage = pageError == null && !loadCovered && AppState.webViewError == null && !AppState.crashGuardTripped
     var returningFromError by remember { mutableStateOf(false) }
     DisposableEffect(Unit) { onDispose {
         pool.cursorLab.setPageVisible(false)
@@ -86,7 +95,20 @@ fun BrowserScreen(pool: WebViewPool, onNavigateBack: () -> Unit) {
 
     Column(Modifier.fillMaxSize()) {
         if (AppState.hudVisible) {
-            HudBar(pool, onNavigateBack, hudFocusRequester)
+            HudBar(
+                pool = pool,
+                onNavigateBack = onNavigateBack,
+                focusRequester = hudFocusRequester,
+                onDownToPage = {
+                    if (canFocusPage && pool.currentWebView != null) {
+                        focusManager.moveFocus(FocusDirection.Down)
+                        pool.focusPage()
+                        pool.currentWebView?.hasFocus() == true
+                    } else {
+                        false
+                    }
+                },
+            )
         }
 
         if (AppState.crashGuardTripped) {
@@ -185,11 +207,26 @@ fun BrowserScreen(pool: WebViewPool, onNavigateBack: () -> Unit) {
 }
 
 @Composable
-private fun HudBar(pool: WebViewPool, onNavigateBack: () -> Unit, focusRequester: FocusRequester) {
+private fun HudBar(
+    pool: WebViewPool,
+    onNavigateBack: () -> Unit,
+    focusRequester: FocusRequester,
+    onDownToPage: () -> Boolean,
+) {
     // Reading the delegated state during composition subscribes to changes.
     val hudUrl = dev.tvbrowse.w0harness.web.HudUrlRules.display(AppState.pendingUrl ?: AppState.requestedUrl, AppState.currentUrl)
     Column(
-        Modifier.fillMaxWidth().background(HarnessColors.HudBackground).padding(horizontal = 12.dp, vertical = 8.dp),
+        Modifier
+            .fillMaxWidth()
+            .background(HarnessColors.HudBackground)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) {
+                    onDownToPage()
+                } else {
+                    false
+                }
+            },
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

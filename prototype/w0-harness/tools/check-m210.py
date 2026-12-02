@@ -85,6 +85,38 @@ def focus_diag(path):
           for r in data if r.get('event')=='KEY_EVENT'][-6:]
     return json.dumps(dict(webviewFocus=wv,recentKeys=keys))
 
+def hud_down(data):
+    pf_idx=next((i for i,r in enumerate(data)
+                 if r.get('event')=='PAGE_FINISHED' and 'm27/video-local.html' in (r.get('data',{}).get('url') or '')),None)
+    assert pf_idx is not None,'missing video-local PAGE_FINISHED'
+    down_idx=next((i for i in range(pf_idx+1,len(data))
+                   if data[i].get('event')=='KEY_EVENT' and data[i].get('data',{}).get('action')=='DOWN'),None)
+    assert down_idx is not None,'missing HUD Down KEY_EVENT after PAGE_FINISHED'
+    down_ev=data[down_idx]['data']
+    assert down_ev.get('keyCode')==20 and down_ev.get('focusIsWebView') is False,('first post-load key must be HUD Down',down_ev)
+    pre_wv=[r['data'] for r in data[:down_idx] if r.get('event')=='WEBVIEW_FOCUS']
+    assert not pre_wv,('WebView focus ping-pong/event before HUD Down',pre_wv)
+    down_up_idx=next((i for i in range(down_idx+1,len(data))
+                      if data[i].get('event')=='KEY_EVENT' and data[i].get('data',{}).get('keyCode')==20 and data[i].get('data',{}).get('action')=='UP'),None)
+    assert down_up_idx is not None,'missing HUD Down UP KEY_EVENT'
+    first_down_idx=next((i for i in range(down_up_idx+1,len(data))
+                         if data[i].get('event')=='KEY_EVENT' and data[i].get('data',{}).get('action')=='DOWN'),None)
+    assert first_down_idx is not None,'missing first page key DOWN after HUD Down'
+    first_code=data[first_down_idx]['data'].get('keyCode')
+    first_up_idx=next((i for i in range(first_down_idx+1,len(data))
+                       if data[i].get('event')=='KEY_EVENT' and data[i].get('data',{}).get('keyCode')==first_code and data[i].get('data',{}).get('action')=='UP'),None)
+    assert first_up_idx is not None,'missing first page key UP after HUD Down'
+    between_wv=[r['data'] for r in data[down_idx:first_down_idx] if r.get('event')=='WEBVIEW_FOCUS']
+    assert any(w.get('state')=='gained' and w.get('hasFocus') is True for w in between_wv),('missing WEBVIEW_FOCUS gained after HUD Down',between_wv)
+    during_wv=[r['data'] for r in data[down_idx:first_up_idx+1] if r.get('event')=='WEBVIEW_FOCUS']
+    assert not any(w.get('state')=='lost' or w.get('hasFocus') is False for w in during_wv),('WEBVIEW_FOCUS lost before/during first page key',during_wv)
+    pk_down,pk_up=data[first_down_idx]['data'],data[first_up_idx]['data']
+    assert pk_down.get('focusIsWebView') is True and pk_down.get('focus')=='android.webkit.WebView',('first page key DOWN not focused on WebView',pk_down)
+    assert pk_up.get('focusIsWebView') is True and pk_up.get('focus')=='android.webkit.WebView',('first page key UP not focused on WebView',pk_up)
+    return dict(preWebViewFocus=pre_wv,hudDown={k:down_ev.get(k) for k in ('keyCode','action','focus','focusIsWebView')},
+                transitionWebViewFocus=between_wv,
+                firstPageKey=[{k:e.get(k) for k in ('keyCode','action','focus','focusIsWebView')} for e in (pk_down,pk_up)])
+
 def press(data, code, stage):
     route=[r['data'] for r in data if r.get('event')=='FULLSCREEN_ROUTE']
     media=[r['data'] for r in data if r.get('event')=='FULLSCREEN_MEDIA']
@@ -114,10 +146,13 @@ if __name__=='__main__':
     data=rows(path)
     if mode=='count':
         Path(sys.argv[3]).write_text(str(len(data)))
+    elif mode=='hud-down':
+        print('::notice::M210_HUD_DOWN '+json.dumps(hud_down(data)))
     elif mode=='press':
         n=int(Path(sys.argv[3]).read_text());print('::notice::M210_PRESS '+json.dumps(press(data[n:],int(sys.argv[4]),sys.argv[5])))
     elif mode=='ready':
         sha,entry=sys.argv[3:5]
+        hd=hud_down(data)
         ready=[r['data'] for r in data if r.get('event')=='FULLSCREEN_READY']
         assert ready and ready[-1]['sha']==sha and ready[-1]['version']=='0.4.7-m2.10.3' and ready[-1]['flavor']=='standard' and ready[-1]['entry']==entry and ready[-1]['hudVisible'] is True,ready
         focus=[r['data'] for r in data if r.get('event')=='FULLSCREEN_FOCUS']
@@ -125,7 +160,7 @@ if __name__=='__main__':
         wv=[r['data'] for r in data if r.get('event')=='WEBVIEW_FOCUS'][-6:]
         keys=[{k:r['data'].get(k) for k in ('keyCode','action','focus','focusIsWebView')}
               for r in data if r.get('event')=='KEY_EVENT'][-8:]
-        print('::notice::M210_READY '+json.dumps(dict(ready=ready,focus=focus,webviewFocus=wv,recentKeys=keys)))
+        print('::notice::M210_READY '+json.dumps(dict(ready=ready,focus=focus,hudDown=hd,webviewFocus=wv,recentKeys=keys)))
     elif mode=='back':
         assert any(r.get('event')=='BACK_DISPATCH' and r['data'].get('handledBy')=='fullscreen_exit' for r in data),'host Back callback bypassed'
         assert any(r.get('event')=='FULLSCREEN_HIDE' for r in data),'no fullscreen hide'

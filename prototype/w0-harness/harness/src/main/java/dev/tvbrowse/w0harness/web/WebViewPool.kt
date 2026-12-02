@@ -398,7 +398,9 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
                 FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT),
             )
         }
-        wv.requestFocus()
+        if (!AppState.hudVisible) {
+            wv.requestFocus()
+        }
     }
 
     private fun detach(wv: WebView) {

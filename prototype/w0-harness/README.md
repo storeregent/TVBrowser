@@ -1340,3 +1340,23 @@ static wiring check. Host controls reject missing/duplicate traces, HUD-native
 focus mistaken for page focus, missing HUD, and verify the actual bounded
 Down-only helper with ready/recovery/exhaustion cases. Final paired results and
 historical M2.10 failure remain in PR35's AGENTS§9 report; no physical PASS claim.
+
+### M2.10.3 — HUD-visible page-focus handoff and focus diagnostics
+
+[Lead review 7352567837](https://github.com/storeregent/TVBrowser/pull/36#issuecomment-7352567837)
+bumps the harness to **0.4.7-m2.10.3 / code 15**:
+- `KEY_EVENT` records `focus` (`currentFocus?.javaClass?.name`) and
+  `focusIsWebView` (`currentFocus === pool.currentWebView`), and pooled WebViews
+  log `WEBVIEW_FOCUS {state, hasFocus, tabId}` from `setOnFocusChangeListener`.
+- `WebViewPool.attach(wv)` requests `WebView` focus only when `!AppState.hudVisible`
+  (hidden-HUD, error-panel, loading, crash-recovery, and fullscreen-exit focus
+  paths remain unchanged), eliminating the HUD-visible `attach()` vs
+  `BrowserScreen` `LaunchedEffect` focus ping-pong.
+- Pressing `Down` from the visible `HudBar` over an uncovered page moves Compose
+  focus down and explicitly calls `pool.focusPage()` so `currentWebView` owns
+  real Android `View` focus.
+- The blocking M2.10 gate (`check-m210.py hud-down` + `ready`) verifies zero
+  `WEBVIEW_FOCUS` events before HUD `Down`, `WEBVIEW_FOCUS gained` with no `lost`
+  before/during the first page key after `Down`, and `focusIsWebView=true` on
+  that key across both entry modes. Emulator evidence only; no physical PASS claim.
+

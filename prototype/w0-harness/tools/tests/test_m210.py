@@ -245,3 +245,42 @@ key() {
                 self.assertEqual((Path(d)/'keys').read_text().splitlines(),['22'])
                 self.assertIn('::error::M210',run.stdout)
                 self.assertIn("web:android.widget.Button(text='Go fullscreen',id='fsbtn')",run.stdout)
+
+    def test_m2103_hud_down_focus_handoff_and_no_pre_down_ping_pong(self):
+        pf=dict(event='PAGE_FINISHED',data=dict(url='https://appassets.androidplatform.net/assets/m27/video-local.html',tabId=1))
+        down_d=dict(event='KEY_EVENT',data=dict(keyCode=20,action='DOWN',focus='androidx.compose.ui.platform.AndroidComposeView',focusIsWebView=False))
+        wv_gain=dict(event='WEBVIEW_FOCUS',data=dict(state='gained',hasFocus=True,tabId=1))
+        down_u=dict(event='KEY_EVENT',data=dict(keyCode=20,action='UP',focus='android.webkit.WebView',focusIsWebView=True))
+        pk_d=dict(event='KEY_EVENT',data=dict(keyCode=22,action='DOWN',focus='android.webkit.WebView',focusIsWebView=True))
+        pk_u=dict(event='KEY_EVENT',data=dict(keyCode=22,action='UP',focus='android.webkit.WebView',focusIsWebView=True))
+        good=[pf,down_d,wv_gain,down_u,pk_d,pk_u]
+        res=m.hud_down(good)
+        self.assertEqual(res['preWebViewFocus'],[])
+        self.assertEqual(len(res['transitionWebViewFocus']),1)
+        self.assertTrue(all(k['focusIsWebView'] for k in res['firstPageKey']))
+        wv_lost=dict(event='WEBVIEW_FOCUS',data=dict(state='lost',hasFocus=False,tabId=1))
+        bad_cases=[
+            [wv_gain,wv_lost]+good, # pre-Down ping-pong
+            [wv_gain]+good,         # pre-Down WebView focus while HUD visible
+            [pf,down_d,down_u,pk_d,pk_u], # missing WEBVIEW_FOCUS gained
+            [pf,down_d,wv_gain,wv_lost,down_u,pk_d,pk_u], # lost before first page key
+            [pf,down_d,wv_gain,down_u,pk_d,wv_lost,pk_u], # lost during first page key
+            [pf,down_d,wv_gain,down_u,dict(event='KEY_EVENT',data=dict(pk_d['data'],focus='androidx.compose.ui.platform.AndroidComposeView',focusIsWebView=False)),pk_u],
+            [pf,down_d,wv_gain,down_u,pk_d,dict(event='KEY_EVENT',data=dict(pk_u['data'],focus=None,focusIsWebView=False))],
+        ]
+        for bad in bad_cases:
+            with self.assertRaises(AssertionError):m.hud_down(bad)
+        pool=(K/'web/WebViewPool.kt').read_text()
+        attach=pool.split('private fun attach(wv: WebView)',1)[1].split('private fun detach',1)[0]
+        self.assertIn('if (!AppState.hudVisible)',attach)
+        self.assertIn('wv.requestFocus()',attach)
+        self.assertIn('"WEBVIEW_FOCUS"',pool)
+        browser=(K/'ui/BrowserScreen.kt').read_text()
+        self.assertIn('pool.focusPage()',browser)
+        self.assertIn('Key.DirectionDown',browser)
+        activity=(K/'BrowserActivityBase.kt').read_text()
+        self.assertIn('"focus" to focusedView?.javaClass?.name',activity)
+        self.assertIn('"focusIsWebView" to (focusedView != null && focusedView === pool.currentWebView)',activity)
+        gate=(ROOT/'tools/emulator-m210-checks.sh').read_text()
+        self.assertIn('check-m210.py" hud-down "$OUT/navigation.txt"',gate)
+

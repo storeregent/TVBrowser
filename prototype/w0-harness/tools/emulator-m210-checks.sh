@@ -180,6 +180,7 @@ texts=[n.get('text','') for n in E.parse(sys.argv[1]).iter('node')]
 assert 'Back' in texts and 'Reload' in texts,('Tests path did not have visible HUD',texts)
 PYHUD
 page_button play
+python3 "$SCRIPT_DIR/check-m210.py" hud-down "$OUT/navigation.txt" | tee "$OUT/hud-down-focus.txt"
 python3 "$SCRIPT_DIR/check-m29.py" ready "$OUT/navigation.txt" | tee "$OUT/ready.txt"
 page_button fsbtn
 wait_log FULLSCREEN_READY
