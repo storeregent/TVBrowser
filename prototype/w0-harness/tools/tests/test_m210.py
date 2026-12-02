@@ -86,31 +86,162 @@ class M210Tests(unittest.TestCase):
     def test_native_focus_rejects_hud_focus_and_requires_visible_hud(self):
         with tempfile.TemporaryDirectory() as d:
             p=Path(d)/'ui.xml'
-            for target in ('android.webkit.WebView','android.view.View'):
-                p.write_text('<hierarchy><node text="Back"/><node text="Reload"/><node class="android.webkit.WebView" '+
-                             ('focused="true"/>' if target=='android.webkit.WebView' else '><node class="android.view.View" focused="true"/></node>')+'</hierarchy>')
-                self.assertTrue(m.native_page(p))
-            p.write_text('<hierarchy><node text="Back" focused="true"/><node text="Reload"/><node class="android.webkit.WebView"/></hierarchy>')
+            # 1. Positive fixtures: WebView itself focused, and virtual web child focused with zero outside focus.
+            p.write_text('<hierarchy><node text="Back"/><node text="Reload"/><node class="android.webkit.WebView" focused="true"/></hierarchy>')
+            self.assertTrue(m.native_page(p))
+            p.write_text('<hierarchy><node text="Back"/><node text="Reload"/><node class="android.webkit.WebView" focused="false"><node class="android.widget.Button" text="Play local clip" resource-id="play" focused="true"/></node></hierarchy>')
+            self.assertTrue(m.native_page(p))
+            # 2. Negative fixture: HUD-focused with a virtual web child focused (must be False).
+            p.write_text('<hierarchy><node class="android.view.View" focused="true"><node text="Back"/></node><node text="Reload"/><node class="android.webkit.WebView" focused="false"><node class="android.widget.Button" text="Go fullscreen" resource-id="fsbtn" focused="true"/></node></hierarchy>')
+            self.assertFalse(m.native_page(p))
+            self.assertEqual(m.focused_nodes(p),"non-web:android.view.View(text='Back'), web:android.widget.Button(text='Go fullscreen',id='fsbtn')")
+            # Dual HUD + inner WebView focused (D-youtube.xml shape) must also be False.
+            p.write_text('<hierarchy><node text="Back" focused="true"/><node text="Reload"/><node class="android.webkit.WebView" focused="true"/></hierarchy>')
+            self.assertFalse(m.native_page(p))
+            # 3. Negative fixture: wrapper-focused (must be False).
+            p.write_text('<hierarchy><node text="Back"/><node text="Reload"/><node class="android.widget.FrameLayout" focused="true"><node class="android.webkit.WebView" focused="false"/></node></hierarchy>')
+            self.assertFalse(m.native_page(p))
+            p.write_text('<hierarchy><node text="Back"/><node text="Reload"/><node class="android.widget.FrameLayout" focused="true"><node class="android.webkit.WebView" focused="true"/></node></hierarchy>')
+            self.assertFalse(m.native_page(p))
+            # Unfocused everywhere -> False; missing HUD -> AssertionError.
+            p.write_text('<hierarchy><node text="Back"/><node text="Reload"/><node class="android.webkit.WebView" focused="false"/></hierarchy>')
             self.assertFalse(m.native_page(p))
             p.write_text('<hierarchy><node class="android.webkit.WebView" focused="true"/></hierarchy>')
             with self.assertRaises(AssertionError):m.native_page(p)
 
+    def test_dump_ui_best_effort_rm_and_mandatory_fresh_valid_xml(self):
+        helper=ROOT/'tools/m27-remote.sh'
+        for mode,expect_ok in (('rm_fails_then_ok',True),('stale_bridge_error_then_ok',True),('pull_fails',False),('bad_xml',False)):
+            with tempfile.TemporaryDirectory() as d:
+                base=Path(d); fake=base/'bin'; fake.mkdir(); out=base/'out'; out.mkdir()
+                (base/'remote_xml').write_text('<hierarchy><node text="stale"/></hierarchy>')
+                (fake/'timeout').write_text('#!/usr/bin/env bash\nshift\nexec "$@"\n')
+                (fake/'adb').write_text(r'''#!/usr/bin/env bash
+set -euo pipefail
+count_file="'''+str(base/'count')+r'''"
+n=$(( $(cat "$count_file" 2>/dev/null || echo 0) + 1 ))
+if [ "${1:-}" = "shell" ] && [ "${2:-}" = "rm" ]; then
+  [ "$MODE" != "rm_fails_then_ok" ] || exit 1
+  rm -f "'''+str(base/'remote_xml')+r'''"
+  exit 0
+fi
+if [ "${1:-}" = "shell" ] && [ "${2:-}" = "uiautomator" ]; then
+  echo "$n" > "$count_file"
+  if [ "$MODE" = "stale_bridge_error_then_ok" ] && [ "$n" = "1" ]; then
+    echo "ERROR: null root node returned by UiTestAutomationBridge."
+    exit 0
+  fi
+  if [ "$MODE" = "bad_xml" ]; then
+    printf '%s' '<hierarchy><broken' > "'''+str(base/'remote_xml')+r'''"
+  else
+    printf '%s' '<hierarchy><node text="fresh" focused="true" class="android.view.View"/></hierarchy>' > "'''+str(base/'remote_xml')+r'''"
+  fi
+  echo "UI hierchary dumped to: /sdcard/m27.xml"
+  exit 0
+fi
+if [ "${1:-}" = "pull" ]; then
+  [ "$MODE" != "pull_fails" ] || exit 1
+  cp "'''+str(base/'remote_xml')+r'''" "$3"
+  exit 0
+fi
+exit 1
+''')
+                for f in (fake/'timeout',fake/'adb'): f.chmod(0o755)
+                env=dict(PATH=f"{fake}:/usr/bin:/bin",OUT=str(out),MODE=mode,PYTHONDONTWRITEBYTECODE='1')
+                cmd=f'set -Eeuo pipefail; trap "exit 99" ERR; source "{helper}"; dump_ui'
+                run=subprocess.run(['bash','-c',cmd],env=env,capture_output=True,text=True,timeout=10)
+                self.assertEqual(run.returncode==0,expect_ok,(mode,run.returncode,run.stdout,run.stderr))
+                if expect_ok:
+                    self.assertIn('fresh',(out/'ui.xml').read_text())
+                else:
+                    self.assertFalse((out/'ui.xml').exists())
+                    self.assertIn('::error::M27 no fresh UI dump',run.stdout)
+
     def test_native_focus_setup_is_bounded_down_only_before_dom(self):
         gate=(ROOT/'tools/emulator-m210-checks.sh').read_text()
-        helper=gate.split('native_page_focus() {',1)[1].split('page_button() {',1)[0]
+        body='focused_nodes() {'+gate.split('focused_nodes() {',1)[1].split('cleanup() {',1)[0]
+        body+='wait_key_event() {'+gate.split('wait_key_event() {',1)[1].split('action() {',1)[0]
+        button=gate.split('page_button() {',1)[1].split('action() {',1)[0]
+        self.assertLess(button.index('native_page_focus'),button.index("if msg.startswith('M28_PAGE_FOCUS ')"))
         for failures,expected in ((0,0),(2,2),(99,6)):
             with tempfile.TemporaryDirectory() as d:
                 program=r'''
-set -euo pipefail
-OUT="$1"; SCRIPT_DIR=x; failures="$2"; dumps=0
-key() { echo "$1" >> "$OUT/keys"; }
-dump_ui() { dumps=$((dumps+1)); }
-python3() { [ "$dumps" -gt "$failures" ]; }
-native_page_focus() {
-'''+helper+'\nnative_page_focus\n'
-                run=subprocess.run(['bash','-c',program,'test',d,str(failures)],capture_output=True,text=True,timeout=5)
+set -Eeuo pipefail
+OUT="$1"; SCRIPT_DIR="$2"; failures="$3"; presses=0
+export M210_KEY_WAIT_S=1 M210_SETTLE_WAIT_S=1 PYTHONDONTWRITEBYTECODE=1
+: > "$OUT/navigation.txt"
+write_xml() {
+  if [ "$presses" -ge "$failures" ]; then
+    printf '%s' '<hierarchy><node text="Back"/><node text="Reload"/><node class="android.webkit.WebView" focused="true"/></hierarchy>' > "$OUT/ui.xml"
+  else
+    printf '%s' "<hierarchy><node class=\"android.view.View\" focused=\"true\"><node text=\"Back\"/></node><node text=\"Reload\"/><node text=\"step-$presses\"/><node class=\"android.webkit.WebView\" focused=\"false\"><node class=\"android.widget.Button\" text=\"Go fullscreen\" resource-id=\"fsbtn\" focused=\"true\"/></node></hierarchy>" > "$OUT/ui.xml"
+  fi
+}
+key() {
+  echo "$1" >> "$OUT/keys"
+  presses=$((presses+1))
+  printf 'I/W0H: {"event":"KEY_EVENT","data":{"keyCode":%s,"action":"DOWN"}}\nI/W0H: {"event":"KEY_EVENT","data":{"keyCode":%s,"action":"UP"}}\n' "$1" "$1" >> "$OUT/navigation.txt"
+}
+dump_ui() { write_xml; }
+'''+body+'\nnative_page_focus\n'
+                run=subprocess.run(['bash','-c',program,'test',d,str(ROOT/'tools'),str(failures)],capture_output=True,text=True,timeout=10)
                 keys=(Path(d)/'keys').read_text().splitlines() if (Path(d)/'keys').exists() else []
                 self.assertEqual(keys,['20']*expected)
-                self.assertEqual(run.returncode==0,failures<6)
-        button=gate.split('page_button() {',1)[1].split('action() {',1)[0]
-        self.assertLess(button.index('native_page_focus'),button.index("if msg.startswith('M28_PAGE_FOCUS ')") )
+                self.assertEqual(run.returncode==0,failures<=6)
+                if failures>6:
+                    self.assertIn('::error::M210 native page focus not reached after six Down presses',run.stdout)
+                    self.assertIn("non-web:android.view.View(text='Back')",run.stdout)
+                    self.assertIn("web:android.widget.Button(text='Go fullscreen',id='fsbtn')",run.stdout)
+
+    def test_page_button_waits_for_offset_key_and_focus_or_dump_change(self):
+        gate=(ROOT/'tools/emulator-m210-checks.sh').read_text()
+        body='focused_nodes() {'+gate.split('focused_nodes() {',1)[1].split('cleanup() {',1)[0]
+        body+='wait_key_event() {'+gate.split('wait_key_event() {',1)[1].split('action() {',1)[0]
+        # 1. Deterministic HUD -> play -> fsbtn flow with pre-existing fsbtn focus under HUD.
+        with tempfile.TemporaryDirectory() as d:
+            program=r'''
+set -Eeuo pipefail
+OUT="$1"; SCRIPT_DIR="$2"; state=hud_fsbtn
+export M210_KEY_WAIT_S=1 M210_SETTLE_WAIT_S=1 PYTHONDONTWRITEBYTECODE=1
+printf 'I/W0H: {"event":"CONSOLE","data":{"message":"M28_PAGE_FOCUS {\\"id\\":\\"fsbtn\\"}"}}\n' > "$OUT/navigation.txt"
+dump_ui() {
+  case "$state" in
+    hud_fsbtn) printf '%s' '<hierarchy><node class="android.view.View" focused="true"><node text="Back"/></node><node text="Reload"/><node class="android.webkit.WebView" focused="false"><node class="android.widget.Button" text="Go fullscreen" resource-id="fsbtn" focused="true"/></node></hierarchy>' > "$OUT/ui.xml" ;;
+    page_fsbtn) printf '%s' '<hierarchy><node text="Back"/><node text="Reload"/><node class="android.webkit.WebView" focused="false"><node class="android.widget.Button" text="Go fullscreen" resource-id="fsbtn" focused="true"/></node></hierarchy>' > "$OUT/ui.xml" ;;
+    page_play) printf '%s' '<hierarchy><node text="Back"/><node text="Reload"/><node class="android.webkit.WebView" focused="false"><node class="android.widget.Button" text="Play local clip" resource-id="play" focused="true"/></node></hierarchy>' > "$OUT/ui.xml" ;;
+  esac
+}
+key() {
+  echo "$1" >> "$OUT/keys"
+  printf 'I/W0H: {"event":"KEY_EVENT","data":{"keyCode":%s,"action":"DOWN"}}\nI/W0H: {"event":"KEY_EVENT","data":{"keyCode":%s,"action":"UP"}}\n' "$1" "$1" >> "$OUT/navigation.txt"
+  case "$state:$1" in
+    hud_fsbtn:20) state=page_fsbtn ;;
+    page_fsbtn:22) state=page_play; printf 'I/W0H: {"event":"CONSOLE","data":{"message":"M28_PAGE_FOCUS {\\"id\\":\\"play\\"}"}}\n' >> "$OUT/navigation.txt" ;;
+    page_play:21) state=page_fsbtn; printf 'I/W0H: {"event":"CONSOLE","data":{"message":"M28_PAGE_FOCUS {\\"id\\":\\"fsbtn\\"}"}}\n' >> "$OUT/navigation.txt" ;;
+  esac
+}
+'''+body+'\npage_button play\npage_button fsbtn\n'
+            run=subprocess.run(['bash','-c',program,'test',d,str(ROOT/'tools')],capture_output=True,text=True,timeout=10)
+            self.assertEqual(run.returncode,0,(run.stdout,run.stderr))
+            self.assertEqual((Path(d)/'keys').read_text().splitlines(),['20','22','23','21','23'])
+        # 2. Fails immediately (no blind 8x loop) and prints focused nodes when key causes no focus/dump change or no new KEY_EVENT after offset.
+        for fail_mode in ('no_change','stale_key_only'):
+            with tempfile.TemporaryDirectory() as d:
+                program=r'''
+set -Eeuo pipefail
+OUT="$1"; SCRIPT_DIR="$2"; FAIL_MODE="$3"
+export M210_KEY_WAIT_S=1 M210_SETTLE_WAIT_S=1 PYTHONDONTWRITEBYTECODE=1
+printf 'I/W0H: {"event":"KEY_EVENT","data":{"keyCode":22,"action":"DOWN"}}\nI/W0H: {"event":"KEY_EVENT","data":{"keyCode":22,"action":"UP"}}\nI/W0H: {"event":"CONSOLE","data":{"message":"M28_PAGE_FOCUS {\\"id\\":\\"fsbtn\\"}"}}\n' > "$OUT/navigation.txt"
+dump_ui() {
+  printf '%s' '<hierarchy><node text="Back"/><node text="Reload"/><node class="android.webkit.WebView" focused="false"><node class="android.widget.Button" text="Go fullscreen" resource-id="fsbtn" focused="true"/></node></hierarchy>' > "$OUT/ui.xml"
+}
+key() {
+  echo "$1" >> "$OUT/keys"
+  [ "$FAIL_MODE" = "stale_key_only" ] || printf 'I/W0H: {"event":"KEY_EVENT","data":{"keyCode":%s,"action":"DOWN"}}\nI/W0H: {"event":"KEY_EVENT","data":{"keyCode":%s,"action":"UP"}}\n' "$1" "$1" >> "$OUT/navigation.txt"
+}
+'''+body+'\npage_button play\n'
+                run=subprocess.run(['bash','-c',program,'test',d,str(ROOT/'tools'),fail_mode],capture_output=True,text=True,timeout=10)
+                self.assertNotEqual(run.returncode,0,fail_mode)
+                self.assertEqual((Path(d)/'keys').read_text().splitlines(),['22'])
+                self.assertIn('::error::M210',run.stdout)
+                self.assertIn("web:android.widget.Button(text='Go fullscreen',id='fsbtn')",run.stdout)

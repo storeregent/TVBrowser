@@ -10,6 +10,13 @@ STAGE=pre_ime
 [ "$MODE" != "activity only" ] || STAGE=activity
 mkdir -p "$OUT"
 LOG_PID=''
+focused_nodes() {
+  if [ -f "$OUT/ui.xml" ]; then
+    python3 "$SCRIPT_DIR/check-m210.py" focused-nodes "$OUT/ui.xml" 2>/dev/null || echo '<invalid-ui.xml>'
+  else
+    echo '<no-ui.xml>'
+  fi
+}
 cleanup() {
   local rc=$?
   if [ -n "$LOG_PID" ]; then kill "$LOG_PID" 2>/dev/null || true; wait "$LOG_PID" 2>/dev/null || true; fi
@@ -18,7 +25,7 @@ cleanup() {
     echo '::notice::M2.10 blocking OUTCOME gate PASS: paused toggles twice, right/left currentTime moves >=5s, Back returns focus'
   else
     echo '- [ ] **FAIL** M2.10 fullscreen media OUTCOME gate' > "$OUT/SUMMARY.md"
-    echo "::error::M210 failed: $(tail -c 1600 "$OUT/remote.txt" 2>/dev/null | tr '\n' ' ')"
+    echo "::error::M210 failed (focused=[$(focused_nodes)]): $(tail -c 1400 "$OUT/remote.txt" 2>/dev/null | tr '\n' ' ')"
   fi
   exit "$rc"
 }
@@ -35,30 +42,63 @@ wait_log() {
     sleep .1
   done
 }
+wait_key_event() {
+  local code="$1" offset="$2" deadline=$((SECONDS + ${M210_KEY_WAIT_S:-10}))
+  until python3 "$SCRIPT_DIR/check-m210.py" key-seen "$OUT/navigation.txt" "$offset" "$code"; do
+    if (( SECONDS >= deadline )); then
+      dump_ui || true
+      echo "::error::M210 missing KEY_EVENT keyCode=$code after offset=$offset; focused=[$(focused_nodes)]"
+      return 1
+    fi
+    sleep .1
+  done
+}
+step_key() {
+  local code="$1" offset deadline
+  [ -f "$OUT/navigation.txt" ] || : > "$OUT/navigation.txt"
+  offset="$(wc -c < "$OUT/navigation.txt" | tr -d ' ')"
+  if [ -f "$OUT/ui.xml" ]; then cp -f "$OUT/ui.xml" "$OUT/ui.prev.xml"; else rm -f "$OUT/ui.prev.xml"; fi
+  key "$code"
+  wait_key_event "$code" "$offset" || return 1
+  deadline=$((SECONDS + ${M210_SETTLE_WAIT_S:-5}))
+  while true; do
+    dump_ui || return 1
+    if python3 "$SCRIPT_DIR/check-m210.py" step-changed "$OUT/navigation.txt" "$offset" "$OUT/ui.prev.xml" "$OUT/ui.xml"; then
+      echo "step_key code=$code offset=$offset focused=[$(focused_nodes)]" >> "$OUT/remote.txt"
+      return 0
+    fi
+    if (( SECONDS >= deadline )); then
+      echo "::error::M210 keyCode=$code after offset=$offset produced no focus event or dump change; focused=[$(focused_nodes)]"
+      return 1
+    fi
+    sleep .2
+  done
+}
 native_page_focus() {
   local attempt
   # Never trust DOM activeElement while the HUD owns native focus.
-  # Six Down presses maximum, with a fresh dump before each decision.
+  # Move from the HUD to the page with bounded Down until strict native_page passes.
+  dump_ui || return 1
   for attempt in 0 1 2 3 4 5 6; do
-    dump_ui
     if python3 "$SCRIPT_DIR/check-m210.py" native-page "$OUT/ui.xml"; then
-      echo "native-page verified after $attempt Down presses" >> "$OUT/remote.txt"
+      echo "native-page verified after $attempt Down presses; focused=[$(focused_nodes)]" | tee -a "$OUT/remote.txt"
       return 0
     fi
-    echo "native-page absent attempt=$attempt; Down only (HUD retained)" >> "$OUT/remote.txt"
-    [ "$attempt" = 6 ] || key 20
+    echo "native-page absent attempt=$attempt focused=[$(focused_nodes)]; Down only (HUD retained)" | tee -a "$OUT/remote.txt"
+    if [ "$attempt" = 6 ]; then break; fi
+    step_key 20 || return 1
   done
-  echo '::error::M210 native page focus not reached after six Down presses'
+  echo "::error::M210 native page focus not reached after six Down presses; focused=[$(focused_nodes)]"
   return 1
 }
 page_button() {
-  local expected="$1" label attempt
+  local expected="$1" label='' attempt code offset
+  native_page_focus || return 1
   for attempt in $(seq 1 8); do
-    native_page_focus
     label="$(python3 - "$OUT/navigation.txt" <<'PYFOCUS'
 import json,sys
 focus=''
-for line in open(sys.argv[1]):
+for line in open(sys.argv[1],errors='replace'):
     try:
         row=json.loads(line[line.index('{'):]);msg=row.get('data',{}).get('message','')
         if msg.startswith('M28_PAGE_FOCUS '):focus=json.loads(msg.split(' ',1)[1])['id']
@@ -66,19 +106,23 @@ for line in open(sys.argv[1]):
 print(focus)
 PYFOCUS
 )"
-    echo "button=$expected attempt=$attempt focus=$label" >> "$OUT/remote.txt"
+    echo "button=$expected attempt=$attempt focus=$label focused=[$(focused_nodes)]" >> "$OUT/remote.txt"
     [ "$label" != "$expected" ] || break
-    case "$label:$expected" in fsbtn:play) key 22 ;; play:fsbtn) key 21 ;; *) key 20 ;; esac
+    case "$label:$expected" in fsbtn:play) code=22 ;; play:fsbtn) code=21 ;; *) code=20 ;; esac
+    step_key "$code" || return 1
   done
-  [ "$label" = "$expected" ] || { echo "::error::M210 could not verify $expected focus"; return 1; }
-  python3 - "$OUT/ui.xml" <<'PY'
-import sys,xml.etree.ElementTree as E
-def focused(n,page=False):
-    page=page or n.get('class')=='android.webkit.WebView'
-    return (page and n.get('focused')=='true') or any(focused(c,page) for c in n)
-assert focused(E.parse(sys.argv[1]).getroot()),'native focus not in page'
-PY
+  if [ "$label" != "$expected" ]; then
+    echo "::error::M210 could not verify $expected focus (last=$label); focused=[$(focused_nodes)]"
+    return 1
+  fi
+  if ! python3 "$SCRIPT_DIR/check-m210.py" native-page "$OUT/ui.xml"; then
+    echo "::error::M210 native focus left page before $expected OK; focused=[$(focused_nodes)]"
+    return 1
+  fi
+  [ -f "$OUT/navigation.txt" ] || : > "$OUT/navigation.txt"
+  offset="$(wc -c < "$OUT/navigation.txt" | tr -d ' ')"
   key 23
+  wait_key_event 23 "$offset" || return 1
 }
 action() {
   local name="$1" code="$2" assertion="$3"
@@ -145,10 +189,7 @@ wait_log FULLSCREEN_HIDE
 wait_log FULLSCREEN_RETURN_FOCUS
 python3 "$SCRIPT_DIR/check-m210.py" back "$OUT/navigation.txt" | tee "$OUT/back.txt"
 dump_ui
-python3 - "$OUT/ui.xml" <<'PYEXIT'
-import sys,xml.etree.ElementTree as E
-def focused(n,page=False):
-    page=page or n.get('class')=='android.webkit.WebView'
-    return (page and n.get('focused')=='true') or any(focused(c,page) for c in n)
-assert focused(E.parse(sys.argv[1]).getroot()),'page focus not returned'
-PYEXIT
+if ! python3 "$SCRIPT_DIR/check-m210.py" native-page "$OUT/ui.xml"; then
+  echo "::error::M210 page focus not returned after Back; focused=[$(focused_nodes)]"
+  exit 1
+fi
