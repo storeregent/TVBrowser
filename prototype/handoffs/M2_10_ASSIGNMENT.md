@@ -3,41 +3,92 @@
 | Field | Value |
 |---|---|
 | Base | `main` @ `e1467ad` (M2.9.1) |
-| Source | `reports/expert-review/LEAD_TRIAGE_e1467ad.md` (verified findings only) + founder device report (fullscreen keys still fail on the TV) |
+| Source | External fix report "M2.9.2" (founder-shared 2026-12-02), Lead-verified; summary in `reports/expert-review/LEAD_TRIAGE_e1467ad.md` §Fix report. Earlier reviews: same folder |
 | Scope | `prototype/w0-harness/**` and `.github/workflows/w0-harness.yml` only |
 | Budget | 1.5 h / 4 CI runs. S1–S5 apply |
-| PR title | `W0 harness M2.10: fullscreen focus on FullScreenView, error fallback, crash exit, diagnostics` |
+| PR title | `W0 harness M2.10: fullscreen key router, no silent drops, Chromium focus, build banner` |
 | Version | `0.4.7-m2.10` (code 13) |
+
+## Why (verified facts, do not re-litigate)
+
+- On the TV, OK/Left/Right in fullscreen do nothing; only Back works. This holds on the local clip and on YouTube. CI (emulator, adb keys) passes. **The TV root cause is UNPROVEN**; there is no device trace.
+- On a complete press (DOWN repeat 0, then a non-canceled UP, overlay visible, controller present), M2.9 submits correctly. The emulator measured pause and seek.
+- **Silent exits (VERIFIED, `BrowserActivityBase.kt:586-596`, `FullscreenMediaController.kt`):** these consume the key and show **nothing** (no label, no `FULLSCREEN_MEDIA`):
+  - an UP without a stored DOWN;
+  - a canceled UP;
+  - a missing controller;
+  - a closed controller.
+  The 3 s watchdog only starts after a submit.
+- **Wrapper focus (VERIFIED):** `enterFullscreen` sets the wrapper `isFocusable=true` and focuses it. A focused ViewGroup handles keys itself, so the native fallback never reaches Chromium's `FullScreenView`. `check-m28.py` passes falsely because `isInCustomHierarchy` accepts the wrapper.
+- **The app has no hook before the IME stage** (ViewRootImpl pre-IME → IME → post-IME → Activity).
+- **Do NOT rely on** "Chromium handles Back by itself". On this TV, an a9227c5 log shows Back reaching the activity (`BACK_DISPATCH handledBy=fullscreen_exit`), and the app does not opt into `enableOnBackInvokedCallback`.
 
 ## Required
 
-1. **Focus the real Chromium view (triage RC2).**
-   - The custom view from `onShowCustomView` is a wrapper FrameLayout; Chromium's `FullScreenView` is a descendant.
-   - Do **not** make the wrapper focusable.
-   - Find the deepest focusable descendant (expected `FullScreenView`), `requestFocus()` it, and log `FULLSCREEN_FOCUS {target class, depth, hasFocus}`.
-   - `dispatchContentKey` must deliver to the focused view's hierarchy so that `FullScreenView.dispatchKeyEvent` runs.
-   - Cite `FullScreenView.java` (`requestFocus` → `mAwViewMethods.requestFocus()`).
-   - Gate: the focused class must **not** be the wrapper. Fail-first on `e1467ad` once (one-time evidence, no recurring control).
-2. **Fallback on error (triage 1b/1a).** If `found=true` but `error` is `NotAllowedError`, `play_timeout`, `js_timeout` or `js_result_unavailable`, replay the original key pair natively (as for `found=false`) and log `fallback=true, reason`. Do **not** change `mediaPlaybackRequiresUserGesture`.
-3. **Target selection (triage 1d).** Prefer `document.fullscreenElement` (video, or the descendant video with the largest visible area and the highest readyState). Otherwise use the largest visible video, **paused included**. Extend the Node tests.
-4. **Renderer crash in fullscreen (triage 2).** Call `fullscreenHost?.exitFullscreen()` first in `onRenderProcessGoneInternal`, and in `destroyAllLive` when the owner is destroyed. Close the controller. Extend the existing B3 crash path with a fullscreen variant if feasible within budget; otherwise add a unit-level test and report it.
-5. **IO-thread race (triage 3).** `labLiveCount()` must not read `live` / `prewarm` off the UI thread: keep a `@Volatile`/atomic mirror updated on the UI thread.
-6. **Self-diagnosing feedback (device evidence without adb).**
-   - On every fullscreen key the harness handles, the native label shows the short reason, for example: `+10 s`, `Paused`, `No video (fallback)`, `Error: NotAllowedError`, `Error: js_result_unavailable`.
-   - Also show a tiny persistent corner tag in fullscreen: `keys→app ✓` after the first key reaches `Activity.dispatchKeyEvent`.
-   - The founder can then report exactly what he saw.
-7. **Controller tests:** JVM or Robolectric-free tests for the fallback decision (`found` / `error` → fallback yes/no). Extract it as a pure function.
+**A. One fullscreen key router, two entry points.**
+1. Extract the fullscreen media-key logic into one function `routeFullscreenKey(event, stage)`, with the decision logic as a **pure reducer** (like `LongOkPolicy`).
+2. It covers keys 23/66/160/85/126/127/21/89/22/90 while `isFullscreenShowing`.
+3. **Every UP ends in either a submit or a named drop reason:** `orphan_up`, `canceled`, `long_ok`, `no_controller`.
+   - Log `FULLSCREEN_ROUTE {keyCode, stage, action, drop, heldMs, source, deviceId, repeat}`.
+   - For every drop except `long_ok`, show the label `Key <code> ignored: <reason>`.
+4. Fullscreen OK no longer depends on `LongOkPolicy` state or `AppState.screen`.
+   - A short press toggles.
+   - A press ≥ 600 ms is consumed (no HUD toggle), keeping the M2.8 policy.
+   - Repeats are consumed.
+5. **Entry 1:** `Activity.dispatchKeyEvent` (the existing position).
+6. **Entry 2:** `dispatchKeyEventPreIme` on the overlay (a `FrameLayout` subclass), which runs before the IME stage.
+   - If pre-IME handles the key, the Activity must not act on it again. Prove "one press = one action" in tests.
+7. **Settings → "Fullscreen key entry": `pre-IME + activity` (default) / `activity only`.** This is a diagnostic A/B so that the founder can tell, without adb, whether pre-IME is what makes it work.
+   - Show the chosen mode in the banner (D).
+8. Back in fullscreen stays with the host: on UP, not canceled, it goes through the existing back callback, so `BACK_DISPATCH handledBy=fullscreen_exit` is still logged. Back is not routed to the media logic.
+
+**B. Focus Chromium's view, not the wrapper.**
+1. Remove `view.isFocusable = true` / `isFocusableInTouchMode = true` on the wrapper.
+2. Focus the first focusable descendant (expected: `FullScreenView`). Keep the old wrapper focus only as a last resort, and log that case.
+3. `FULLSCREEN_FOCUS` must report the real target class and depth.
+4. Fix `isInCustomHierarchy` / `check-m28.py` so that **wrapper focus fails** the gate.
+5. Show the fail-first on `e1467ad` once (one-time evidence; no recurring control build in CI).
+
+**C. No silent controller exit; truthful label.**
+1. `submit()` on a closed controller logs `FULLSCREEN_MEDIA error=controller_closed` and shows a label.
+2. The label is built from **measured** results:
+   - seek: `+10 s` / `-10 s` from `tAfter - tBefore`, or `Seek did not move`;
+   - `Paused` / `Playing` from `pausedAfter`;
+   - `No video in page` (found=false);
+   - `No JS result: <reason>`.
+3. The label stays 3 s (was 1.5 s).
+4. **Do not yet** enable a native fallback on `js_timeout` / `js_result_unavailable`, because of the double-action risk. Prepare it behind a constant, off, and document it. It is enabled only after the TV shows that label.
+
+**D. Build banner on fullscreen entry.** On every fullscreen entry, show for 4 s: `Keys ready · <version> · <git sha> · <flavor> · entry=<mode>`, and log `FULLSCREEN_READY` with the same fields. If the banner is missing, the wrong build is installed or the overlay is not in use.
+
+**E. Renderer crash in fullscreen (small, verified).** Call `fullscreenHost?.exitFullscreen()` first in `onRenderProcessGoneInternal`, and close the controller.
+
+## Tests
+
+- **JVM (pure router reducer):**
+  - orphan UP, canceled UP, held OK ≥ 600 ms, repeats, a missing controller;
+  - **the same event offered at both entry points → exactly one action**;
+  - source 769 and -1 both eligible.
+- **JVM:** the label-text function (measured delta → text).
+- **Emulator (blocking):**
+  1. **Enter through Tests with the HUD visible** (the founder's path; today the driver clears data, uses the URL field and presses Menu).
+  2. Play → Go fullscreen → assert `FULLSCREEN_READY` carries the built SHA, and `FULLSCREEN_FOCUS` target ≠ the wrapper.
+  3. OK / Right / Left / OK, asserting **exactly one** `FULLSCREEN_ROUTE` and one `FULLSCREEN_MEDIA` per press, plus the M2.9 outcome assertions (unchanged).
+  4. Back → hide plus page focus.
+  5. Run once with `entry=activity only` as well.
+- All existing gates stay green on **both** push and PR at the final head. The M2.7 advisory stays last.
 
 ## Rules
 
-- Existing gates stay green on **both** push and PR at the final head. The M2.7 advisory stays last.
-- No refactor of `AppState`, `UrlNormalizer`, CI structure or fixtures (W1 items).
+- No change to `mediaPlaybackRequiresUserGesture`; no site-specific (YouTube) hooks; no global media-key capture; no production code.
+- Cite AOSP `ViewRootImpl` / `ViewGroup.dispatchKeyEventPreIme` and Chromium `FullScreenView` for the behaviour you rely on.
 - No physical-device claims.
 - AGENTS.md §9 in the PR body. Do not merge.
 
-## Device acceptance (founder; required before Lead closes N5)
+## Founder device check after merge (no adb needed)
 
-On `0.4.7-m2.10`:
-1. In the local clip fullscreen, press Right, Left, OK and report the label text each time and whether the corner tag appears.
-2. Repeat on YouTube with Settings → Desktop UA **OFF**, then **ON**.
-3. Codex pulls the logs into `reports/W0/logs/M3/Haier_MatrixTV_CE_<sha>/fs-keys/`.
+1. Install **only** `harness-standard-debug.apk`. If two "TVBrowse W0 Harness" icons exist, uninstall both first.
+2. Tests → P1 local clip → Play → Go fullscreen. **Write down the banner text.**
+3. Press OK, Right, Left, OK, about 4 s apart, and write down each label verbatim. Check whether the burned-in timer jumps and whether the beep stops.
+4. Settings → Fullscreen key entry = `activity only`, then repeat step 3.
+5. Repeat step 3 on YouTube.

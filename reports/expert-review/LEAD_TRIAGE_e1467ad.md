@@ -42,3 +42,16 @@ The review is **good quality and useful**. About 70% of it is fully verified. It
 1. **For W0:** one bounded task, **M2.10** (`prototype/handoffs/M2_10_ASSIGNMENT.md`), covering only the verified fullscreen and robustness bugs, plus self-diagnosing feedback so the founder's report alone shows the failure cause. No refactors.
 2. **For W1:** findings 4, 5, 6, 7, 8 and 11 and the test strategy go into the expert-review input for the W1 architecture. They confirm the plan: **W1 is a fresh, architecture-first build, not a promotion of the harness.**
 3. **Still required:** the founder's device log (`fs-keys`) to explain why the local clip fails on the TV while passing CI. M2.10 acceptance requires a device log, not only CI.
+
+## Fix report "M2.9.2" (founder-shared, 2026-12-02): Lead verification
+
+This report comes after two further investigations: a forensic report that over-claimed (it called H1 "proven" from simulated sample data, and wrongly stated that Back is handled only by Chromium) and a careful diagnostic-plan report. The fix report revises the ranking itself, using the founder's M2.7 statement that keys worked in fullscreen with cursor mode ON.
+
+| Claim | Status | Note |
+|---|---|---|
+| A complete press reaching the activity is submitted correctly | **Verified** | Code `BrowserActivityBase.kt:586-596` plus CI outcomes |
+| Four silent exits (orphan UP, canceled UP, no controller, closed controller) show nothing | **Verified** | This also corrects the Lead's earlier statement to the founder that a label "always" appears |
+| A focused wrapper ViewGroup handles keys itself, so the native fallback never reaches FullScreenView | **Verified** | AOSP `ViewGroup.dispatchKeyEvent`; the `check-m28.py` false positive |
+| Keys probably reach the activity on this TV (cursor mode worked) | **Hypothesis** | From a manual report only |
+| TV root cause | **Unproven** | Candidates: wrong build or flavor installed; malformed press shape; owner JS returns nothing on WebView 157 |
+| Patch A–D (router + pre-IME entry, focus, truthful label, build banner) | **Adopted** as M2.10 | Added: a Settings A/B for the entry point, so pre-IME's effect is observable; renderer-crash exit. The conditional JS-timeout fallback stays off until the TV shows that label |
