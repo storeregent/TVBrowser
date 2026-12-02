@@ -35,10 +35,26 @@ wait_log() {
     sleep .1
   done
 }
+native_page_focus() {
+  local attempt
+  # Never trust DOM activeElement while the HUD owns native focus.
+  # Six Down presses maximum, with a fresh dump before each decision.
+  for attempt in 0 1 2 3 4 5 6; do
+    dump_ui
+    if python3 "$SCRIPT_DIR/check-m210.py" native-page "$OUT/ui.xml"; then
+      echo "native-page verified after $attempt Down presses" >> "$OUT/remote.txt"
+      return 0
+    fi
+    echo "native-page absent attempt=$attempt; Down only (HUD retained)" >> "$OUT/remote.txt"
+    [ "$attempt" = 6 ] || key 20
+  done
+  echo '::error::M210 native page focus not reached after six Down presses'
+  return 1
+}
 page_button() {
   local expected="$1" label attempt
   for attempt in $(seq 1 8); do
-    dump_ui
+    native_page_focus
     label="$(python3 - "$OUT/navigation.txt" <<'PYFOCUS'
 import json,sys
 focus=''

@@ -4,6 +4,7 @@ import importlib.util
 import json
 from pathlib import Path
 import sys
+import xml.etree.ElementTree as ET
 
 spec = importlib.util.spec_from_file_location('m29', Path(__file__).with_name('check-m29.py'))
 m29 = importlib.util.module_from_spec(spec)
@@ -16,6 +17,15 @@ def rows(path):
         except ValueError: pass
     return result
 
+def native_page(path):
+    root=ET.parse(path).getroot()
+    texts=[n.get('text','') for n in root.iter('node')]
+    assert 'Back' in texts and 'Reload' in texts, 'HUD must remain visible during page-focus setup'
+    def focused(node, page=False):
+        page=page or node.get('class')=='android.webkit.WebView'
+        return (page and node.get('focused')=='true') or any(focused(child,page) for child in node)
+    return focused(root)
+
 def press(data, code, stage):
     route=[r['data'] for r in data if r.get('event')=='FULLSCREEN_ROUTE']
     media=[r['data'] for r in data if r.get('event')=='FULLSCREEN_MEDIA']
@@ -23,10 +33,16 @@ def press(data, code, stage):
     assert route[0]['keyCode']==code and route[0]['stage']==stage and route[0]['drop'] is None,route
     assert media[0]['keyCode']==code and media[0]['found'] is True and media[0]['fallback'] is False and not media[0].get('error'),media
     assert route[0]['action']==media[0]['action'],(route,media)
-    return dict(route=route[0],media=media[0])
+    keys=[r['data'] for r in data if r.get('event')=='KEY_EVENT' and r['data'].get('keyCode')==code]
+    assert len(keys)==2 and [k.get('action') for k in keys]==['DOWN','UP'], ('missing/duplicate key trace',keys)
+    assert all(k.get('stage')==stage for k in keys), keys
+    return dict(route=route[0],media=media[0],keys=keys)
 
 if __name__=='__main__':
-    mode,path=sys.argv[1:3];data=rows(path)
+    mode,path=sys.argv[1:3]
+    if mode=='native-page':
+        sys.exit(0 if native_page(path) else 1)
+    data=rows(path)
     if mode=='count':
         Path(sys.argv[3]).write_text(str(len(data)))
     elif mode=='press':
@@ -34,7 +50,7 @@ if __name__=='__main__':
     elif mode=='ready':
         sha,entry=sys.argv[3:5]
         ready=[r['data'] for r in data if r.get('event')=='FULLSCREEN_READY']
-        assert ready and ready[-1]['sha']==sha and ready[-1]['version']=='0.4.7-m2.10' and ready[-1]['flavor']=='standard' and ready[-1]['entry']==entry and ready[-1]['hudVisible'] is True,ready
+        assert ready and ready[-1]['sha']==sha and ready[-1]['version']=='0.4.7-m2.10.1' and ready[-1]['flavor']=='standard' and ready[-1]['entry']==entry and ready[-1]['hudVisible'] is True,ready
         focus=[r['data'] for r in data if r.get('event')=='FULLSCREEN_FOCUS']
         assert any(f.get('depth',0)>0 and f.get('inCustom') and not f.get('wrapperFallback') and f.get('target')!='android.widget.FrameLayout' for f in focus),focus
         print('::notice::M210_READY '+json.dumps(dict(ready=ready,focus=focus)))

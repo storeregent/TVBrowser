@@ -1315,3 +1315,28 @@ keys, same events at both entries→one action, and truthful measured labels.
 Host controls reject wrapper focus and duplicate/missing route/media evidence.
 One-time baseline focus evidence and exact final push/PR results are in the
 PR's AGENTS§9 report; no recurring baseline build/control added to CI.
+
+### M2.10.1 — verified native focus and pre-IME key traces
+
+[Lead review7338721851](https://github.com/storeregent/TVBrowser/pull/35#issuecomment-7338721851)
+requires this small follow-up, version **0.4.7-m2.10.1 / code14**.
+Before every DOM-based button direction choice, the Tests/HUD-visible gate now
+reads a fresh native UI dump. If no focused node is under android.webkit.WebView,
+it sends Down only, at most6 times, and requires verification before considering
+M28_PAGE_FOCUS. The visible Back/Reload HUD is required throughout setup;
+verified Play remains mandatory. No Menu, URL, touch or JS action shortcut.
+
+Consumed pre-IME media and Back events now call the existing KEY_EVENT logger
+with stage=pre_ime; normal Activity events have stage=activity. A bounded shared
+identity history suppresses double logging if an event is re-offered at Activity.
+The logger counts initial Back DOWN exactly once in backKeyEventsSeen at either
+entry, before the fullscreen host callback can hide the overlay. Isolated DOWN
+and repeats remain traceable even without a subsequent UP. Router decisions,
+media actions, fallback policy, labels and older gates are unchanged.
+
+The existing exact-one ROUTE/MEDIA press checker additionally requires exactly
+one staged KEY_EVENT DOWN and UP, so CI exercises the new trace, not merely a
+static wiring check. Host controls reject missing/duplicate traces, HUD-native
+focus mistaken for page focus, missing HUD, and verify the actual bounded
+Down-only helper with ready/recovery/exhaustion cases. Final paired results and
+historical M2.10 failure remain in PR35's AGENTS§9 report; no physical PASS claim.

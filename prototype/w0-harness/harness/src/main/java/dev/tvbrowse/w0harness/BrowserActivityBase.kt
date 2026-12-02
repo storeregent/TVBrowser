@@ -154,6 +154,7 @@ abstract class BrowserActivityBase : ComponentActivity() {
     private var fullscreenMedia: FullscreenMediaController? = null
     private val mediaDowns = HashMap<Int, KeyEvent>()
     private var fullscreenRouteState = FullscreenKeyRouter.State()
+    private val loggedKeyEvents = java.util.ArrayDeque<FullscreenKeyRouter.Event>()
     private var readyBanner: TextView? = null
     private val hideReadyBanner = Runnable { readyBanner?.visibility = View.GONE }
     private var mediaFeedback: TextView? = null
@@ -631,12 +632,14 @@ abstract class BrowserActivityBase : ComponentActivity() {
 
     private fun routeFullscreenKey(event: KeyEvent, stage: String): Boolean {
         // Back is host-owned even before IME: never let Chromium bypass our callback/log.
+        if (stage == "pre_ime" && isFullscreenShowing && event.keyCode == KeyEvent.KEYCODE_BACK) logKeyEvent(event, stage)
         if (routeFullscreenBack(event)) return true
         val input = FullscreenKeyRouter.Event(event.keyCode, event.action, event.repeatCount,
             event.downTime, event.eventTime, event.source, event.deviceId, event.isCanceled, event.isLongPress)
         val result = FullscreenKeyRouter.reduce(fullscreenRouteState, input, isFullscreenShowing, fullscreenMedia != null)
         fullscreenRouteState = result.state
         if (!result.handled || result.duplicate) return result.handled
+        if (stage == "pre_ime") logKeyEvent(event, stage)
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) mediaDowns[event.keyCode] = KeyEvent(event)
         if (result.record) {
             SessionLog.log("FULLSCREEN_ROUTE", jsonObject("keyCode" to event.keyCode, "stage" to stage,
@@ -697,9 +700,6 @@ abstract class BrowserActivityBase : ComponentActivity() {
             }
             LongOkPolicy.Action.PASS -> Unit
         }
-        if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_BACK) {
-            AppState.backKeyEventsSeen++
-        }
 
         // HUD toggle: dedicated Menu key (§4.2).
         if (!isFullscreenShowing && event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_MENU) {
@@ -733,10 +733,20 @@ abstract class BrowserActivityBase : ComponentActivity() {
         return handled
     }
 
-    private fun logKeyEvent(event: KeyEvent) {
+    private fun logKeyEvent(event: KeyEvent, stage: String = "activity") {
+        val identity = FullscreenKeyRouter.Event(event.keyCode, event.action, event.repeatCount,
+            event.downTime, event.eventTime, event.source, event.deviceId, event.isCanceled, event.isLongPress)
+        // Pre-IME handled events normally stop before Activity; also dedupe a re-offered event.
+        if (loggedKeyEvents.contains(identity)) return
+        loggedKeyEvents.addLast(identity)
+        if (loggedKeyEvents.size > 64) loggedKeyEvents.removeFirst()
+        if (event.keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            AppState.backKeyEventsSeen++
+        }
         SessionLog.log(
             "KEY_EVENT",
             jsonObject(
+                "stage" to stage,
                 "code" to KeyEvent.keyCodeToString(event.keyCode),
                 "keyCode" to event.keyCode,
                 "action" to actionName(event.action),
