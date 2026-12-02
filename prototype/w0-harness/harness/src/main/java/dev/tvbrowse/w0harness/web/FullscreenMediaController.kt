@@ -6,6 +6,7 @@ import android.os.SystemClock
 import android.view.KeyEvent
 import android.webkit.WebView
 import dev.tvbrowse.w0harness.log.SessionLog
+import dev.tvbrowse.w0harness.util.FullscreenMediaLabel
 import dev.tvbrowse.w0harness.util.FullscreenMediaKeys.Action
 import dev.tvbrowse.w0harness.util.jsonObject
 import org.json.JSONObject
@@ -17,6 +18,10 @@ class FullscreenMediaController(
     private val feedback: (String) -> Unit,
     private val fallback: (KeyEvent, KeyEvent) -> Unit,
 ) {
+    companion object {
+        // OFF until TV evidence shows a missing-JS label; fallback could double-act after a late callback.
+        private const val FALLBACK_ON_MISSING_JS = false
+    }
     private data class Request(val action: Action, val down: KeyEvent, val up: KeyEvent)
     private val queue = java.util.ArrayDeque<Request>()
     private val handler = Handler(Looper.getMainLooper())
@@ -27,12 +32,18 @@ class FullscreenMediaController(
 
     fun submit(action: Action, down: KeyEvent, up: KeyEvent) {
         check(Looper.myLooper() == Looper.getMainLooper())
-        if (closed) return
+        if (closed) {
+            SessionLog.log("FULLSCREEN_MEDIA", jsonObject("key" to KeyEvent.keyCodeToString(up.keyCode), "keyCode" to up.keyCode, "action" to action.js,
+                "found" to null, "fallback" to false, "error" to "controller_closed",
+                "pausedBefore" to null, "pausedAfter" to null, "tBefore" to null, "tAfter" to null, "readyState" to null))
+            feedback("No JS result: controller_closed")
+            return
+        }
         if (queue.size >= 16) {
             SessionLog.log("FULLSCREEN_MEDIA", jsonObject("key" to KeyEvent.keyCodeToString(up.keyCode),
-                "action" to action.js, "found" to null, "fallback" to false, "error" to "queue_full",
+                "keyCode" to up.keyCode, "action" to action.js, "found" to null, "fallback" to false, "error" to "queue_full",
                 "pausedBefore" to null, "pausedAfter" to null, "tBefore" to null, "tAfter" to null, "readyState" to null))
-            feedback("No video control")
+            feedback("No JS result: queue_full")
             return
         }
         queue.add(Request(action, KeyEvent(down), KeyEvent(up)))
@@ -75,21 +86,18 @@ class FullscreenMediaController(
             if (timedOut || data?.optString("error") == "js_timeout") evaluate("cancel", token) { }
             val found = if (data?.has("found") == true && !data.isNull("found")) data.optBoolean("found") else null
             val error = if (timedOut) "play_timeout" else data?.optString("error")?.takeUnless { it.isBlank() || it == "null" }
-            val useFallback = found == false
+            val actualError = error ?: if (data == null) "js_result_unavailable" else null
+            val useFallback = found == false || (FALLBACK_ON_MISSING_JS && actualError in listOf("js_timeout", "js_result_unavailable"))
             val fields = mutableListOf<Pair<String, Any?>>("key" to KeyEvent.keyCodeToString(request.up.keyCode),
                 "keyCode" to request.up.keyCode, "action" to request.action.js, "found" to found,
-                "fallback" to useFallback, "error" to (error ?: if (data == null) "js_result_unavailable" else null))
+                "fallback" to useFallback, "error" to actualError)
             for (name in listOf("pausedBefore", "pausedAfter", "tBefore", "tAfter", "readyState")) {
                 fields.add(name to data?.opt(name)?.takeUnless { it == JSONObject.NULL })
             }
             SessionLog.log("FULLSCREEN_MEDIA", jsonObject(fields))
-            feedback(when {
-                useFallback || error != null || found != true -> "No video control"
-                request.action == Action.FORWARD -> "+10 s"
-                request.action == Action.REWIND -> "−10 s"
-                data?.optBoolean("pausedAfter", true) == true -> "Paused"
-                else -> "Playing"
-            })
+            fun number(name: String): Double? = if (data == null || data.isNull(name)) null else data.optDouble(name).takeIf { it.isFinite() }
+            val paused = if (data == null || data.isNull("pausedAfter")) null else data.optBoolean("pausedAfter")
+            feedback(FullscreenMediaLabel.text(request.action, found, paused, number("tBefore"), number("tAfter"), actualError))
             if (useFallback) fallback(request.down, request.up)
             slot = null
             busy = false

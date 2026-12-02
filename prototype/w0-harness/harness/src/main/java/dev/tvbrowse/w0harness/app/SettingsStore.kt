@@ -30,6 +30,10 @@ class SettingsStore(context: Context) {
 
     fun setDesktopUserAgent(value: Boolean) = prefs.edit().putBoolean(KEY_DESKTOP_UA, value).apply()
 
+    fun fullscreenPreIme(): Boolean = prefs.getBoolean(KEY_FULLSCREEN_PRE_IME, true)
+    fun fullscreenKeyEntry(): String = if (fullscreenPreIme()) "pre-IME + activity" else "activity only"
+    fun setFullscreenPreIme(value: Boolean) = prefs.edit().putBoolean(KEY_FULLSCREEN_PRE_IME, value).apply()
+
     // --- Future milestones (recorded in the header, UI shows them disabled until then) ---
 
     fun standbyMode(): String = prefs.getString(KEY_STANDBY_MODE, "prewarm") ?: "prewarm" // M2 (§5.3)
@@ -58,6 +62,7 @@ class SettingsStore(context: Context) {
 
     /** All current settings values, for the session header (brief §6). */
     fun snapshot(): Map<String, Any?> = sortedMapOf(
+        KEY_FULLSCREEN_PRE_IME to fullscreenKeyEntry(),
         KEY_ACTIVITY_VARIANT to activityVariant(),
         KEY_SAFE_BROWSING to safeBrowsingEnabled(),
         KEY_DESKTOP_UA to desktopUserAgent(),
@@ -70,6 +75,7 @@ class SettingsStore(context: Context) {
     )
 
     companion object {
+        const val KEY_FULLSCREEN_PRE_IME = "fullscreen_pre_ime"
         const val PREFS_NAME = "w0_settings"
 
         const val VARIANT_LOCKED = "locked"

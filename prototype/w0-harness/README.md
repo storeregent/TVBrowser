@@ -1251,3 +1251,67 @@ The old blocking driver is unchanged and the M2.7 clip advisory stays last.
 
 M2.9.1 acceptance status and exact paired runs are maintained in PR33's §9 report;
 host/JVM/emulator evidence is never a physical-device or frame-decode PASS.
+
+### M2.10 — fullscreen routing, native focus and self-diagnosis
+
+Assignment: `prototype/handoffs/M2_10_ASSIGNMENT.md`. Version **0.4.7-m2.10 / code13**.
+The current branch starts after docsPR34; harness/workflow before changes match
+`e1467ad`. Device symptom/root cause remains **UNPROVEN**; this work does not
+claim a TV fix or physical-device PASS. Follow the founder's A/B check in the
+assignment after Lead ACCEPT/founder merge.
+
+- One Activity-owned `routeFullscreenKey(event, stage)` uses pure
+  `FullscreenKeyRouter` for all ten specified media keys, independent of
+  Compose screen/LongOkPolicy. Pre-IME overlay and Activity entries share the
+  same state and bounded event-identity history (stage deliberately excluded).
+  DOWN buffers, repeats consume, UP submits once or logs named
+  orphan_up/canceled/long_ok/no_controller; all non-long drops show a label.
+  OK holds >=600ms consume without HUD changes; the platform long-press flag
+  also preserves the old adb-longpress consumption policy. Source/device are
+  logged, not eligibility filters. Router state resets per fullscreen session.
+- Settings → **Fullscreen key entry** toggles **pre-IME + activity** (default)
+  versus **activity only**, applies immediately, persists and is in settings
+  snapshots. No global media capture or site-specific hooks. Back is excluded
+  from the reducer; uncanceled UP calls the existing host back callback at
+  either active entry, preserving BACK_DISPATCH fullscreen_exit.
+- Focus selects the first focusable descendant, never promotes the custom
+  wrapper except an explicitly logged last resort. FULLSCREEN_FOCUS records
+  actual class/depth/wrapperFallback. Wrapper/self focus no longer satisfies
+  isInCustomHierarchy or the strengthened blocking M2.8 focus assertion.
+- Closed-controller submit now logs error=controller_closed and gives feedback.
+  Pure measured label logic reports signed actual seek delta, Seek did not
+  move, measured Paused/Playing, No video in page, or No JS result: reason.
+  Feedback lasts3s. **FALLBACK_ON_MISSING_JS=false**: js_timeout and unavailable
+  JS fallback is prepared but OFF until the TV shows that diagnostic label;
+  enabling it prematurely risks a delayed-JS double action. found=false
+  continues exact native DOWN/UP fallback; no autoplay policy change.
+- Each fullscreen entry shows a separate nonfocusable4s **Keys ready** banner
+  with version/SHA/flavor/entry and logs FULLSCREEN_READY. It does not steal
+  focus or replace the3s action label. Renderer crash exits fullscreen first,
+  which closes controller and removes labels before teardown/recovery.
+- New blocking remote gate enters **Tests → P1 local clip** with HUD visible
+  (no URL entry/Menu shortcut), verifies built SHA/banner/descendant focus,
+  OK→Right→Left→OK using unchanged M2.9 paused/time assertions, exactly one
+  route/media per release, and host Back/hide/page focus. Runs in BOTH entry
+  modes, real Settings row for A/B; no test action bridge/touch/JS injection.
+  Existing M2.9 URL-path gate remains, along with all older blocking suites;
+  M2.7 advisory remains last. CI checkout explicitly builds the PR head SHA,
+  not an ephemeral merge SHA, so the banner is verifiable against run head.
+
+Sources read before coding: AOSP
+[ViewRootImpl](https://github.com/aosp-mirror/platform_frameworks_base/blob/main/core/java/android/view/ViewRootImpl.java)
+(ViewPreImeInputStage → IME → post-IME, handled pre-IME finishes delivery),
+[ViewGroup.dispatchKeyEventPreIme/dispatchKeyEvent](https://github.com/aosp-mirror/platform_frameworks_base/blob/main/core/java/android/view/ViewGroup.java)
+(focused wrapper handles itself; otherwise delegates to focused descendant),
+Chromium [FullScreenView](https://github.com/chromium/chromium/blob/main/android_webview/java/src/org/chromium/android_webview/FullScreenView.java)
+(requestFocus forwards to AwViewMethods; dispatch handles Back itself, so host
+must deliberately intercept Back) and
+[AwContents FullScreenState](https://github.com/chromium/chromium/blob/main/android_webview/java/src/org/chromium/android_webview/AwContents.java)
+(makes FullScreenView focusable/in-touch-mode). No reliance on Chromium-only
+Back routing or on Back proving where other keys travel.
+
+JVM tests cover named router drops, repeats/hold boundary, both sources, all
+keys, same events at both entries→one action, and truthful measured labels.
+Host controls reject wrapper focus and duplicate/missing route/media evidence.
+One-time baseline focus evidence and exact final push/PR results are in the
+PR's AGENTS§9 report; no recurring baseline build/control added to CI.

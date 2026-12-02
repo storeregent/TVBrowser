@@ -27,8 +27,8 @@ android {
         applicationId = "dev.tvbrowse.w0harness"
         minSdk = 26
         targetSdk = 36
-        versionCode = 12
-        versionName = "0.4.6-m2.9.1"
+        versionCode = 13
+        versionName = "0.4.7-m2.10"
     }
 
     flavorDimensions.add("mode")
