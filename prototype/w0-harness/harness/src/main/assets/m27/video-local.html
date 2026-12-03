@@ -5,6 +5,7 @@
 <script>
 // Passive focus evidence only: no test bridge, key actions, or synthetic focus.
 document.addEventListener('focusin',function(){console.log('M28_PAGE_FOCUS '+JSON.stringify({id:document.activeElement.id}));});
+window.addEventListener('focus',function(){console.log('M28_WINDOW_FOCUS '+JSON.stringify({hasFocus:document.hasFocus()}));});
 document.getElementById('play').addEventListener('click',function(){document.getElementById('v').play().catch(function(e){console.log('M27_VIDEO '+JSON.stringify({event:'error',code:0,currentTime:0,source:'local',message:String(e)}));});});
 document.getElementById('fsbtn').addEventListener('click',function(){var v=document.getElementById('v');var f=v.requestFullscreen||v.webkitRequestFullscreen;if(f)f.call(v);});
 </script><script src="video-diagnostics.js" data-source="local"></script></body></html>

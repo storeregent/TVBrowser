@@ -85,6 +85,53 @@ def focus_diag(path):
           for r in data if r.get('event')=='KEY_EVENT'][-6:]
     return json.dumps(dict(webviewFocus=wv,recentKeys=keys))
 
+def page_ready(path, offset):
+    slice_rows=rows_from(path,offset)
+    wv=[r['data'] for r in slice_rows if r.get('event')=='WEBVIEW_FOCUS']
+    if not wv or not any(w.get('state')=='gained' and w.get('hasFocus') is True for w in wv):
+        return False
+    if any(w.get('state')=='lost' or w.get('hasFocus') is False for w in wv):
+        return False
+    win=[]
+    for r in slice_rows:
+        if r.get('event')=='CONSOLE':
+            msg=r.get('data',{}).get('message','')
+            if msg.startswith('M28_WINDOW_FOCUS '):
+                try: win.append(json.loads(msg.split(' ',1)[1]))
+                except ValueError: pass
+    return bool(win) and win[-1].get('hasFocus') is True
+
+def can_repress(path, offset, code):
+    all_rows=rows(path) if Path(path).exists() else []
+    all_wv=[r['data'] for r in all_rows if r.get('event')=='WEBVIEW_FOCUS']
+    if not all_wv or all_wv[-1].get('state')!='gained' or all_wv[-1].get('hasFocus') is not True:
+        return False
+    slice_rows=rows_from(path,offset)
+    if any(r.get('event')=='WEBVIEW_FOCUS' and (r.get('data',{}).get('state')=='lost' or r.get('data',{}).get('hasFocus') is False)
+           for r in slice_rows):
+        return False
+    keys=[r['data'] for r in slice_rows if r.get('event')=='KEY_EVENT' and r.get('data',{}).get('keyCode')==code]
+    if len(keys)!=2 or [k.get('action') for k in keys]!=['DOWN','UP']:
+        return False
+    if not all(k.get('focusIsWebView') is True for k in keys):
+        return False
+    if any(r.get('event')=='CONSOLE' and r.get('data',{}).get('message','').startswith('M28_PAGE_FOCUS ')
+           for r in slice_rows):
+        return False
+    return True
+
+def setup_represses(path):
+    rep=Path(path).with_name('represses.jsonl')
+    if not rep.exists():
+        return []
+    out=[]
+    for line in rep.read_text(errors='replace').splitlines():
+        line=line.strip()
+        if line:
+            try: out.append(json.loads(line))
+            except ValueError: pass
+    return out
+
 def hud_down(data):
     pf_idx=next((i for i,r in enumerate(data)
                  if r.get('event')=='PAGE_FINISHED' and 'm27/video-local.html' in (r.get('data',{}).get('url') or '')),None)
@@ -143,16 +190,21 @@ if __name__=='__main__':
     if mode=='focus-diag':
         print(focus_diag(path))
         sys.exit(0)
+    if mode=='page-ready':
+        sys.exit(0 if page_ready(path,int(sys.argv[3])) else 1)
+    if mode=='can-repress':
+        sys.exit(0 if can_repress(path,int(sys.argv[3]),int(sys.argv[4])) else 1)
     data=rows(path)
     if mode=='count':
         Path(sys.argv[3]).write_text(str(len(data)))
     elif mode=='hud-down':
-        print('::notice::M210_HUD_DOWN '+json.dumps(hud_down(data)))
+        hd=hud_down(data);hd['setupRepresses']=setup_represses(path)
+        print('::notice::M210_HUD_DOWN '+json.dumps(hd))
     elif mode=='press':
         n=int(Path(sys.argv[3]).read_text());print('::notice::M210_PRESS '+json.dumps(press(data[n:],int(sys.argv[4]),sys.argv[5])))
     elif mode=='ready':
         sha,entry=sys.argv[3:5]
-        hd=hud_down(data)
+        hd=hud_down(data);hd['setupRepresses']=setup_represses(path)
         ready=[r['data'] for r in data if r.get('event')=='FULLSCREEN_READY']
         assert ready and ready[-1]['sha']==sha and ready[-1]['version']=='0.4.7-m2.10.3' and ready[-1]['flavor']=='standard' and ready[-1]['entry']==entry and ready[-1]['hudVisible'] is True,ready
         focus=[r['data'] for r in data if r.get('event')=='FULLSCREEN_FOCUS']
@@ -160,7 +212,7 @@ if __name__=='__main__':
         wv=[r['data'] for r in data if r.get('event')=='WEBVIEW_FOCUS'][-6:]
         keys=[{k:r['data'].get(k) for k in ('keyCode','action','focus','focusIsWebView')}
               for r in data if r.get('event')=='KEY_EVENT'][-8:]
-        print('::notice::M210_READY '+json.dumps(dict(ready=ready,focus=focus,hudDown=hd,webviewFocus=wv,recentKeys=keys)))
+        print('::notice::M210_READY '+json.dumps(dict(ready=ready,focus=focus,hudDown=hd,setupRepresses=setup_represses(path),webviewFocus=wv,recentKeys=keys)))
     elif mode=='back':
         assert any(r.get('event')=='BACK_DISPATCH' and r['data'].get('handledBy')=='fullscreen_exit' for r in data),'host Back callback bypassed'
         assert any(r.get('event')=='FULLSCREEN_HIDE' for r in data),'no fullscreen hide'

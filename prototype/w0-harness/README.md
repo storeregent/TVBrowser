@@ -1360,3 +1360,21 @@ bumps the harness to **0.4.7-m2.10.3 / code 15**:
   before/during the first page key after `Down`, and `focusIsWebView=true` on
   that key across both entry modes. Emulator evidence only; no physical PASS claim.
 
+### M2.10.4 — deterministic M2.10 setup for emulator K-1 (test-only)
+
+[Lead review 7357634564](https://github.com/storeregent/TVBrowser/pull/36#issuecomment-7357634564)
+keeps version **0.4.7-m2.10.3 / code 15** with zero Kotlin changes and hardens
+M2.10 setup against **K-1** (emulator Chromium spatial-navigation drop of the
+first `DPAD_RIGHT` after `WebView` gains focus, ~1/4 runs):
+- `assets/m27/video-local.html` logs passive `M28_WINDOW_FOCUS {hasFocus}` on
+  `window` `focus` (console only; no test bridge or synthetic focus/click).
+- After HUD `Down`, `page_button` waits (bounded `≤3 s`) for both
+  `WEBVIEW_FOCUS gained` and `M28_WINDOW_FOCUS` (`hasFocus=true`), plus a
+  `500 ms` settle, before sending the first page key.
+- Setup navigation (`page_button` only; never `action()` or `Back` checks)
+  allows at most **one** logged `M210_SETUP_REPRESS {keyCode, reason}` per
+  `page_button` call, and only when the previous identical key logged
+  `KEY_EVENT` `DOWN`+`UP` with `focusIsWebView=true`, no `WEBVIEW_FOCUS lost`,
+  and no `M28_PAGE_FOCUS` within the wait.
+
+

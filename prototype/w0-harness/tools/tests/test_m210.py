@@ -202,7 +202,7 @@ dump_ui() { write_xml; }
             program=r'''
 set -Eeuo pipefail
 OUT="$1"; SCRIPT_DIR="$2"; state=hud_fsbtn
-export M210_KEY_WAIT_S=1 M210_SETTLE_WAIT_S=1 PYTHONDONTWRITEBYTECODE=1
+export M210_KEY_WAIT_S=1 M210_SETTLE_WAIT_S=1 M210_READY_WAIT_S=1 M210_READY_SETTLE_S=0.05 PYTHONDONTWRITEBYTECODE=1
 printf 'I/W0H: {"event":"CONSOLE","data":{"message":"M28_PAGE_FOCUS {\\"id\\":\\"fsbtn\\"}"}}\n' > "$OUT/navigation.txt"
 dump_ui() {
   case "$state" in
@@ -215,7 +215,7 @@ key() {
   echo "$1" >> "$OUT/keys"
   printf 'I/W0H: {"event":"KEY_EVENT","data":{"keyCode":%s,"action":"DOWN"}}\nI/W0H: {"event":"KEY_EVENT","data":{"keyCode":%s,"action":"UP"}}\n' "$1" "$1" >> "$OUT/navigation.txt"
   case "$state:$1" in
-    hud_fsbtn:20) state=page_fsbtn ;;
+    hud_fsbtn:20) state=page_fsbtn; printf 'I/W0H: {"event":"WEBVIEW_FOCUS","data":{"state":"gained","hasFocus":true,"tabId":1}}\nI/W0H: {"event":"CONSOLE","data":{"message":"M28_WINDOW_FOCUS {\\"hasFocus\\":true}"}}\n' >> "$OUT/navigation.txt" ;;
     page_fsbtn:22) state=page_play; printf 'I/W0H: {"event":"CONSOLE","data":{"message":"M28_PAGE_FOCUS {\\"id\\":\\"play\\"}"}}\n' >> "$OUT/navigation.txt" ;;
     page_play:21) state=page_fsbtn; printf 'I/W0H: {"event":"CONSOLE","data":{"message":"M28_PAGE_FOCUS {\\"id\\":\\"fsbtn\\"}"}}\n' >> "$OUT/navigation.txt" ;;
   esac
@@ -283,4 +283,120 @@ key() {
         self.assertIn('"focusIsWebView" to (focusedView != null && focusedView === pool.currentWebView)',activity)
         gate=(ROOT/'tools/emulator-m210-checks.sh').read_text()
         self.assertIn('check-m210.py" hud-down "$OUT/navigation.txt"',gate)
+
+    def test_m2104_page_ready_wait_and_single_setup_repress_controls(self):
+        gate=(ROOT/'tools/emulator-m210-checks.sh').read_text()
+        body='focused_nodes() {'+gate.split('focused_nodes() {',1)[1].split('cleanup() {',1)[0]
+        body+='wait_key_event() {'+gate.split('wait_key_event() {',1)[1].split('action() {',1)[0]
+        action_fn=gate.split('action() {',1)[1].split('timeout 30 adb shell am force-stop',1)[0]
+        self.assertNotIn('setup_nav',action_fn)
+        self.assertNotIn('repress',action_fn)
+        html=(ROOT/'harness/src/main/assets/m27/video-local.html').read_text()
+        self.assertIn("window.addEventListener('focus'",html)
+        self.assertIn('M28_WINDOW_FOCUS ',html)
+        self.assertIn('document.hasFocus()',html)
+        self.assertNotIn('.focus()',html)
+        self.assertNotIn('.click()',html)
+        # 1. Positive K-1 recovery: 1st Right drops with focusIsWebView=true & no lost -> one logged M210_SETUP_REPRESS recovers.
+        # 2. Refused when focusIsWebView=false or after WEBVIEW_FOCUS lost.
+        # 3. Second re-press refused (both repeated stall on same key and second stall later in same page_button call).
+        # 4. Ready-wait timeout fails before any page key with focused_nodes + focus_diag in ::error::.
+        cases=[
+            ('recover_once',True,['20','22','22','23'],1),
+            ('refuse_not_webview',False,['20','22'],0),
+            ('refuse_after_lost',False,['20','22'],0),
+            ('refuse_prior_lost',False,['22'],0),
+            ('refuse_second_same_key',False,['20','22','22'],1),
+            ('refuse_second_later_step',False,['20','20','20','22'],1),
+            ('ready_timeout_no_win_focus',False,['20'],0),
+            ('ready_timeout_win_blur',False,['20'],0),
+        ]
+        for mode,expect_ok,expect_keys,expect_repress in cases:
+            with tempfile.TemporaryDirectory() as d:
+                program=r'''
+set -Eeuo pipefail
+OUT="$1"; SCRIPT_DIR="$2"; CASE_MODE="$3"
+export M210_KEY_WAIT_S=1 M210_SETTLE_WAIT_S=1 M210_READY_WAIT_S=1 M210_READY_SETTLE_S=0.05 PYTHONDONTWRITEBYTECODE=1
+state=hud; right_n=0; page_down_n=0
+: > "$OUT/navigation.txt"
+if [ "$CASE_MODE" = "refuse_prior_lost" ]; then
+  state=page_fsbtn
+  printf 'I/W0H: {"event":"WEBVIEW_FOCUS","data":{"state":"gained","hasFocus":true,"tabId":1}}\nI/W0H: {"event":"WEBVIEW_FOCUS","data":{"state":"lost","hasFocus":false,"tabId":1}}\n' >> "$OUT/navigation.txt"
+fi
+if [ "$CASE_MODE" != "refuse_second_later_step" ]; then
+  printf 'I/W0H: {"event":"CONSOLE","data":{"message":"M28_PAGE_FOCUS {\\"id\\":\\"fsbtn\\"}"}}\n' >> "$OUT/navigation.txt"
+fi
+dump_ui() {
+  case "$state" in
+    hud) printf '%s' '<hierarchy><node class="android.view.View" focused="true"><node text="Back"/></node><node text="Reload"/><node class="android.webkit.WebView" focused="false"/></hierarchy>' > "$OUT/ui.xml" ;;
+    page_init) printf '%s' '<hierarchy><node text="Back"/><node text="Reload"/><node class="android.webkit.WebView" focused="true"/></hierarchy>' > "$OUT/ui.xml" ;;
+    page_fsbtn) printf '%s' '<hierarchy><node text="Back"/><node text="Reload"/><node class="android.webkit.WebView" focused="false"><node class="android.widget.Button" text="Go fullscreen" resource-id="fsbtn" focused="true"/></node></hierarchy>' > "$OUT/ui.xml" ;;
+    page_play) printf '%s' '<hierarchy><node text="Back"/><node text="Reload"/><node class="android.webkit.WebView" focused="false"><node class="android.widget.Button" text="Play local clip" resource-id="play" focused="true"/></node></hierarchy>' > "$OUT/ui.xml" ;;
+  esac
+}
+key() {
+  echo "$1" >> "$OUT/keys"
+  if [ "$state" = "hud" ] && [ "$1" = "20" ]; then
+    printf 'I/W0H: {"event":"KEY_EVENT","data":{"keyCode":20,"action":"DOWN","focus":"androidx.compose.ui.platform.AndroidComposeView","focusIsWebView":false}}\n' >> "$OUT/navigation.txt"
+    printf 'I/W0H: {"event":"WEBVIEW_FOCUS","data":{"state":"gained","hasFocus":true,"tabId":1}}\n' >> "$OUT/navigation.txt"
+    printf 'I/W0H: {"event":"KEY_EVENT","data":{"keyCode":20,"action":"UP","focus":"android.webkit.WebView","focusIsWebView":true}}\n' >> "$OUT/navigation.txt"
+    case "$CASE_MODE" in
+      ready_timeout_no_win_focus) state=page_fsbtn ;;
+      ready_timeout_win_blur) state=page_fsbtn; printf 'I/W0H: {"event":"CONSOLE","data":{"message":"M28_WINDOW_FOCUS {\\"hasFocus\\":false}"}}\n' >> "$OUT/navigation.txt" ;;
+      *)
+        if [ "$CASE_MODE" = "refuse_second_later_step" ]; then state=page_init; else state=page_fsbtn; fi
+        printf 'I/W0H: {"event":"CONSOLE","data":{"message":"M28_WINDOW_FOCUS {\\"hasFocus\\":true}"}}\n' >> "$OUT/navigation.txt"
+        ;;
+    esac
+    return 0
+  fi
+  if [ "$1" = "20" ] && [ "$CASE_MODE" = "refuse_second_later_step" ]; then
+    page_down_n=$((page_down_n+1))
+    printf 'I/W0H: {"event":"KEY_EVENT","data":{"keyCode":20,"action":"DOWN","focus":"android.webkit.WebView","focusIsWebView":true}}\nI/W0H: {"event":"KEY_EVENT","data":{"keyCode":20,"action":"UP","focus":"android.webkit.WebView","focusIsWebView":true}}\n' >> "$OUT/navigation.txt"
+    if [ "$page_down_n" = "2" ]; then
+      state=page_fsbtn
+      printf 'I/W0H: {"event":"CONSOLE","data":{"message":"M28_PAGE_FOCUS {\\"id\\":\\"fsbtn\\"}"}}\n' >> "$OUT/navigation.txt"
+    fi
+    return 0
+  fi
+  if [ "$1" = "22" ]; then
+    right_n=$((right_n+1))
+    if [ "$CASE_MODE" = "refuse_not_webview" ]; then
+      printf 'I/W0H: {"event":"KEY_EVENT","data":{"keyCode":22,"action":"DOWN","focus":"androidx.compose.ui.platform.AndroidComposeView","focusIsWebView":false}}\nI/W0H: {"event":"KEY_EVENT","data":{"keyCode":22,"action":"UP","focus":"androidx.compose.ui.platform.AndroidComposeView","focusIsWebView":false}}\n' >> "$OUT/navigation.txt"
+      return 0
+    fi
+    printf 'I/W0H: {"event":"KEY_EVENT","data":{"keyCode":22,"action":"DOWN","focus":"android.webkit.WebView","focusIsWebView":true}}\nI/W0H: {"event":"KEY_EVENT","data":{"keyCode":22,"action":"UP","focus":"android.webkit.WebView","focusIsWebView":true}}\n' >> "$OUT/navigation.txt"
+    if [ "$CASE_MODE" = "refuse_after_lost" ]; then
+      printf 'I/W0H: {"event":"WEBVIEW_FOCUS","data":{"state":"lost","hasFocus":false,"tabId":1}}\n' >> "$OUT/navigation.txt"
+      return 0
+    fi
+    if [ "$CASE_MODE" = "recover_once" ] && [ "$right_n" = "2" ]; then
+      state=page_play
+      printf 'I/W0H: {"event":"CONSOLE","data":{"message":"M28_PAGE_FOCUS {\\"id\\":\\"play\\"}"}}\n' >> "$OUT/navigation.txt"
+    fi
+    return 0
+  fi
+  printf 'I/W0H: {"event":"KEY_EVENT","data":{"keyCode":%s,"action":"DOWN","focus":"android.webkit.WebView","focusIsWebView":true}}\nI/W0H: {"event":"KEY_EVENT","data":{"keyCode":%s,"action":"UP","focus":"android.webkit.WebView","focusIsWebView":true}}\n' "$1" "$1" >> "$OUT/navigation.txt"
+}
+'''+body+'\npage_button play\n'
+                run=subprocess.run(['bash','-c',program,'test',d,str(ROOT/'tools'),mode],capture_output=True,text=True,timeout=15)
+                self.assertEqual(run.returncode==0,expect_ok,(mode,run.returncode,run.stdout,run.stderr))
+                self.assertEqual((Path(d)/'keys').read_text().splitlines(),expect_keys,mode)
+                represses=m.setup_represses(Path(d)/'navigation.txt')
+                self.assertEqual(len(represses),expect_repress,mode)
+                if mode.startswith('ready_timeout'):
+                    self.assertIn('::error::M210 page not ready within 1s after HUD Down',run.stdout)
+                    self.assertIn("focused=[web:android.widget.Button(text='Go fullscreen',id='fsbtn')]",run.stdout)
+                    self.assertIn('diag={"webviewFocus":',run.stdout)
+        # Direct unit check for prior lost (lost occurred before offset and stayed lost).
+        with tempfile.TemporaryDirectory() as d:
+            nav=Path(d)/'navigation.txt'
+            nav.write_text('I/W0H: {"event":"WEBVIEW_FOCUS","data":{"state":"gained","hasFocus":true,"tabId":1}}\n'
+                           'I/W0H: {"event":"WEBVIEW_FOCUS","data":{"state":"lost","hasFocus":false,"tabId":1}}\n')
+            off=nav.stat().st_size
+            with nav.open('a') as f:
+                f.write('I/W0H: {"event":"KEY_EVENT","data":{"keyCode":22,"action":"DOWN","focusIsWebView":true}}\n'
+                        'I/W0H: {"event":"KEY_EVENT","data":{"keyCode":22,"action":"UP","focusIsWebView":true}}\n')
+            self.assertFalse(m.can_repress(nav,off,22))
+
 

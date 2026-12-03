@@ -10,6 +10,8 @@ STAGE=pre_ime
 [ "$MODE" != "activity only" ] || STAGE=activity
 mkdir -p "$OUT"
 LOG_PID=''
+HUD_DOWN_OFFSET=''
+REPRESS_USED=0
 focused_nodes() {
   if [ -f "$OUT/ui.xml" ]; then
     python3 "$SCRIPT_DIR/check-m210.py" focused-nodes "$OUT/ui.xml" 2>/dev/null || echo '<invalid-ui.xml>'
@@ -61,7 +63,7 @@ wait_key_event() {
   done
 }
 step_key() {
-  local code="$1" offset deadline
+  local code="$1" mode="${2:-none}" offset deadline payload
   [ -f "$OUT/navigation.txt" ] || : > "$OUT/navigation.txt"
   offset="$(wc -c < "$OUT/navigation.txt" | tr -d ' ')"
   if [ -f "$OUT/ui.xml" ]; then cp -f "$OUT/ui.xml" "$OUT/ui.prev.xml"; else rm -f "$OUT/ui.prev.xml"; fi
@@ -75,11 +77,34 @@ step_key() {
       return 0
     fi
     if (( SECONDS >= deadline )); then
+      if [ "$mode" = "setup_nav" ] && [ "${REPRESS_USED:-1}" -eq 0 ] && \
+         python3 "$SCRIPT_DIR/check-m210.py" can-repress "$OUT/navigation.txt" "$offset" "$code"; then
+        REPRESS_USED=1
+        payload="$(python3 -c 'import json,sys; print(json.dumps({"keyCode":int(sys.argv[1]),"reason":"no_focusin_with_webview_focus"}))' "$code")"
+        echo "$payload" >> "$OUT/represses.jsonl"
+        echo "M210_SETUP_REPRESS $payload" >> "$OUT/remote.txt"
+        echo "::warning::M210_SETUP_REPRESS $payload"
+        step_key "$code" none
+        return $?
+      fi
       echo "::error::M210 keyCode=$code after offset=$offset produced no focus event or dump change; focused=[$(focused_nodes)] diag=$(focus_diag)"
       return 1
     fi
     sleep .2
   done
+}
+wait_page_ready() {
+  local offset="$1" wait_s="${M210_READY_WAIT_S:-3}" settle_s="${M210_READY_SETTLE_S:-0.5}" deadline
+  deadline=$((SECONDS + wait_s))
+  until python3 "$SCRIPT_DIR/check-m210.py" page-ready "$OUT/navigation.txt" "$offset"; do
+    if (( SECONDS >= deadline )); then
+      dump_ui || true
+      echo "::error::M210 page not ready within ${wait_s}s after HUD Down (offset=$offset); focused=[$(focused_nodes)] diag=$(focus_diag)"
+      return 1
+    fi
+    sleep .1
+  done
+  sleep "$settle_s"
 }
 native_page_focus() {
   local attempt
@@ -93,6 +118,10 @@ native_page_focus() {
     fi
     echo "native-page absent attempt=$attempt focused=[$(focused_nodes)]; Down only (HUD retained)" | tee -a "$OUT/remote.txt"
     if [ "$attempt" = 6 ]; then break; fi
+    if [ -z "${HUD_DOWN_OFFSET:-}" ]; then
+      [ -f "$OUT/navigation.txt" ] || : > "$OUT/navigation.txt"
+      HUD_DOWN_OFFSET="$(wc -c < "$OUT/navigation.txt" | tr -d ' ')"
+    fi
     step_key 20 || return 1
   done
   echo "::error::M210 native page focus not reached after six Down presses; focused=[$(focused_nodes)]"
@@ -100,7 +129,12 @@ native_page_focus() {
 }
 page_button() {
   local expected="$1" label='' attempt code offset
+  HUD_DOWN_OFFSET=''
+  REPRESS_USED=0
   native_page_focus || return 1
+  if [ -n "$HUD_DOWN_OFFSET" ]; then
+    wait_page_ready "$HUD_DOWN_OFFSET" || return 1
+  fi
   for attempt in $(seq 1 8); do
     label="$(python3 - "$OUT/navigation.txt" <<'PYFOCUS'
 import json,sys
@@ -116,7 +150,7 @@ PYFOCUS
     echo "button=$expected attempt=$attempt focus=$label focused=[$(focused_nodes)]" >> "$OUT/remote.txt"
     [ "$label" != "$expected" ] || break
     case "$label:$expected" in fsbtn:play) code=22 ;; play:fsbtn) code=21 ;; *) code=20 ;; esac
-    step_key "$code" || return 1
+    step_key "$code" setup_nav || return 1
   done
   if [ "$label" != "$expected" ]; then
     echo "::error::M210 could not verify $expected focus (last=$label); focused=[$(focused_nodes)]"
