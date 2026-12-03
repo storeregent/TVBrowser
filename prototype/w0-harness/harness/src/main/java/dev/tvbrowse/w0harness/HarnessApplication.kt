@@ -30,6 +30,7 @@ import dev.tvbrowse.w0harness.util.jsonObject
  */
 class HarnessApplication : Application() {
     val webViewTimers = dev.tvbrowse.w0harness.web.WebViewTimers()
+    val p1Session = dev.tvbrowse.w0harness.util.P1TrialSession()
 
 
     private val lifecycleWatcher = object : ActivityLifecycleCallbacks {

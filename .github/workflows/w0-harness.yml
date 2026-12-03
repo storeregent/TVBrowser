@@ -95,6 +95,20 @@ jobs:
           set -o pipefail
           ./gradlew --no-daemon testStandardDebugUnitTest testAltDebugUnitTest assembleStandardDebug assembleAltDebug assembleStandardBenchmark assembleAltBenchmark --stacktrace 2>&1 | tee gradle-output.log
 
+      - name: Verify debug P1 clock hook is absent from benchmark APKs
+        run: |
+          python3 - <<'PY'
+          import glob, zipfile
+          def has_token(apk, token=b"DEBUG_P1_CLOCK"):
+              with zipfile.ZipFile(apk) as z:
+                  return any(token in z.read(n) for n in z.namelist() if n.endswith(".dex"))
+          dbg = glob.glob("harness/build/outputs/apk/standard/debug/*.apk")
+          bench = glob.glob("harness/build/outputs/apk/standard/benchmark/*.apk") + glob.glob("harness/build/outputs/apk/alt/benchmark/*.apk")
+          assert dbg and all(has_token(a) for a in dbg), f"missing debug hook in {dbg}"
+          assert len(bench) == 2 and not any(has_token(a) for a in bench), f"debug hook leaked into benchmark APK: {bench}"
+          print("Verified DEBUG_P1_CLOCK present in debug APK and absent from both benchmark APKs.")
+          PY
+
       - name: Publish gradle output tail to job summary (debug aid)
         if: always()
         run: |
@@ -251,6 +265,9 @@ jobs:
             cd prototype/w0-harness && tools/emulator-m29-checks.sh dev.tvbrowse.w0harness acceptance-out-m29
             cd prototype/w0-harness && tools/emulator-m210-checks.sh dev.tvbrowse.w0harness acceptance-out-m210-pre 'pre-IME + activity' $(git rev-parse --short=7 HEAD)
             cd prototype/w0-harness && tools/emulator-m210-checks.sh dev.tvbrowse.w0harness acceptance-out-m210-activity 'activity only' $(git rev-parse --short=7 HEAD)
+            cd prototype/w0-harness && tools/emulator-m211-checks.sh dev.tvbrowse.w0harness acceptance-out-m211 $(git rev-parse --short=7 HEAD)
+            cd prototype/w0-harness && W0H_P1_ARMED=1 tools/emulator-m29-checks.sh dev.tvbrowse.w0harness acceptance-out-m211/m29-armed && python3 tools/check-m211.py verify-armed acceptance-out-m211/m29-armed/navigation.txt
+            cd prototype/w0-harness && W0H_P1_ENTRY='P1 sleep/wake trials (local clip)' tools/emulator-m210-checks.sh dev.tvbrowse.w0harness acceptance-out-m211/m210-armed 'pre-IME + activity' $(git rev-parse --short=7 HEAD) && python3 tools/check-m211.py verify-armed acceptance-out-m211/m210-armed/navigation.txt
 
       # android-emulator-runner terminates its emulator after each action. Reuse
       # the AVD, not the running process; media is deliberately a separate boot
@@ -294,7 +311,7 @@ jobs:
       - name: Publish check summary
         if: always()
         run: |
-          for d in acceptance-out-m210-pre acceptance-out-m210-activity acceptance-out-m29 acceptance-out-m28 acceptance-out-m27 acceptance-out-m27-video acceptance-out-m26 acceptance-out-m25 acceptance-out-m24 acceptance-out acceptance-out-m2 acceptance-out-alt acceptance-out-m3/standard acceptance-out-m3/alt; do
+          for d in acceptance-out-m211 acceptance-out-m211/m29-armed acceptance-out-m211/m210-armed acceptance-out-m210-pre acceptance-out-m210-activity acceptance-out-m29 acceptance-out-m28 acceptance-out-m27 acceptance-out-m27-video acceptance-out-m26 acceptance-out-m25 acceptance-out-m24 acceptance-out acceptance-out-m2 acceptance-out-alt acceptance-out-m3/standard acceptance-out-m3/alt; do
             if [ -f "$d/SUMMARY.md" ]; then
               cat "$d/SUMMARY.md" >> "$GITHUB_STEP_SUMMARY"
             fi
@@ -308,6 +325,7 @@ jobs:
           retention-days: 30
           if-no-files-found: warn
           path: |
+            prototype/w0-harness/acceptance-out-m211/
             prototype/w0-harness/acceptance-out-m210*
             prototype/w0-harness/acceptance-out-m29/
             prototype/w0-harness/acceptance-out-m28/

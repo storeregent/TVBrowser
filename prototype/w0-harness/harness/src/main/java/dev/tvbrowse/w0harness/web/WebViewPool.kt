@@ -55,6 +55,7 @@ import dev.tvbrowse.w0harness.util.jsonObject
  */
 class WebViewPool(private val activity: Activity, private val settings: SettingsStore) {
     private val timers = (activity.application as dev.tvbrowse.w0harness.HarnessApplication).webViewTimers
+    private val p1Session = (activity.application as dev.tvbrowse.w0harness.HarnessApplication).p1Session
     private val timerActivity = System.identityHashCode(activity)
 
 
@@ -704,6 +705,13 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
         AppState.screen = Screen.Browser
     }
 
+    fun openP1SleepWakeTrials(variant: String) {
+        if (swProbe.deferNavigation()) return
+        AppState.hudVisible = true
+        p1Session.arm(variant = variant, cursorOn = cursorLab.enabled)
+        openP1Video(local = true)
+    }
+
     /** Reset only the explicitly requested Home load, never a restore/tab/lab
      * navigation. originalUrl follows server redirects; current url rejects stale
      * finish callbacks. Commit-visible handles links clicked before page finish. */
@@ -1010,6 +1018,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
             if (view === currentWebView) {
                 AppState.currentUrl = url
                 AppState.requestedUrl = null
+                p1Session.onPassiveMediaState(false)
             }
             SessionLog.log("PAGE_STARTED", jsonObject("url" to url, "tabId" to viewToTab[view]))
             super.onPageStarted(view, url, favicon)
@@ -1148,8 +1157,23 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
         override fun onCloseWindow(window: WebView) { popupLab.closeWindow(window) }
 
         override fun onConsoleMessage(consoleMessage: ConsoleMessage): Boolean {
-            popupLab.console(consoleMessage.sourceId() ?: "", consoleMessage.message() ?: "")
-            swProbe.console(consoleMessage.sourceId() ?: "", consoleMessage.message() ?: "")
+            val msg = consoleMessage.message() ?: ""
+            popupLab.console(consoleMessage.sourceId() ?: "", msg)
+            swProbe.console(consoleMessage.sourceId() ?: "", msg)
+            if (msg.startsWith("M29_STATE ")) {
+                runCatching {
+                    val obj = org.json.JSONObject(msg.removePrefix("M29_STATE "))
+                    if (obj.has("paused")) {
+                        p1Session.onPassiveMediaState(!obj.optBoolean("paused", true))
+                    }
+                }
+            } else if (msg.startsWith("M27_VIDEO ")) {
+                runCatching {
+                    val ev = org.json.JSONObject(msg.removePrefix("M27_VIDEO ")).optString("event")
+                    if (ev == "playing") p1Session.onPassiveMediaState(true)
+                    else if (ev == "error") p1Session.onPassiveMediaState(false)
+                }
+            }
             SessionLog.log(
                 "CONSOLE",
                 jsonObject(
@@ -1181,6 +1205,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
 
         override fun onHideCustomView() {
             val hidden = fullscreenHost?.exitFullscreen() ?: false
+            p1Session.onFullscreenHidden()
             SessionLog.log("FULLSCREEN_HIDE", jsonObject("overlayWasShowing" to hidden))
             super.onHideCustomView()
         }
