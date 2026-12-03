@@ -5,7 +5,7 @@
 | Input | PR #40, `docs/research/policy-D3.md` @ `7b86722` (research agent) |
 | Brief | `reports/W0/D3_POLICY_BRIEF.md` |
 | Lead verdict on the research | **ACCEPT.** Complete against the brief. 6/6 A-items answered with official quotes, carried conflicts re-verified, word list, change list C-1…C-12, 4 founder decisions |
-| D-3 gate status | **Research complete. Gate is waiting on 4 founder decisions (F-D1…F-D4).** Once they are taken, D-3 = **GO with changes**. The changes go into v1.3 (D-4) |
+| D-3 gate status | **GO with changes** (founder accepted all four Lead recommendations, 2026-12-03). C-1…C-12 and the §2 findings go into v1.3 (D-4) |
 
 ## 1. How the research was checked
 
@@ -58,3 +58,16 @@
 2. The Lead records them here, and D-3 = **GO with changes**.
 3. QA records D-3 in `docs/validation/validation-results.md` (QA-owned).
 4. C-1…C-12, plus the findings in §2, go into the v1.3 change list (D-4).
+
+## 6. Founder decisions (recorded)
+
+On 2026-12-03 the founder replied "apki sab recommendations theek" (all recommendations accepted):
+
+| # | Decision |
+|---|---|
+| F-D1 (A-27) | **Personal** Play developer account. The 12-tester × 14-day closed test runs near release and also serves as the deferred D-1 demand signal |
+| F-D2 (A-20) | **Fire OS sideload-only** in v1. No Amazon Appstore case in v1; Vega not supported |
+| F-D3 (A-21) | **Keep FR-31 with the C-4 rules:** files only, refuse stream/manifest downloads |
+| F-D4 | **FR-16 not in v1** (stays P1/v1.1). No `FOREGROUND_SERVICE_MEDIA_PLAYBACK` in the v1 manifest |
+
+**D-3 = GO with changes.** Next: QA records D-3 in `docs/validation/validation-results.md`. The Lead carries C-1…C-12 and the §2 findings into the v1.3 change list.
