@@ -311,7 +311,7 @@ jobs:
       - name: Publish check summary
         if: always()
         run: |
-          for d in acceptance-out-m211 acceptance-out-m210-pre acceptance-out-m210-activity acceptance-out-m29 acceptance-out-m28 acceptance-out-m27 acceptance-out-m27-video acceptance-out-m26 acceptance-out-m25 acceptance-out-m24 acceptance-out acceptance-out-m2 acceptance-out-alt acceptance-out-m3/standard acceptance-out-m3/alt; do
+          for d in acceptance-out-m211 acceptance-out-m211/m29-armed acceptance-out-m211/m210-armed acceptance-out-m210-pre acceptance-out-m210-activity acceptance-out-m29 acceptance-out-m28 acceptance-out-m27 acceptance-out-m27-video acceptance-out-m26 acceptance-out-m25 acceptance-out-m24 acceptance-out acceptance-out-m2 acceptance-out-alt acceptance-out-m3/standard acceptance-out-m3/alt; do
             if [ -f "$d/SUMMARY.md" ]; then
               cat "$d/SUMMARY.md" >> "$GITHUB_STEP_SUMMARY"
             fi

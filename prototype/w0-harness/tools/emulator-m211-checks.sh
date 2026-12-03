@@ -3,7 +3,8 @@
 # 1) Arm P1 recorder via "P1 sleep/wake trials (local clip)" (HUD visible), enter fullscreen,
 #    advance debug-only reducer clock >=120 s (no wall-clock wait), press Right, assert one
 #    P1_TRIAL with firstKeyReachedApp=true and drop=false plus non-focusable counter update.
-# 2) Run M2.9 and M2.10 blocking gates with the P1 recorder armed to prove observational-only.
+# The armed M2.9 / M2.10 reruns (observational-only proof) are separate explicit workflow lines,
+# each verified with `check-m211.py verify-armed`.
 set -Eeuo pipefail
 PKG="${1:-dev.tvbrowse.w0harness}"
 OUT="${2:-acceptance-out-m211}"
@@ -28,9 +29,8 @@ cleanup() {
   if [ "$rc" = 0 ]; then
     {
       echo '- [x] M2.11 P1_TRIAL (>=120s debug clock, Right -> forward, firstKeyReachedApp=true, 0 drops, counter updated)'
-      echo '- [x] M2.11 M2.9 + M2.10 fullscreen media gates stay green with P1 recorder armed'
     } > "$OUT/SUMMARY.md"
-    echo '::notice::M2.11 blocking P1_TRIAL + armed M2.9/M2.10 gates PASS'
+    echo '::notice::M2.11 blocking P1_TRIAL gate PASS (emulator only; debug clock, not physical sleep/wake)'
   else
     echo '- [ ] **FAIL** M2.11 P1 trial recorder / armed gate check' > "$OUT/SUMMARY.md"
     echo "::error::M211 failed (focused=[$(focused_nodes)]): $(tail -c 1400 "$OUT/remote.txt" 2>/dev/null | tr '\n' ' ')"
