@@ -88,13 +88,14 @@ local_video_from_home() {
   done
   ok Tests || return 1
   expect_focus 'Device info dump' || return 1
-  for step in $(seq 1 20); do
+  local target_entry="${W0H_P1_ENTRY:-P1 fullscreen video (local clip)}"
+  for step in $(seq 1 25); do
     dump_ui || return 1
     label="$(focused)"; label="${label%%|*}"
     echo "Tests step=$step focus=$label" >> "$OUT/remote.txt"
-    [ "$label" != 'P1 fullscreen video (local clip)' ] || break
+    [ "$label" != "$target_entry" ] || break
     [ "$label" != '<none>' ] || return 1
     key 20
   done
-  ok 'P1 fullscreen video (local clip)'
+  ok "$target_entry"
 }

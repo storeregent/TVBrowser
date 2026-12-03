@@ -1377,4 +1377,92 @@ first `DPAD_RIGHT` after `WebView` gains focus, ~1/4 runs):
   `KEY_EVENT` `DOWN`+`UP` with `focusIsWebView=true`, no `WEBVIEW_FOCUS lost`,
   and no `M28_PAGE_FOCUS` within the wait.
 
+### M2.11 — W0 closure kit (0.4.8-m2.11 / code 16)
+
+M2.11 packages the remaining W0 physical-device execution and reporting tools
+without altering browser key, focus, or lifecycle behaviour:
+
+1. **P1 sleep/wake trial recorder (no `adb` needed by founder)**
+   - **Tests → "P1 sleep/wake trials (local clip)"** keeps the HUD visible,
+     arms `P1TrialSession` (`P1_ARMED`), and opens bundled
+     `m27/video-local.html`. Play and enter fullscreen with the TV remote;
+     set the remote idle for `>=120 s` (5 min for full P1 protocol trials),
+     then press any key to wake.
+   - On the first key after `>=120 s` of no keys, `P1TrialRecorder` logs
+     `P1_TRIAL` with `trial`, `idleS`, `keyCode`, `source`, `deviceId`,
+     `variant` (`locked`/`unlocked`), `cursor` (`on`/`off`),
+     `fullscreenBefore`/`fullscreenAfter`, `playingBefore`/`playingAfter`
+     (from existing passive `M29_STATE` / `M27_VIDEO` diagnostics),
+     `activityRecreated`, `customViewHidden`, `configChanged`,
+     `firstKeyReachedApp`, `firstKeyResult`, `drop`, `drops`, and
+     `dropReasons`.
+   - Fullscreen displays a non-focusable top-right counter
+     `P1 trial n · drops k` (`drop` = fullscreen lost, playback stopped,
+     activity recreated, or first key ignored/dropped). Switch to Unlocked in
+     **Settings → Activity variant** (and repeat ** Export all ** in **Logs**
+     when finished) to record the 3 Unlocked control trials.
+   - CI tests the `>=120 s` boundary via a `debug`-only `DEBUG_P1_CLOCK`
+     broadcast hook (`src/debug/`); `release` and `benchmark` compile a no-op
+     stub, and CI verifies `DEBUG_P1_CLOCK` is absent from `benchmark` APKs.
+
+2. **Codex one-command physical-device runbook (`tools/run-w0-device.sh`)**
+   - **Prerequisites:**
+     - Physical Haier Android 14 TV connected via USB/TCP `adb` (`adb devices`
+       shows a single `device`).
+     - Local `<apk-dir>` holding the matching build's `standard` debug APK,
+       `alt` debug APK, and `standard` `benchmark` APK (downloaded from CI
+       artifacts `w0-harness-<sha>` and `w0-harness-bench-<sha>`).
+     - ~35–40 minutes uninterrupted runtime (`p3-meminfo` samples host +
+       sandboxed WebView renderer `dumpsys meminfo` every 60 s for 30 min across
+       10 tabs).
+   - **Dry-run check (no device changes):**
+     ```bash
+     prototype/w0-harness/tools/run-w0-device.sh --dry-run <apk-dir> /tmp/w0-dry
+     ```
+   - **One-command execution & upload path:**
+     ```bash
+     prototype/w0-harness/tools/run-w0-device.sh <apk-dir> reports/W0/logs/M3/Haier_MatrixTV_CE_<sha>/w0-device/
+     ```
+   - Installs `standard`, `alt`, and `benchmark` APKs; runs `run-m2.sh`,
+     `run-m3.sh` (`standard` and `alt`), `benchmark` cold start ×3, and the
+     30-minute 10-tab P3 `meminfo.sh` loop; pulls `w0logs` before any `pm clear`
+     wipes package storage; records `device-props.sh` + installed build SHA
+     (`SESSION_HEADER` / `FULLSCREEN_READY`); and writes
+     `reports/W0/logs/M3/Haier_MatrixTV_CE_<sha>/w0-device/` plus its sibling
+     archive via `bundle-evidence.py`.
+   - Resumable per section (`<out>/.state/<section>.done`): re-running the exact
+     same command skips completed sections and retries any `BLOCKED` /
+     `NOT TESTED` section. Never touches Wi-Fi, airplane mode, or Private DNS.
+
+3. **Draft W0 evidence report (`tools/w0-evidence-report.py`)**
+   - Reads exported JSONL logs, `device-props.txt`, `meminfo` samples, and
+     `.zip`/`.tar.gz` bundles and prints a draft Markdown D-2 assumption table
+     (`A-01`, `A-02`, `A-03`, `A-05`, `A-12`, `A-13`, `A-18`, `A-23`, `A-26`):
+     ```bash
+     python3 prototype/w0-harness/tools/w0-evidence-report.py \
+       reports/W0/logs/M3/Haier_MatrixTV_CE_<sha>/w0-device/ \
+       -o /tmp/w0-draft-report.md
+     ```
+   - Enforces status rules (`NOT TESTED` when missing, `UNVERIFIED` when
+     contradictory or mixed build SHAs, `emulator` labelled and never promoted
+     to physical `PASS`, `founder-manual` files listed by path without
+     auto-grading, and `A-01` `PASS` requiring `0/10` physical Locked drops plus
+     `>=3` Unlocked control trials). Refuses `-o` paths inside
+     `docs/validation/` or `reports/W0/`.
+
+4. **Launcher banner & Known emulator issue K-1**
+   - `res/drawable/tv_banner.png` (`320x180`) now reads `TVBrowse` /
+     `W0 harness` / `validation build` with no milestone or version string so it
+     does not go stale across releases.
+   - **Known issue K-1 (emulator setup only):** On the API 34 x86 Android TV
+     emulator, Chromium spatial navigation intermittently (~1/4 cold runs)
+     consumes the very first `DPAD_RIGHT` (`keyCode=22`) immediately after
+     `android.webkit.WebView` gains native focus without moving DOM focus
+     (`KEY_EVENT` `DOWN`+`UP` logged with `focusIsWebView=true`, zero
+     `M28_PAGE_FOCUS`). M2.10.4 mitigates K-1 strictly in test setup by waiting
+     for `WEBVIEW_FOCUS gained` + `M28_WINDOW_FOCUS` (+ `500 ms` settle) after
+     HUD `Down` and permitting at most one audited `M210_SETUP_REPRESS` during
+     `page_button` setup only (never during `action()` or `Back` checks).
+
+
 

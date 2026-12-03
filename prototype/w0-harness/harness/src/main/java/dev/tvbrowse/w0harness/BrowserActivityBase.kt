@@ -37,6 +37,7 @@ import dev.tvbrowse.w0harness.app.SettingsStore
 import dev.tvbrowse.w0harness.info.DeviceInfoCollector
 import dev.tvbrowse.w0harness.log.LogIo
 import dev.tvbrowse.w0harness.log.SessionLog
+import dev.tvbrowse.w0harness.p1.P1DebugHook
 import dev.tvbrowse.w0harness.ui.HarnessRoot
 import dev.tvbrowse.w0harness.util.LongOkPolicy
 import dev.tvbrowse.w0harness.util.ConfigurationDiff
@@ -92,6 +93,9 @@ abstract class BrowserActivityBase : ComponentActivity() {
         settings = SettingsStore(this)
         pool = WebViewPool(this, settings)
         lastConfigFields = configurationFields(resources.configuration)
+        p1Session.onActivityCreated()
+        p1Session.onCounterChanged = { armed, label -> updateP1Counter(armed, label) }
+        p1DebugToken = P1DebugHook.register(this) { p1Session.arm(activityVariant, pool.cursorLab.enabled) }
 
         onBackPressedDispatcher.addCallback(this, backCallback)
         lifecycle.addObserver(
@@ -123,6 +127,11 @@ abstract class BrowserActivityBase : ComponentActivity() {
         fullscreenMedia?.close()
         mainHandler.removeCallbacks(hideMediaFeedback)
         mainHandler.removeCallbacks(hideReadyBanner)
+        mainHandler.removeCallbacks(p1CompleteAfterMedia)
+        mainHandler.removeCallbacks(p1Watchdog)
+        P1DebugHook.unregister(this, p1DebugToken)
+        p1DebugToken = null
+        p1Session.onCounterChanged = null
         pool.destroyAll("activity_destroyed")
         super.onDestroy()
     }
@@ -159,6 +168,11 @@ abstract class BrowserActivityBase : ComponentActivity() {
     private val hideReadyBanner = Runnable { readyBanner?.visibility = View.GONE }
     private var mediaFeedback: TextView? = null
     private val hideMediaFeedback = Runnable { mediaFeedback?.visibility = View.GONE }
+    private var p1CounterView: TextView? = null
+    private var p1DebugToken: Any? = null
+    private val p1Session get() = (application as HarnessApplication).p1Session
+    private val p1CompleteAfterMedia = Runnable { p1Session.completePending(isFullscreenShowing) }
+    private val p1Watchdog = Runnable { p1Session.completePending(isFullscreenShowing) }
     private var fullscreenCallback: android.webkit.WebChromeClient.CustomViewCallback? = null
 
     private val isFullscreenShowing: Boolean
@@ -207,12 +221,20 @@ abstract class BrowserActivityBase : ComponentActivity() {
                 fullscreenOverlay.addView(mediaFeedback, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
                     bottomMargin = (48 * resources.displayMetrics.density).toInt()
                 })
-                fullscreenMedia = FullscreenMediaController(owner, ::showMediaFeedback, { down, up ->
-                    if (isFullscreenShowing) {
-                        dispatchContentKey(down, "short_replay".takeIf { LongOkPolicy.isOkKey(down.keyCode) } ?: "direct")
-                        dispatchContentKey(up, "short_replay".takeIf { LongOkPolicy.isOkKey(up.keyCode) } ?: "direct")
-                    }
-                })
+                fullscreenMedia = FullscreenMediaController(owner, ::showMediaFeedback,
+                    { down, up ->
+                        if (isFullscreenShowing) {
+                            dispatchContentKey(down, "short_replay".takeIf { LongOkPolicy.isOkKey(down.keyCode) } ?: "direct")
+                            dispatchContentKey(up, "short_replay".takeIf { LongOkPolicy.isOkKey(up.keyCode) } ?: "direct")
+                        }
+                    },
+                    { keyCode, actionJs, found, error ->
+                        p1Session.onFullscreenMedia(keyCode, actionJs, found, error, isFullscreenShowing)
+                        mainHandler.removeCallbacks(p1CompleteAfterMedia)
+                        mainHandler.removeCallbacks(p1Watchdog)
+                        mainHandler.postDelayed(p1CompleteAfterMedia, 150)
+                    },
+                )
                 fun focusCustomView() {
                     fun descendant(node: View): View? {
                         if (node !== view && node.isFocusable && node.visibility == View.VISIBLE) return node
@@ -251,6 +273,26 @@ abstract class BrowserActivityBase : ComponentActivity() {
                 }
                 fullscreenOverlay.addView(readyBanner, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
                 mainHandler.postDelayed(hideReadyBanner, 4000)
+                p1CounterView = TextView(this@BrowserActivityBase).apply {
+                    text = p1Session.counterLabel()
+                    textSize = 18f
+                    setTextColor(android.graphics.Color.WHITE)
+                    setBackgroundColor(0xCC202020.toInt())
+                    val pad = (12 * resources.displayMetrics.density).toInt()
+                    setPadding(pad, pad / 2, pad, pad / 2)
+                    isFocusable = false
+                    isFocusableInTouchMode = false
+                    visibility = if (p1Session.isArmed) View.VISIBLE else View.GONE
+                }
+                fullscreenOverlay.addView(p1CounterView, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
+                    val margin = (12 * resources.displayMetrics.density).toInt()
+                    topMargin = margin
+                    marginEnd = margin
+                })
+                if (p1Session.isArmed) {
+                    SessionLog.log("P1_COUNTER", jsonObject("text" to p1CounterView?.text?.toString(),
+                        "visible" to (p1CounterView?.visibility == View.VISIBLE), "focusable" to (p1CounterView?.isFocusable == true)))
+                }
                 SessionLog.log("FULLSCREEN_READY", jsonObject("version" to BuildConfig.VERSION_NAME,
                     "sha" to BuildConfig.GIT_SHA, "flavor" to BuildConfig.FLAVOR, "entry" to mode, "hudVisible" to AppState.hudVisible))
             }
@@ -265,6 +307,7 @@ abstract class BrowserActivityBase : ComponentActivity() {
                 mediaFeedback = null
                 mainHandler.removeCallbacks(hideReadyBanner)
                 readyBanner = null
+                p1CounterView = null
                 val callback = fullscreenCallback
                 fullscreenCallback = null
                 okPress = null
@@ -292,6 +335,7 @@ abstract class BrowserActivityBase : ComponentActivity() {
                 "changed" to jsonObject(changed.map { (k, v) -> k to jsonObject("from" to v.first, "to" to v.second) }),
             ),
         )
+        p1Session.onConfigurationChanged(changed)
         lastConfigFields = newFields
     }
 
@@ -624,6 +668,14 @@ abstract class BrowserActivityBase : ComponentActivity() {
         mainHandler.postDelayed(hideMediaFeedback, 3000)
     }
 
+    private fun updateP1Counter(armed: Boolean, labelText: String) {
+        val counter = p1CounterView ?: return
+        counter.text = labelText
+        counter.visibility = if (armed) View.VISIBLE else View.GONE
+        SessionLog.log("P1_COUNTER", jsonObject("text" to labelText,
+            "visible" to (counter.visibility == View.VISIBLE), "focusable" to counter.isFocusable))
+    }
+
     private fun routeFullscreenBack(event: KeyEvent): Boolean {
         if (!isFullscreenShowing || event.keyCode != KeyEvent.KEYCODE_BACK) return false
         if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) onBackPressedDispatcher.onBackPressed()
@@ -645,6 +697,7 @@ abstract class BrowserActivityBase : ComponentActivity() {
             SessionLog.log("FULLSCREEN_ROUTE", jsonObject("keyCode" to event.keyCode, "stage" to stage,
                 "action" to result.submit?.js, "drop" to result.drop, "heldMs" to result.heldMs,
                 "source" to event.source, "deviceId" to event.deviceId, "repeat" to event.repeatCount))
+            p1Session.onFullscreenRoute(event.keyCode, result.submit?.js, result.drop, isFullscreenShowing)
             val down = mediaDowns.remove(event.keyCode)
             if (result.drop == "long_ok") SessionLog.log("FULLSCREEN_LONG_OK", jsonObject("policy" to "consume_no_hud_toggle"))
             else if (result.drop != null) showMediaFeedback("Key ${event.keyCode} ignored: ${result.drop}")
@@ -654,6 +707,14 @@ abstract class BrowserActivityBase : ComponentActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val handled = dispatchKeyEventCore(event)
+        if (event.action == KeyEvent.ACTION_UP) {
+            p1Session.onUnhandledKeyRelease(event.keyCode, isFullscreenShowing)
+        }
+        return handled
+    }
+
+    private fun dispatchKeyEventCore(event: KeyEvent): Boolean {
         logKeyEvent(event)
         if (routeFullscreenKey(event, "activity")) return true
         if (routeFullscreenBack(event)) return true
@@ -759,6 +820,20 @@ abstract class BrowserActivityBase : ComponentActivity() {
                 "focusIsWebView" to (focusedView != null && focusedView === pool.currentWebView),
             ),
         )
+        if (p1Session.onKeyEvent(
+                keyCode = event.keyCode,
+                action = event.action,
+                repeat = event.repeatCount,
+                source = event.source,
+                deviceId = event.deviceId,
+                variant = activityVariant,
+                cursorOn = pool.cursorLab.enabled,
+                fullscreen = isFullscreenShowing,
+            )
+        ) {
+            mainHandler.removeCallbacks(p1Watchdog)
+            mainHandler.postDelayed(p1Watchdog, 3500)
+        }
     }
 
     private fun actionName(action: Int): String = when (action) {

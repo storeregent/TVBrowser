@@ -51,6 +51,7 @@ private val ENTRIES = listOf(
     TestEntry("Standby mode: prewarm / MRU / none", "T-05 — cycles the setting, live set follows", "M2", 15),
     TestEntry("Fullscreen test page (local)", "P1 fullscreen part — onShowCustomView container (D-gap-09)", "M2", 16),
     TestEntry("P1 fullscreen video (local clip)", "25 s synthetic H.264 + AAC-LC, no network", "M2.7", 19),
+    TestEntry("P1 sleep/wake trials (local clip)", "P1 — arms >=120 s idle recorder, opens local clip with HUD", "M2.11", 37),
     TestEntry("P1 video (network)", "CC BY 3.0; press Play to stream, no preload", "M2.6", 18),
     TestEntry("Offer session restore", "T-12 — shows the Restore-session dialog on Home", "M2", 17),
     TestEntry("Popup policy 1 / 2 / 3", "P8 — cycle transient / evict standby / transport-free tab", "M3a", 20),
@@ -184,6 +185,7 @@ private fun onTestEntry(entry: TestEntry, pool: WebViewPool, settings: SettingsS
             pool.cursorLab.setMode(if (pool.cursorLab.mode == "synthetic_touch") "mouse_hover" else "synthetic_touch")
             AppState.actionResult = "Cursor mode ${pool.cursorLab.mode}"
         }
+        37 -> pool.openP1SleepWakeTrials(settings.activityVariant())
         17 -> {
             pool.offerRestoreAsync { true }
             AppState.screen = Screen.Home

@@ -206,7 +206,7 @@ if __name__=='__main__':
         sha,entry=sys.argv[3:5]
         hd=hud_down(data);hd['setupRepresses']=setup_represses(path)
         ready=[r['data'] for r in data if r.get('event')=='FULLSCREEN_READY']
-        assert ready and ready[-1]['sha']==sha and ready[-1]['version']=='0.4.7-m2.10.3' and ready[-1]['flavor']=='standard' and ready[-1]['entry']==entry and ready[-1]['hudVisible'] is True,ready
+        assert ready and ready[-1]['sha']==sha and ready[-1]['version']=='0.4.8-m2.11' and ready[-1]['flavor']=='standard' and ready[-1]['entry']==entry and ready[-1]['hudVisible'] is True,ready
         focus=[r['data'] for r in data if r.get('event')=='FULLSCREEN_FOCUS']
         assert any(f.get('depth',0)>0 and f.get('inCustom') and not f.get('wrapperFallback') and f.get('target')!='android.widget.FrameLayout' for f in focus),focus
         wv=[r['data'] for r in data if r.get('event')=='WEBVIEW_FOCUS'][-6:]

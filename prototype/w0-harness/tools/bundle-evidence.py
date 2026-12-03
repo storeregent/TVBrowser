@@ -25,6 +25,9 @@ def bundle(folder, rc):
         if path.is_file() and path.suffix in ('.txt', '.jsonl', '.log'):
             text = path.read_text(errors='replace')
             shas.update(re.findall(r'"gitSha"\s*:\s*"([^"]+)"', text))
+            for line in text.splitlines():
+                if '"FULLSCREEN_READY"' in line:
+                    shas.update(re.findall(r'"sha"\s*:\s*"([^"]+)"', line))
     props = folder / 'device-props.txt'
     text = '# Harness run evidence\n\nEmulator or device provenance is recorded below; no W0 protocol PASS is inferred.\n\n'
     text += 'Build SHA (app session header): ' + (', '.join(sorted(shas)) or 'UNVERIFIED — no session header captured') + '\n\n'

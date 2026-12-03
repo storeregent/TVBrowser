@@ -17,6 +17,7 @@ class FullscreenMediaController(
     private val owner: WebView,
     private val feedback: (String) -> Unit,
     private val fallback: (KeyEvent, KeyEvent) -> Unit,
+    private val onResult: ((Int, String, Boolean?, String?) -> Unit)? = null,
 ) {
     companion object {
         // OFF until TV evidence shows a missing-JS label; fallback could double-act after a late callback.
@@ -36,6 +37,7 @@ class FullscreenMediaController(
             SessionLog.log("FULLSCREEN_MEDIA", jsonObject("key" to KeyEvent.keyCodeToString(up.keyCode), "keyCode" to up.keyCode, "action" to action.js,
                 "found" to null, "fallback" to false, "error" to "controller_closed",
                 "pausedBefore" to null, "pausedAfter" to null, "tBefore" to null, "tAfter" to null, "readyState" to null))
+            onResult?.invoke(up.keyCode, action.js, null, "controller_closed")
             feedback("No JS result: controller_closed")
             return
         }
@@ -43,6 +45,7 @@ class FullscreenMediaController(
             SessionLog.log("FULLSCREEN_MEDIA", jsonObject("key" to KeyEvent.keyCodeToString(up.keyCode),
                 "keyCode" to up.keyCode, "action" to action.js, "found" to null, "fallback" to false, "error" to "queue_full",
                 "pausedBefore" to null, "pausedAfter" to null, "tBefore" to null, "tAfter" to null, "readyState" to null))
+            onResult?.invoke(up.keyCode, action.js, null, "queue_full")
             feedback("No JS result: queue_full")
             return
         }
@@ -95,6 +98,7 @@ class FullscreenMediaController(
                 fields.add(name to data?.opt(name)?.takeUnless { it == JSONObject.NULL })
             }
             SessionLog.log("FULLSCREEN_MEDIA", jsonObject(fields))
+            onResult?.invoke(request.up.keyCode, request.action.js, found, actualError)
             fun number(name: String): Double? = if (data == null || data.isNull(name)) null else data.optDouble(name).takeIf { it.isFinite() }
             val paused = if (data == null || data.isNull("pausedAfter")) null else data.optBoolean("pausedAfter")
             feedback(FullscreenMediaLabel.text(request.action, found, paused, number("tBefore"), number("tAfter"), actualError))

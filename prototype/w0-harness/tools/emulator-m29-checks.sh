@@ -78,7 +78,11 @@ setup_media() {
     LOG_PID=$!
     timeout 30 adb shell am start -n "$PKG/dev.tvbrowse.w0harness.EntryActivity" > "$OUT/launch-$attempt.txt"
     wait_log COLD_START_FIRST_FRAME
-    url_from_home 'https://appassets.androidplatform.net/assets/m27/video-local.html'
+    if [ "${W0H_P1_ARMED:-0}" = "1" ]; then
+      W0H_P1_ENTRY='P1 sleep/wake trials (local clip)' local_video_from_home
+    else
+      url_from_home 'https://appassets.androidplatform.net/assets/m27/video-local.html'
+    fi
     wait_log '"event":"PAGE_FINISHED".*m27/video-local.html'
     key 82
     page_button play
