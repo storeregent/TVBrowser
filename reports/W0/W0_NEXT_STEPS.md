@@ -30,7 +30,10 @@ W0 has **4 tracks**. Only one has been worked so far.
 | A4 | QA agent | Fill `docs/validation/validation-results.md` from A3 (QA-owned file) | PR |
 | A5 | Founder | **F-05 decision.** The Haier is 1.4 GB with a multiprocess WebView, so the low-RAM / single-process risk (R-02, NFR-01/06) **cannot be tested** on it. Buy or borrow a 1–2 GB Android TV / Google TV box, or accept the risk explicitly | Decision |
 
-### B. Demand gate D-1 (start **now**; the 14-day clock runs in parallel)
+### B. Demand gate D-1: **DEFERRED by the founder (2026-12-03)**
+
+> Not a GO and not a PASS. Status: NOT TESTED; risk accepted. Record, Reddit signal and re-entry triggers: `reports/W0/D1_DEFERRAL_RECORD.md`. The steps below are kept for when D-1 is reopened (before any paid spend, the Play closed test, or the public listing).
+
 
 The pass rule from the plan: **≥50 waitlist sign-ups in 14 days**, **≥5 of 8 interviewees with switching intent**, 3 repeated pains, and **≥3 verified differentiators vs TV Bro**.
 
@@ -42,7 +45,10 @@ The pass rule from the plan: **≥50 waitlist sign-ups in 14 days**, **≥5 of 8
 | B4 | Research agent | TV Bro v3 teardown + review mining (Play reviews, Reddit) → `W0/demand-and-competitor.md`, a differentiator matrix with sources |
 | B5 | Lead | D-1 verdict memo for the founder: GO, or the W0-4 rework path |
 
-### C. Policy gate D-3 (≈3–5 days, parallel; desk research)
+### C. Policy gate D-3 (desk research): **next track**
+
+> Brief: `reports/W0/D3_POLICY_BRIEF.md`. About two thirds is already answered in `reports/project-audit/MARKET_POLICY_AUDIT.md`. The research agent closes the gaps (mainly A-21, A-27, A-31) in about 3 h. Founder decisions: A-27 (account type), A-20 (Amazon channel).
+
 
 | # | Who | What |
 |---|---|---|
