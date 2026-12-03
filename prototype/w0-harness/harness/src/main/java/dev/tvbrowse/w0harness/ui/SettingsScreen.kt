@@ -6,6 +6,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +44,9 @@ fun SettingsScreen(activity: android.app.Activity, settings: SettingsStore, pool
     var cursorEnabled by remember { mutableStateOf(settings.cursorEnabled()) }
     var cursorMode by remember { mutableStateOf(settings.cursorInjectionMode()) }
     var testBlocklist by remember { mutableStateOf(settings.testBlocklistEnabled()) }
+    val fullscreenEntryFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { withFrameNanos { }; fullscreenEntryFocus.requestFocus() }
+    var fullscreenPreIme by remember { mutableStateOf(settings.fullscreenPreIme()) }
     var desktopUa by remember { mutableStateOf(settings.desktopUserAgent()) }
 
     Column(
@@ -49,6 +56,16 @@ fun SettingsScreen(activity: android.app.Activity, settings: SettingsStore, pool
         Text("Settings", fontSize = 24.sp)
 
         LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            item {
+                ListItem(modifier = Modifier.focusRequester(fullscreenEntryFocus), selected = false, onClick = {
+                    fullscreenPreIme = !fullscreenPreIme
+                    settings.setFullscreenPreIme(fullscreenPreIme)
+                    SessionLog.log("SETTING_CHANGED", jsonObject("key" to SettingsStore.KEY_FULLSCREEN_PRE_IME,
+                        "value" to settings.fullscreenKeyEntry()))
+                }, colors = TvFocus.listItemColors(), scale = TvFocus.listItemScale(), border = TvFocus.listItemBorder(),
+                    headlineContent = { Text("Fullscreen key entry") },
+                    supportingContent = { Text(if (fullscreenPreIme) "pre-IME + activity" else "activity only") })
+            }
             item {
                 ListItem(
                     selected = false,

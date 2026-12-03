@@ -25,7 +25,9 @@ def hud(path):
 def focus(log):
     evidence=[r['data'] for r in rows(log) if r.get('event')=='FULLSCREEN_FOCUS']
     assert evidence, 'no FULLSCREEN_FOCUS evidence'
-    assert any(d.get('hasFocus') and d.get('inCustom') for d in evidence), 'focus is not in custom hierarchy'
+    assert any(d.get('hasFocus') and d.get('inCustom') and d.get('depth',0)>0
+               and d.get('target') not in ('android.widget.FrameLayout', None) for d in evidence), \
+        'focus is wrapper or not a verified descendant: '+repr(evidence)
 
 def keys(log):
     data=rows(log)

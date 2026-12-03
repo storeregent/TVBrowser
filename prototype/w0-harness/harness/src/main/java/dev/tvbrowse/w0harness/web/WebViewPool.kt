@@ -311,6 +311,16 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
             wv.settings.userAgentString = DESKTOP_USER_AGENT
         }
         applySafeBrowsing(wv)
+        wv.setOnFocusChangeListener { _, hasFocus ->
+            SessionLog.log(
+                "WEBVIEW_FOCUS",
+                jsonObject(
+                    "state" to if (hasFocus) "gained" else "lost",
+                    "hasFocus" to hasFocus,
+                    "tabId" to viewToTab[wv],
+                ),
+            )
+        }
         wv.webViewClient = HarnessWebViewClient()
         wv.webChromeClient = HarnessChromeClient(wv)
     }
@@ -388,7 +398,9 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
                 FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT),
             )
         }
-        wv.requestFocus()
+        if (!AppState.hudVisible) {
+            wv.requestFocus()
+        }
     }
 
     private fun detach(wv: WebView) {
@@ -845,6 +857,7 @@ class WebViewPool(private val activity: Activity, private val settings: Settings
      * D-pad-dismissible error page instead.
      */
     private fun onRenderProcessGoneInternal(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+        fullscreenHost?.exitFullscreen()
         swProbe.onViewDestroyed(view)
         val tabId = viewToTab[view]
         SessionLog.log(

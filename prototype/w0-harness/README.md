@@ -1251,3 +1251,130 @@ The old blocking driver is unchanged and the M2.7 clip advisory stays last.
 
 M2.9.1 acceptance status and exact paired runs are maintained in PR33's §9 report;
 host/JVM/emulator evidence is never a physical-device or frame-decode PASS.
+
+### M2.10 — fullscreen routing, native focus and self-diagnosis
+
+Assignment: `prototype/handoffs/M2_10_ASSIGNMENT.md`. Version **0.4.7-m2.10 / code13**.
+The current branch starts after docsPR34; harness/workflow before changes match
+`e1467ad`. Device symptom/root cause remains **UNPROVEN**; this work does not
+claim a TV fix or physical-device PASS. Follow the founder's A/B check in the
+assignment after Lead ACCEPT/founder merge.
+
+- One Activity-owned `routeFullscreenKey(event, stage)` uses pure
+  `FullscreenKeyRouter` for all ten specified media keys, independent of
+  Compose screen/LongOkPolicy. Pre-IME overlay and Activity entries share the
+  same state and bounded event-identity history (stage deliberately excluded).
+  DOWN buffers, repeats consume, UP submits once or logs named
+  orphan_up/canceled/long_ok/no_controller; all non-long drops show a label.
+  OK holds >=600ms consume without HUD changes; the platform long-press flag
+  also preserves the old adb-longpress consumption policy. Source/device are
+  logged, not eligibility filters. Router state resets per fullscreen session.
+- Settings → **Fullscreen key entry** toggles **pre-IME + activity** (default)
+  versus **activity only**, applies immediately, persists and is in settings
+  snapshots. No global media capture or site-specific hooks. Back is excluded
+  from the reducer; uncanceled UP calls the existing host back callback at
+  either active entry, preserving BACK_DISPATCH fullscreen_exit.
+- Focus selects the first focusable descendant, never promotes the custom
+  wrapper except an explicitly logged last resort. FULLSCREEN_FOCUS records
+  actual class/depth/wrapperFallback. Wrapper/self focus no longer satisfies
+  isInCustomHierarchy or the strengthened blocking M2.8 focus assertion.
+- Closed-controller submit now logs error=controller_closed and gives feedback.
+  Pure measured label logic reports signed actual seek delta, Seek did not
+  move, measured Paused/Playing, No video in page, or No JS result: reason.
+  Feedback lasts3s. **FALLBACK_ON_MISSING_JS=false**: js_timeout and unavailable
+  JS fallback is prepared but OFF until the TV shows that diagnostic label;
+  enabling it prematurely risks a delayed-JS double action. found=false
+  continues exact native DOWN/UP fallback; no autoplay policy change.
+- Each fullscreen entry shows a separate nonfocusable4s **Keys ready** banner
+  with version/SHA/flavor/entry and logs FULLSCREEN_READY. It does not steal
+  focus or replace the3s action label. Renderer crash exits fullscreen first,
+  which closes controller and removes labels before teardown/recovery.
+- New blocking remote gate enters **Tests → P1 local clip** with HUD visible
+  (no URL entry/Menu shortcut), verifies built SHA/banner/descendant focus,
+  OK→Right→Left→OK using unchanged M2.9 paused/time assertions, exactly one
+  route/media per release, and host Back/hide/page focus. Runs in BOTH entry
+  modes, real Settings row for A/B; no test action bridge/touch/JS injection.
+  Existing M2.9 URL-path gate remains, along with all older blocking suites;
+  M2.7 advisory remains last. CI checkout explicitly builds the PR head SHA,
+  not an ephemeral merge SHA, so the banner is verifiable against run head.
+
+Sources read before coding: AOSP
+[ViewRootImpl](https://github.com/aosp-mirror/platform_frameworks_base/blob/main/core/java/android/view/ViewRootImpl.java)
+(ViewPreImeInputStage → IME → post-IME, handled pre-IME finishes delivery),
+[ViewGroup.dispatchKeyEventPreIme/dispatchKeyEvent](https://github.com/aosp-mirror/platform_frameworks_base/blob/main/core/java/android/view/ViewGroup.java)
+(focused wrapper handles itself; otherwise delegates to focused descendant),
+Chromium [FullScreenView](https://github.com/chromium/chromium/blob/main/android_webview/java/src/org/chromium/android_webview/FullScreenView.java)
+(requestFocus forwards to AwViewMethods; dispatch handles Back itself, so host
+must deliberately intercept Back) and
+[AwContents FullScreenState](https://github.com/chromium/chromium/blob/main/android_webview/java/src/org/chromium/android_webview/AwContents.java)
+(makes FullScreenView focusable/in-touch-mode). No reliance on Chromium-only
+Back routing or on Back proving where other keys travel.
+
+JVM tests cover named router drops, repeats/hold boundary, both sources, all
+keys, same events at both entries→one action, and truthful measured labels.
+Host controls reject wrapper focus and duplicate/missing route/media evidence.
+One-time baseline focus evidence and exact final push/PR results are in the
+PR's AGENTS§9 report; no recurring baseline build/control added to CI.
+
+### M2.10.1 — verified native focus and pre-IME key traces
+
+[Lead review7338721851](https://github.com/storeregent/TVBrowser/pull/35#issuecomment-7338721851)
+requires this small follow-up, version **0.4.7-m2.10.1 / code14**.
+Before every DOM-based button direction choice, the Tests/HUD-visible gate now
+reads a fresh native UI dump. If no focused node is under android.webkit.WebView,
+it sends Down only, at most6 times, and requires verification before considering
+M28_PAGE_FOCUS. The visible Back/Reload HUD is required throughout setup;
+verified Play remains mandatory. No Menu, URL, touch or JS action shortcut.
+
+Consumed pre-IME media and Back events now call the existing KEY_EVENT logger
+with stage=pre_ime; normal Activity events have stage=activity. A bounded shared
+identity history suppresses double logging if an event is re-offered at Activity.
+The logger counts initial Back DOWN exactly once in backKeyEventsSeen at either
+entry, before the fullscreen host callback can hide the overlay. Isolated DOWN
+and repeats remain traceable even without a subsequent UP. Router decisions,
+media actions, fallback policy, labels and older gates are unchanged.
+
+The existing exact-one ROUTE/MEDIA press checker additionally requires exactly
+one staged KEY_EVENT DOWN and UP, so CI exercises the new trace, not merely a
+static wiring check. Host controls reject missing/duplicate traces, HUD-native
+focus mistaken for page focus, missing HUD, and verify the actual bounded
+Down-only helper with ready/recovery/exhaustion cases. Final paired results and
+historical M2.10 failure remain in PR35's AGENTS§9 report; no physical PASS claim.
+
+### M2.10.3 — HUD-visible page-focus handoff and focus diagnostics
+
+[Lead review 7352567837](https://github.com/storeregent/TVBrowser/pull/36#issuecomment-7352567837)
+bumps the harness to **0.4.7-m2.10.3 / code 15**:
+- `KEY_EVENT` records `focus` (`currentFocus?.javaClass?.name`) and
+  `focusIsWebView` (`currentFocus === pool.currentWebView`), and pooled WebViews
+  log `WEBVIEW_FOCUS {state, hasFocus, tabId}` from `setOnFocusChangeListener`.
+- `WebViewPool.attach(wv)` requests `WebView` focus only when `!AppState.hudVisible`
+  (hidden-HUD, error-panel, loading, crash-recovery, and fullscreen-exit focus
+  paths remain unchanged), eliminating the HUD-visible `attach()` vs
+  `BrowserScreen` `LaunchedEffect` focus ping-pong.
+- Pressing `Down` from the visible `HudBar` over an uncovered page moves Compose
+  focus down and explicitly calls `pool.focusPage()` so `currentWebView` owns
+  real Android `View` focus.
+- The blocking M2.10 gate (`check-m210.py hud-down` + `ready`) verifies zero
+  `WEBVIEW_FOCUS` events before HUD `Down`, `WEBVIEW_FOCUS gained` with no `lost`
+  before/during the first page key after `Down`, and `focusIsWebView=true` on
+  that key across both entry modes. Emulator evidence only; no physical PASS claim.
+
+### M2.10.4 — deterministic M2.10 setup for emulator K-1 (test-only)
+
+[Lead review 7357634564](https://github.com/storeregent/TVBrowser/pull/36#issuecomment-7357634564)
+keeps version **0.4.7-m2.10.3 / code 15** with zero Kotlin changes and hardens
+M2.10 setup against **K-1** (emulator Chromium spatial-navigation drop of the
+first `DPAD_RIGHT` after `WebView` gains focus, ~1/4 runs):
+- `assets/m27/video-local.html` logs passive `M28_WINDOW_FOCUS {hasFocus}` on
+  `window` `focus` (console only; no test bridge or synthetic focus/click).
+- After HUD `Down`, `page_button` waits (bounded `≤3 s`) for both
+  `WEBVIEW_FOCUS gained` and `M28_WINDOW_FOCUS` (`hasFocus=true`), plus a
+  `500 ms` settle, before sending the first page key.
+- Setup navigation (`page_button` only; never `action()` or `Back` checks)
+  allows at most **one** logged `M210_SETUP_REPRESS {keyCode, reason}` per
+  `page_button` call, and only when the previous identical key logged
+  `KEY_EVENT` `DOWN`+`UP` with `focusIsWebView=true`, no `WEBVIEW_FOCUS lost`,
+  and no `M28_PAGE_FOCUS` within the wait.
+
+

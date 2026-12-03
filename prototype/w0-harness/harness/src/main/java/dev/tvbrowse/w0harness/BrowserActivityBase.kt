@@ -20,7 +20,8 @@ import android.widget.TextView
 import android.view.Gravity
 import android.webkit.WebView
 import dev.tvbrowse.w0harness.web.FullscreenMediaController
-import dev.tvbrowse.w0harness.util.FullscreenMediaKeys
+import dev.tvbrowse.w0harness.util.FullscreenKeyRouter
+import dev.tvbrowse.w0harness.web.FullscreenOverlay
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
@@ -121,6 +122,7 @@ abstract class BrowserActivityBase : ComponentActivity() {
         }
         fullscreenMedia?.close()
         mainHandler.removeCallbacks(hideMediaFeedback)
+        mainHandler.removeCallbacks(hideReadyBanner)
         pool.destroyAll("activity_destroyed")
         super.onDestroy()
     }
@@ -151,6 +153,10 @@ abstract class BrowserActivityBase : ComponentActivity() {
     private lateinit var fullscreenOverlay: FrameLayout
     private var fullscreenMedia: FullscreenMediaController? = null
     private val mediaDowns = HashMap<Int, KeyEvent>()
+    private var fullscreenRouteState = FullscreenKeyRouter.State()
+    private val loggedKeyEvents = java.util.ArrayDeque<FullscreenKeyRouter.Event>()
+    private var readyBanner: TextView? = null
+    private val hideReadyBanner = Runnable { readyBanner?.visibility = View.GONE }
     private var mediaFeedback: TextView? = null
     private val hideMediaFeedback = Runnable { mediaFeedback?.visibility = View.GONE }
     private var fullscreenCallback: android.webkit.WebChromeClient.CustomViewCallback? = null
@@ -169,7 +175,9 @@ abstract class BrowserActivityBase : ComponentActivity() {
             setContent { HarnessRoot(activity = this@BrowserActivityBase, pool = pool, settings = settings, onNavigateBack = ::navigateBack) }
         }
         root.addView(compose, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-        fullscreenOverlay = FrameLayout(this).apply {
+        fullscreenOverlay = FullscreenOverlay(this) { event ->
+            if (settings.fullscreenPreIme()) routeFullscreenKey(event, "pre_ime") else false
+        }.apply {
             visibility = View.GONE
             setBackgroundColor(android.graphics.Color.BLACK)
             isFocusable = false
@@ -186,6 +194,7 @@ abstract class BrowserActivityBase : ComponentActivity() {
                 fullscreenOverlay.addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
                 fullscreenOverlay.visibility = View.VISIBLE
                 mediaDowns.clear()
+                fullscreenRouteState = FullscreenKeyRouter.State()
                 mediaFeedback = TextView(this@BrowserActivityBase).apply {
                     textSize = 18f
                     setTextColor(android.graphics.Color.WHITE)
@@ -198,27 +207,52 @@ abstract class BrowserActivityBase : ComponentActivity() {
                 fullscreenOverlay.addView(mediaFeedback, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
                     bottomMargin = (48 * resources.displayMetrics.density).toInt()
                 })
-                fullscreenMedia = FullscreenMediaController(owner, { message ->
-                    mediaFeedback?.text = message
-                    mediaFeedback?.visibility = View.VISIBLE
-                    mainHandler.removeCallbacks(hideMediaFeedback)
-                    mainHandler.postDelayed(hideMediaFeedback, 1500)
-                }, { down, up ->
+                fullscreenMedia = FullscreenMediaController(owner, ::showMediaFeedback, { down, up ->
                     if (isFullscreenShowing) {
                         dispatchContentKey(down, "short_replay".takeIf { LongOkPolicy.isOkKey(down.keyCode) } ?: "direct")
                         dispatchContentKey(up, "short_replay".takeIf { LongOkPolicy.isOkKey(up.keyCode) } ?: "direct")
                     }
                 })
-                view.isFocusable = true
-                view.isFocusableInTouchMode = true
                 fun focusCustomView() {
-                    if (!view.requestFocus()) (view as? ViewGroup)?.getFocusables(View.FOCUS_FORWARD)?.firstOrNull { it !== view }?.requestFocus()
+                    fun descendant(node: View): View? {
+                        if (node !== view && node.isFocusable && node.visibility == View.VISIBLE) return node
+                        if (node is ViewGroup) for (i in 0 until node.childCount) {
+                            val child = node.getChildAt(i)
+                            val target = descendant(child)
+                            if (target != null) return target
+                        }
+                        return null
+                    }
+                    val child = descendant(view)
+                    val focusedChild = child?.requestFocus() == true
+                    if (!focusedChild) {
+                        view.isFocusable = true // Last resort only; fails strict descendant gate.
+                        view.isFocusableInTouchMode = true
+                        view.requestFocus()
+                    }
                     val target = fullscreenOverlay.findFocus()
+                    var depth = 0
+                    var node = target
+                    while (node != null && node !== view) { depth++; node = node.parent as? View }
                     SessionLog.log("FULLSCREEN_FOCUS", jsonObject("target" to target?.javaClass?.name,
+                        "depth" to if (node === view) depth else -1, "wrapperFallback" to !focusedChild,
                         "hasFocus" to (target?.hasFocus() == true), "inCustom" to isInCustomHierarchy(target)))
                 }
                 focusCustomView()
                 view.post { if (isFullscreenShowing) focusCustomView() }
+                val mode = settings.fullscreenKeyEntry()
+                readyBanner = TextView(this@BrowserActivityBase).apply {
+                    text = "Keys ready · ${BuildConfig.VERSION_NAME} · ${BuildConfig.GIT_SHA} · ${BuildConfig.FLAVOR} · entry=$mode"
+                    textSize = 18f
+                    setTextColor(android.graphics.Color.WHITE)
+                    setBackgroundColor(0xDD202020.toInt())
+                    setPadding(16, 12, 16, 12)
+                    isFocusable = false
+                }
+                fullscreenOverlay.addView(readyBanner, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+                mainHandler.postDelayed(hideReadyBanner, 4000)
+                SessionLog.log("FULLSCREEN_READY", jsonObject("version" to BuildConfig.VERSION_NAME,
+                    "sha" to BuildConfig.GIT_SHA, "flavor" to BuildConfig.FLAVOR, "entry" to mode, "hudVisible" to AppState.hudVisible))
             }
 
             override fun exitFullscreen(): Boolean {
@@ -226,8 +260,11 @@ abstract class BrowserActivityBase : ComponentActivity() {
                 fullscreenMedia?.close()
                 fullscreenMedia = null
                 mediaDowns.clear()
+                fullscreenRouteState = FullscreenKeyRouter.State()
                 mainHandler.removeCallbacks(hideMediaFeedback)
                 mediaFeedback = null
+                mainHandler.removeCallbacks(hideReadyBanner)
+                readyBanner = null
                 val callback = fullscreenCallback
                 fullscreenCallback = null
                 okPress = null
@@ -236,11 +273,8 @@ abstract class BrowserActivityBase : ComponentActivity() {
                 fullscreenOverlay.visibility = View.GONE
                 runCatching { callback?.onCustomViewHidden() }
                 fullscreenOverlay.post {
-                    if (AppState.hudVisible) pool.restoreHudFocus?.invoke()
-                    else {
-                        pool.focusPage()
-                        SessionLog.log("FULLSCREEN_RETURN_FOCUS", jsonObject("target" to "WebView", "hasFocus" to (pool.currentWebView?.hasFocus() == true)))
-                    }
+                    pool.focusPage()
+                    SessionLog.log("FULLSCREEN_RETURN_FOCUS", jsonObject("target" to "WebView", "hasFocus" to (pool.currentWebView?.hasFocus() == true)))
                 }
                 return true
             }
@@ -583,17 +617,46 @@ abstract class BrowserActivityBase : ComponentActivity() {
     private var okPress: LongOkPolicy.Press? = null
     private var pendingOkDown: KeyEvent? = null
 
+    private fun showMediaFeedback(message: String) {
+        mediaFeedback?.text = message
+        mediaFeedback?.visibility = View.VISIBLE
+        mainHandler.removeCallbacks(hideMediaFeedback)
+        mainHandler.postDelayed(hideMediaFeedback, 3000)
+    }
+
+    private fun routeFullscreenBack(event: KeyEvent): Boolean {
+        if (!isFullscreenShowing || event.keyCode != KeyEvent.KEYCODE_BACK) return false
+        if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) onBackPressedDispatcher.onBackPressed()
+        return true
+    }
+
+    private fun routeFullscreenKey(event: KeyEvent, stage: String): Boolean {
+        // Back is host-owned even before IME: never let Chromium bypass our callback/log.
+        if (stage == "pre_ime" && isFullscreenShowing && event.keyCode == KeyEvent.KEYCODE_BACK) logKeyEvent(event, stage)
+        if (routeFullscreenBack(event)) return true
+        val input = FullscreenKeyRouter.Event(event.keyCode, event.action, event.repeatCount,
+            event.downTime, event.eventTime, event.source, event.deviceId, event.isCanceled, event.isLongPress)
+        val result = FullscreenKeyRouter.reduce(fullscreenRouteState, input, isFullscreenShowing, fullscreenMedia != null)
+        fullscreenRouteState = result.state
+        if (!result.handled || result.duplicate) return result.handled
+        if (stage == "pre_ime") logKeyEvent(event, stage)
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) mediaDowns[event.keyCode] = KeyEvent(event)
+        if (result.record) {
+            SessionLog.log("FULLSCREEN_ROUTE", jsonObject("keyCode" to event.keyCode, "stage" to stage,
+                "action" to result.submit?.js, "drop" to result.drop, "heldMs" to result.heldMs,
+                "source" to event.source, "deviceId" to event.deviceId, "repeat" to event.repeatCount))
+            val down = mediaDowns.remove(event.keyCode)
+            if (result.drop == "long_ok") SessionLog.log("FULLSCREEN_LONG_OK", jsonObject("policy" to "consume_no_hud_toggle"))
+            else if (result.drop != null) showMediaFeedback("Key ${event.keyCode} ignored: ${result.drop}")
+            if (result.submit != null && down != null) fullscreenMedia?.submit(result.submit, down, event)
+        }
+        return true
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         logKeyEvent(event)
-        val mediaAction = FullscreenMediaKeys.action(event.keyCode)
-        if (isFullscreenShowing && mediaAction != null && !LongOkPolicy.isOkKey(event.keyCode)) {
-            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) mediaDowns[event.keyCode] = KeyEvent(event)
-            if (event.action == KeyEvent.ACTION_UP) {
-                val down = mediaDowns.remove(event.keyCode)
-                if (down != null && !event.isCanceled) fullscreenMedia?.submit(mediaAction, down, event)
-            }
-            return true // Repeats/UP never leak into a second page action.
-        }
+        if (routeFullscreenKey(event, "activity")) return true
+        if (routeFullscreenBack(event)) return true
         if (!isFullscreenShowing && AppState.screen == Screen.Browser && event.keyCode == KeyEvent.KEYCODE_PROG_BLUE) {
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) pool.cursorLab.setEnabled(!pool.cursorLab.enabled)
             return true
@@ -620,10 +683,6 @@ abstract class BrowserActivityBase : ComponentActivity() {
                 val down = pendingOkDown
                 pendingOkDown = null
                 if (!isFullscreenShowing && pool.cursorLab.active && !AppState.hudVisible && AppState.screen == Screen.Browser && pool.cursorLab.click()) return true
-                if (isFullscreenShowing && down != null) {
-                    fullscreenMedia?.submit(FullscreenMediaKeys.Action.TOGGLE, down, event)
-                    return true
-                }
                 if (down != null) dispatchContentKey(down, "short_replay")
                 return dispatchContentKey(event, "short_replay")
             }
@@ -641,9 +700,6 @@ abstract class BrowserActivityBase : ComponentActivity() {
             }
             LongOkPolicy.Action.PASS -> Unit
         }
-        if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_BACK) {
-            AppState.backKeyEventsSeen++
-        }
 
         // HUD toggle: dedicated Menu key (§4.2).
         if (!isFullscreenShowing && event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_MENU) {
@@ -657,6 +713,7 @@ abstract class BrowserActivityBase : ComponentActivity() {
     private fun isInCustomHierarchy(target: View?): Boolean {
         var node = target
         val custom = if (::fullscreenOverlay.isInitialized && fullscreenOverlay.childCount > 0) fullscreenOverlay.getChildAt(0) else null
+        if (target === custom) return false
         while (node != null) {
             if (node === custom) return true
             node = node.parent as? View
@@ -676,10 +733,21 @@ abstract class BrowserActivityBase : ComponentActivity() {
         return handled
     }
 
-    private fun logKeyEvent(event: KeyEvent) {
+    private fun logKeyEvent(event: KeyEvent, stage: String = "activity") {
+        val identity = FullscreenKeyRouter.Event(event.keyCode, event.action, event.repeatCount,
+            event.downTime, event.eventTime, event.source, event.deviceId, event.isCanceled, event.isLongPress)
+        // Pre-IME handled events normally stop before Activity; also dedupe a re-offered event.
+        if (loggedKeyEvents.contains(identity)) return
+        loggedKeyEvents.addLast(identity)
+        if (loggedKeyEvents.size > 64) loggedKeyEvents.removeFirst()
+        if (event.keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            AppState.backKeyEventsSeen++
+        }
+        val focusedView = currentFocus
         SessionLog.log(
             "KEY_EVENT",
             jsonObject(
+                "stage" to stage,
                 "code" to KeyEvent.keyCodeToString(event.keyCode),
                 "keyCode" to event.keyCode,
                 "action" to actionName(event.action),
@@ -687,6 +755,8 @@ abstract class BrowserActivityBase : ComponentActivity() {
                 "deviceId" to event.deviceId,
                 "source" to event.source,
                 "longPress" to ((event.flags and KeyEvent.FLAG_LONG_PRESS) != 0),
+                "focus" to focusedView?.javaClass?.name,
+                "focusIsWebView" to (focusedView != null && focusedView === pool.currentWebView),
             ),
         )
     }

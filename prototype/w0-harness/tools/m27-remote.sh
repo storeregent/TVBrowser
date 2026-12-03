@@ -1,15 +1,24 @@
 #!/usr/bin/env bash
 # Source with OUT set. UI actions use fresh verified D-pad focus, never taps/hooks.
 dump_ui() {
-  local attempt
+  local attempt dump_out
   for attempt in 1 2 3; do
     rm -f "$OUT/ui.xml"
-    timeout 20 adb shell rm -f /sdcard/m27.xml
-    if timeout 35 adb shell uiautomator dump /sdcard/m27.xml >> "$OUT/remote.txt" 2>&1 &&
-        timeout 20 adb pull /sdcard/m27.xml "$OUT/ui.xml" >> "$OUT/remote.txt" 2>&1; then
-      return 0
+    timeout 20 adb shell rm -f /sdcard/m27.xml >> "$OUT/remote.txt" 2>&1 || true
+    dump_out=''
+    if dump_out="$(timeout 35 adb shell uiautomator dump /sdcard/m27.xml 2>&1)"; then
+      printf '%s\n' "$dump_out" >> "$OUT/remote.txt"
+      if [[ "$dump_out" == *'dumped to:'* && "$dump_out" != *ERROR:* ]] &&
+          timeout 20 adb pull /sdcard/m27.xml "$OUT/ui.xml" >> "$OUT/remote.txt" 2>&1 &&
+          python3 -c 'import sys,xml.etree.ElementTree as ET; r=ET.parse(sys.argv[1]).getroot(); assert r.tag=="hierarchy" and list(r.iter("node"))' "$OUT/ui.xml" >> "$OUT/remote.txt" 2>&1; then
+        return 0
+      fi
+    else
+      printf '%s\n' "$dump_out" >> "$OUT/remote.txt"
     fi
+    sleep .2
   done
+  rm -f "$OUT/ui.xml"
   echo '::error::M27 no fresh UI dump'; return 1
 }
 focused() {
