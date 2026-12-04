@@ -1,5 +1,7 @@
 # W0: What Is Left, and How (Lead plan, 2026-11-30)
 
+> **Superseded (2026-12-04): W0 is closed by the founder.** See `W0_TECHNICAL_FINAL_REPORT.md` and `reports/W1/W1_START_PLAN.md`. This file is kept as history.
+
 | Field | Value |
 |---|---|
 | Owner | Lead orchestrator (plan). The founder decides every gate |
