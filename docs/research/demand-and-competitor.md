@@ -1,17 +1,19 @@
 # W0 — DEMAND VALIDATION & COMPETITOR TEARDOWN
+> Translated to English on 2026-12-03. Original wording: commit `8b55834`. Line numbers cited by older reports refer to that commit.
+
 **Use with:** `validation-results.md` Section D · `../W0_Validation_Plan_v1.2.md` W0-3 · Gate **D-1**
 
-> **Wedge pehle hi badal diya gaya hai:** Google TV + AOSP boxes = **primary**, legacy Fire OS = **secondary**. Ye validation usi assumption ko test karegi, D-1 ka intezar nahi.
+> **The wedge has already been changed:** Google TV + AOSP boxes = **primary**, legacy Fire OS = **secondary**. This validation tests that assumption; it does not wait for D-1.
 
 ---
 
-## 1. Landing page + waitlist (W0-1 se 14-day clock)
+## 1. Landing page + waitlist (14-day clock from W0-1)
 
 **Spec (privacy-friendly):**
-- Static page (GitHub/Cloudflare Pages), koi analytics cookie / third-party script nahi.
-- Sirf ek optional email field + **device type** dropdown: `Google TV / Android TV box` · `AOSP / generic box` · `Fire TV (Fire OS)` · `Other`.
-- Copy me honest limits pehle din se: *"Built-in ad blocking (YouTube ads excluded) · No account, no telemetry · Google sign-in not supported."*
-- Counter sirf total + channel split (server-side aggregate, koi per-user tracking nahi).
+- Static page (GitHub/Cloudflare Pages), no analytics cookie / third-party script.
+- Only one optional email field + a **device type** dropdown: `Google TV / Android TV box` · `AOSP / generic box` · `Fire TV (Fire OS)` · `Other`.
+- Honest limits in the copy from day one: *"Built-in ad blocking (YouTube ads excluded) · No account, no telemetry · Google sign-in not supported."*
+- Counter shows only the total + channel split (server-side aggregate, no per-user tracking).
 
 **Record:** start date ____ · end date ____ · signups ____ · split: Google TV ___ / AOSP ___ / Fire OS ___ / Other ___.
 
@@ -19,30 +21,30 @@
 
 ## 2. Interview guide (5–8 primary + 2–3 Fire OS)
 
-Har interview ~20 min, notes `W0/logs/interviews/`. Sawal:
-1. TV par abhi web browse kis app se karte hain? (TV Bro / Silk / Downloader / Puffin / kuch nahi)
-2. Aakhri dafa kya karne ki koshish ki aur kya ruka? (exact task)
-3. Remote se typing me sabse bara masla kya? (forms vs URL)
-4. Ads / popups se kya hota hai? Kya koi blocker use karte hain?
-5. Video/stream kaise chalte hain? Subtitles/resolution ka masla?
-6. Kya TV Bro (ya current app) chhor kar naya browser aazmayenge? **Kyun / kyun nahi?**
-7. Kis ek feature ke liye foran switch kar dein? (forced ranking)
-8. Privacy / telemetry / permissions kitni matter karti hai? (0–5)
-9. *(Fire OS only)* Device ka exact model/OS? Sideload karte hain?
+Each interview ~20 min, notes in `W0/logs/interviews/`. Questions:
+1. Which app do you use to browse the web on your TV now? (TV Bro / Silk / Downloader / Puffin / none)
+2. What did you last try to do, and what stopped you? (exact task)
+3. What is the biggest problem with typing on the remote? (forms vs URL)
+4. What happens with ads / popups? Do you use any blocker?
+5. How do videos/streams play? Any subtitle/resolution problems?
+6. Would you leave TV Bro (or your current app) and try a new browser? **Why / why not?**
+7. Which single feature would make you switch right away? (forced ranking)
+8. How much do privacy / telemetry / permissions matter? (0–5)
+9. *(Fire OS only)* Exact device model/OS? Do you sideload?
 
-**Scoring:** switching intent = explicit "haan, agar X ho" (vague interest nahi). Repeated pain = ≥3 interviews me wahi theme.
+**Scoring:** switching intent = an explicit "yes, if X" (translated from Roman Urdu) (not vague interest). Repeated pain = the same theme in ≥3 interviews.
 
 ---
 
 ## 3. Review mining (top 10 "missing" themes)
 
-Sources: TV Bro Play reviews (S29b), TV Bro GitHub issues/releases (S29/S29a), Amazon Silk reviews, r/FireTV, AFTVnews comments. Har theme ke saath ≥2 quotes + URL. Table `validation-results.md` Section D me bharein.
+Sources: TV Bro Play reviews (S29b), TV Bro GitHub issues/releases (S29/S29a), Amazon Silk reviews, r/FireTV, AFTVnews comments. Each theme needs ≥2 quotes + URL. Fill the table in `validation-results.md` Section D.
 
 ---
 
 ## 4. Competitor teardown (fill during W0-3)
 
-| Capability | **TV Bro (current)** | TV Bro **v3.0.x** (Nov 2026, verify S29a) | TV Akhi | Puffin TV | Downloader | Silk | Hum (v1 plan) |
+| Capability | **TV Bro (current)** | TV Bro **v3.0.x** (Nov 2026, verify S29a) | TV Akhi | Puffin TV | Downloader | Silk | Us (v1 plan) |
 |---|---|---|---|---|---|---|---|
 | Price / OSS | | | | | | | free, closed |
 | Remote cursor / spatial | | | | | | | FR-02/03 |
@@ -51,7 +53,7 @@ Sources: TV Bro Play reviews (S29b), TV Bro GitHub issues/releases (S29/S29a), A
 | Ad-block (network) | | | uBlock lists | none | none | DNS workaround | FR-17 |
 | Cosmetic / scriptlets | | | | | | | P1 |
 | Popup / new-window guard | | | | | | | FR-45 |
-| Phone companion | | **v3 me aa gaya (verify)** | | | | | FR-39 P1 → **parity** |
+| Phone companion | | **arrived in v3 (verify)** | | | | | FR-39 P1 → **parity** |
 | Download manager / resume | | v3 resumable | | none (files) | APK fetch | | FR-31 |
 | Native video player / subtitles | | embedded optimized player | | | | | FR-23/24 |
 | Voice / UA / per-site zoom | | | | | | | FR-36/33 |
@@ -59,31 +61,31 @@ Sources: TV Bro Play reviews (S29b), TV Bro GitHub issues/releases (S29/S29a), A
 | `nogms` / Amazon store presence | | | | | | | `nogms` flavor |
 | Privacy positioning (zero telemetry) | | | | | | | core USP |
 
-**⚠️ Already-known W0 input:** TV Bro v3.0.x release notes me phone companion app, custom DNS/DoH, profiles with PIN, contextual menu, direct navigation mode, new TV-optimized ad blocker, resumable downloads, embedded optimized video player, export/import bookmarks hain [S29a]. Isliye **FR-39 ko "killer feature" mat kehna** — parity hai.
+**⚠️ Already-known W0 input:** the TV Bro v3.0.x release notes list a phone companion app, custom DNS/DoH, profiles with PIN, contextual menu, direct navigation mode, new TV-optimized ad blocker, resumable downloads, embedded optimized video player, export/import bookmarks [S29a]. So **do not call FR-39 a "killer feature"** — it is parity.
 
 ---
 
-## 5. 6 differentiator hypotheses — verdict (≥3 chahiye)
+## 5. 6 differentiator hypotheses — verdict (≥3 needed)
 
-| # | Hypothesis | TV Bro me actual kya mila (W0-3) | Verdict ✅/❌ | Evidence |
+| # | Hypothesis | What TV Bro actually has (W0-3) | Verdict ✅/❌ | Evidence |
 |---|---|---|---|---|
 | 1 | URL/search-first UI + 60fps cursor physics + spatial jump | | | |
 | 2 | Renderer-kill + process-death resilience + explicit RAM budget | | | |
 | 3 | TV-grade native HLS player (resolution/audio/subtitle UI) | | | |
 | 4 | Zero-telemetry + minimal-permission promise in writing | | | |
 | 5 | Per-site rendering profiles + honest ad-block reporting | | | |
-| 6 | Dono stores par maintained `nogms` build | | | |
+| 6 | Maintained `nogms` build on both stores | | | |
 
-**Agar ≥3 ✅ na hon** → product redefine (feature parity se nahi, kisi aur wedge se). Ye **D-1 ka hissa** hai.
+**If there are not ≥3 ✅** → redefine the product (with a different wedge, not feature parity). This is **part of D-1**.
 
 ---
 
-## 6. "Kyun switch karein?" — final one-liner (W0-3 me likhein)
+## 6. "Why switch?" — final one-liner (write it in W0-3)
 
 > __________________________________________________________________
-> (Ye line PRD v1.3 ke Section 0 me jayegi — tab hi jab ≥3 differentiators verified hon.)
+> (This line goes into Section 0 of PRD v1.3 — only when ≥3 differentiators are verified.)
 
 ---
 
 ### Sources
-S29/S29a/S29b TV Bro official · S29c TV Akhi · S19 Downloader official history · S22 AdGuard · S10/S12 Amazon Vega/Fire OS. Poori list `procurement-and-sources.md`.
+S29/S29a/S29b TV Bro official · S29c TV Akhi · S19 Downloader official history · S22 AdGuard · S10/S12 Amazon Vega/Fire OS. Full list in `procurement-and-sources.md`.

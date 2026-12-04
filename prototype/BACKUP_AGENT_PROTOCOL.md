@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Owner | Lead Orchestrator |
-| Approved by | Founder, 2026-11-28 (F-H6): "1 Backup Agent rakho; jab Android Engineer kisi jagah phans jaye to usay stop karke Backup Agent usko complete kar sake" |
+| Approved by | Founder, 2026-11-28 (F-H6): "Keep 1 Backup Agent; when the Android Engineer gets stuck somewhere, stop it so the Backup Agent can complete the work" (translated from Roman Urdu) |
 | Applies to | The Android Engineer role (harness `prototype/w0-harness/**` + `.github/workflows/w0-harness.yml`). The same rules can be reused for any other role |
 | Relation to AGENTS.md | Implements §8 "no two agents edit the same file concurrently". Ownership **moves** from the Primary to the Backup; the two never work at the same time |
 
@@ -26,7 +26,7 @@
 | S4 | The agent starts changing scope or acceptance criteria to make a check pass, without Lead/founder approval |
 | S5 | The founder or the Lead judges that it is stuck |
 
-The founder tells the Lead "agent phans gaya hai". The Lead checks S1–S5 from GitHub (commits, CI runs) and confirms.
+The founder tells the Lead "the agent is stuck" (translated from Roman Urdu). The Lead checks S1–S5 from GitHub (commits, CI runs) and confirms.
 
 ## 3. Takeover steps
 

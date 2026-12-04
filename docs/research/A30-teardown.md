@@ -90,7 +90,7 @@ C-22 is correct on every point. The sources below confirm it. The corrections ap
 | C22-a | "TV Bro `minAPI 26`" (TECH_SPEC D-11 L167, from S29) | **minSdk 24** for the WebView app. **26 only for the separate GeckoView app** (`geckoIncluded`, `.gecko`). Android 7.x was dropped for the Gecko build only, in v2.1.x | T1 L4, T2 L81–85, T3, T15 (v2.1.4) | PASS (source) |
 | C22-b | "phone companion app" (PRD L16, L109, L199) | **There is no separate companion app.** There is one APK with a phone/tablet touch shell. Phone→TV sending works from **any browser**, via a LAN page served by the TV or the `tvbro.phlox.dev/send` cloud inbox. The 3.0-beta phone sync has been removed. The Play blurb ("version for phones … tabs and bookmarks exchange") looks stale against the code | T6, T7, T16 | PASS (source) for the code. UNVERIFIED for what the Play build shows |
 | C22-c | DoH and PIN profiles "v3.0.x (Nov 2026)" (PRD L16, L109) | **DoH (custom DNS) and the kids profile behind a PIN arrived in v3.1.0**, published 2026-12-01 per the GitHub API. Note: the earlier audit had a 26-Nov date for v3.1.0; the API now shows 2026-12-01 for both v3.1.0 and v3.1.1 | T15, T3 | PASS (source); release-date discrepancy recorded |
-| C22-d | "koi documented `onRenderProcessGone` policy nahi" (PRD §5.1 #2) | **Implemented.** It returns `true`, destroys the dead view, shows a crash page for the current tab, and background tabs restore from saved state when shown. mrowser implements it too. v3.1.1 also lists "Fixed: pages showed a crash error after returning to the app" | T4, T15, M4 | PASS (source). Recovery quality: NOT TESTED |
+| C22-d | "no documented `onRenderProcessGone` policy" (translated from Roman Urdu) (PRD §5.1 #2) | **Implemented.** It returns `true`, destroys the dead view, shows a crash page for the current tab, and background tabs restore from saved state when shown. mrowser implements it too. v3.1.1 also lists "Fixed: pages showed a crash error after returning to the app" | T4, T15, M4 | PASS (source). Recovery quality: NOT TESTED |
 | C22-e | "contextual menu" listed as a v3.0.x finding (PRD L109) | **Contextual menu on long press and direct navigation mode came in v2.1.x** (release page v2.1.4) | T15 (v2.1.4) | PASS (source) |
 | C22-f (extra) | "WebView+GeckoView" as one app (PRD L16) | **Two separate apps**, with separate package and separate Play listing. Each variant has one engine | T2 L80–95, T16 | PASS (source) |
 | C22-g (extra) | Ad blocker, resumable downloads and embedded player as "Nov 2026 v3.0.x" (PRD L109) | All three are in **v3.0.5**. TV Bro also lists EasyList/EasyPrivacy lists and per-site ad/popup toggles | T15, T11, T14 | PASS (source) |
@@ -99,7 +99,7 @@ C-22 is correct on every point. The sources below confirm it. The corrections ap
 
 ## 3. Differentiators: PRD §5.1 #1–#6 and FR-39
 
-Gate rule from PRD §5.1: "Agar ≥3 differentiators verify na hon → product redefine." This is desk evidence only. Which ones a user would actually notice is **NOT TESTED**.
+Gate rule from PRD §5.1: "If ≥3 differentiators are not verified → redefine the product." (translated from Roman Urdu) This is desk evidence only. Which ones a user would actually notice is **NOT TESTED**.
 
 | # | Hypothesis | TV Bro v3.1.1 | mrowser v1.5.0 | Verdict |
 |---|---|---|---|---|
