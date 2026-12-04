@@ -1,15 +1,24 @@
 package dev.tvbrowse.w0harness.util
 
+import android.content.Context
+import android.content.SharedPreferences
+import dev.tvbrowse.w0harness.log.LogIo
 import dev.tvbrowse.w0harness.log.SessionLog
 import dev.tvbrowse.w0harness.p1.P1DebugHook
 
 /**
  * Application-scoped passive observer wrapping [P1TrialRecorder] so armed state
  * and `activityRecreated` survive `BrowserActivityUnlocked` config-change recreation.
+ *
+ * M2.11.1 F1: armed/variant/cursor/trials/drops are persisted in the `w0_p1`
+ * prefs (written on the LogIo thread, never on main). A cold start while armed
+ * logs one `P1_TRIAL` drop `process_restarted` and resumes the series.
  */
 class P1TrialSession {
 
     private var state = P1TrialRecorder.State()
+    private var prefs: SharedPreferences? = null
+    private var sessionId: String = ""
     var onCounterChanged: ((armed: Boolean, label: String) -> Unit)? = null
 
     val isArmed: Boolean
@@ -20,17 +29,75 @@ class P1TrialSession {
 
     fun counterLabel(): String = P1TrialRecorder.counterLabel(state)
 
-    fun arm(variant: String, cursorOn: Boolean) {
-        val normalizedVariant = if (variant == "unlocked") "unlocked" else "locked"
-        val cursorLabel = if (cursorOn) "on" else "off"
-        state = P1TrialRecorder.arm(P1DebugHook.nowMs())
+    /** Call once from Application.onCreate AFTER SessionLog.init (logs into the new session). */
+    fun restoreAfterProcessStart(context: Context, session: String) {
+        sessionId = session
+        val store = context.getSharedPreferences("w0_p1", Context.MODE_PRIVATE)
+        prefs = store
+        val persisted = if (!store.getBoolean(KEY_ARMED, false)) null else P1TrialRecorder.Persisted(
+            armed = true,
+            variant = store.getString(KEY_VARIANT, "locked") ?: "locked",
+            cursor = store.getString(KEY_CURSOR, "off") ?: "off",
+            trials = store.getInt(KEY_TRIALS, 0),
+            drops = store.getInt(KEY_DROPS, 0),
+            session = store.getString(KEY_SESSION, "") ?: "",
+        )
+        val restored = P1TrialRecorder.restoreAfterProcessStart(persisted, P1DebugHook.nowMs())
+        state = restored.state
+        val drop = restored.restartDrop ?: return
         SessionLog.log(
-            "P1_ARMED",
+            "P1_TRIAL",
             jsonObject(
-                "variant" to normalizedVariant,
-                "cursor" to cursorLabel,
+                "trial" to drop.trial,
+                "idleS" to null,
+                "keyCode" to null,
+                "source" to null,
+                "deviceId" to null,
+                "variant" to drop.variant,
+                "cursor" to drop.cursor,
+                "fullscreenBefore" to null,
+                "fullscreenAfter" to false,
+                "playingBefore" to null,
+                "playingAfter" to false,
+                "activityRecreated" to true,
+                "customViewHidden" to null,
+                "configChanged" to jsonObject(),
+                "firstKeyReachedApp" to null,
+                "firstKeyResult" to null,
+                "drop" to true,
+                "drops" to drop.drops,
+                "dropReasons" to drop.dropReasons,
+                "previousSession" to drop.previousSession,
             ),
         )
+        persist()
+    }
+
+    fun arm(variant: String, cursorOn: Boolean) {
+        val result = P1TrialRecorder.armOrResume(state, P1DebugHook.nowMs(), variant, cursorOn)
+        state = result.state
+        SessionLog.log(
+            if (result.resumed) "P1_RESUMED" else "P1_ARMED",
+            jsonObject(
+                "variant" to state.variant,
+                "cursor" to state.cursor,
+                "trials" to state.trials,
+                "drops" to state.drops,
+            ),
+        )
+        persist()
+        notifyUi()
+    }
+
+    /** Clean exit (last activity finished): a later cold start is NOT a process death. */
+    fun disarm(reason: String) {
+        if (!state.armed) return
+        state = P1TrialRecorder.disarm(state)
+        SessionLog.log(
+            "P1_DISARMED",
+            jsonObject("reason" to reason, "variant" to state.variant, "trials" to state.trials, "drops" to state.drops),
+        )
+        persist()
         notifyUi()
     }
 
@@ -123,7 +190,32 @@ class P1TrialSession {
                 "dropReasons" to rec.dropReasons,
             ),
         )
+        persist()
         notifyUi()
+    }
+
+    private fun persist() {
+        val store = prefs ?: return
+        val p = P1TrialRecorder.toPersisted(state, sessionId)
+        LogIo.execute {
+            store.edit()
+                .putBoolean(KEY_ARMED, p.armed)
+                .putString(KEY_VARIANT, p.variant)
+                .putString(KEY_CURSOR, p.cursor)
+                .putInt(KEY_TRIALS, p.trials)
+                .putInt(KEY_DROPS, p.drops)
+                .putString(KEY_SESSION, p.session)
+                .commit()
+        }
+    }
+
+    private companion object {
+        const val KEY_ARMED = "armed"
+        const val KEY_VARIANT = "variant"
+        const val KEY_CURSOR = "cursor"
+        const val KEY_TRIALS = "trials"
+        const val KEY_DROPS = "drops"
+        const val KEY_SESSION = "session"
     }
 
     private fun notifyUi() {

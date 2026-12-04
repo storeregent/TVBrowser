@@ -29,6 +29,7 @@ cleanup() {
   if [ "$rc" = 0 ]; then
     {
       echo '- [x] M2.11 P1_TRIAL (>=120s debug clock, Right -> forward, firstKeyReachedApp=true, 0 drops, counter updated)'
+      echo '- [x] M2.11.1 force-stop while armed -> next cold start logs P1_TRIAL drop process_restarted (trial 2, drops 1, new session)'
     } > "$OUT/SUMMARY.md"
     echo '::notice::M2.11 blocking P1_TRIAL gate PASS (emulator only; debug clock, not physical sleep/wake)'
   else
@@ -215,6 +216,13 @@ python3 "$SCRIPT_DIR/check-m211.py" verify-trial \
 key 4
 wait_log FULLSCREEN_HIDE
 wait_log FULLSCREEN_RETURN_FOCUS
+
+# M2.11.1 F1: process death while armed must surface as a process_restarted drop
+# on the next cold start (force-stop is not a clean exit, so the series stays armed).
+timeout 30 adb shell am force-stop "$PKG"
+timeout 30 adb shell am start -n "$PKG/dev.tvbrowse.w0harness.EntryActivity" > "$OUT/relaunch.txt"
+wait_log 'process_restarted'
+python3 "$SCRIPT_DIR/check-m211.py" verify-restart "$OUT/navigation.txt" | tee "$OUT/p1-restart.json"
 
 kill "$LOG_PID" 2>/dev/null || true
 wait "$LOG_PID" 2>/dev/null || true

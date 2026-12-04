@@ -10,6 +10,9 @@ package dev.tvbrowse.w0harness.util
 object P1TrialRecorder {
 
     const val IDLE_THRESHOLD_MS: Long = 120_000L
+
+    /** M2.11.1 F1: a cold start while armed means the process died during the series. */
+    const val DROP_PROCESS_RESTARTED = "process_restarted"
     private const val ACTION_DOWN: Int = 0
     private const val ACTION_UP: Int = 1
 
@@ -66,11 +69,82 @@ object P1TrialRecorder {
         val customViewHidden: Boolean = false,
         val configChanged: Map<String, ConfigDiffEntry> = emptyMap(),
         val pending: PendingTrial? = null,
+        val variant: String = "locked",
+        val cursor: String = "off",
     )
 
     data class Step(val state: State, val completed: TrialRecord? = null)
 
+    /** Snapshot persisted outside the process (prefs) so process death is visible (F1). */
+    data class Persisted(
+        val armed: Boolean,
+        val variant: String,
+        val cursor: String,
+        val trials: Int,
+        val drops: Int,
+        val session: String,
+    )
+
+    /** The drop recorded on a cold start while armed; no key was involved. */
+    data class RestartDrop(
+        val trial: Int,
+        val drops: Int,
+        val variant: String,
+        val cursor: String,
+        val previousSession: String,
+        val dropReasons: List<String> = listOf(DROP_PROCESS_RESTARTED),
+    )
+
+    data class Restore(val state: State, val restartDrop: RestartDrop?)
+
+    data class ArmResult(val state: State, val resumed: Boolean)
+
     fun arm(nowMs: Long): State = State(armed = true, lastKeyMs = nowMs)
+
+    fun arm(nowMs: Long, variant: String, cursorOn: Boolean): State =
+        State(armed = true, lastKeyMs = nowMs, variant = normalizeVariant(variant), cursor = cursorLabel(cursorOn))
+
+    /**
+     * Re-opening the P1 entry for the variant that is already armed resumes the
+     * series (trial numbers and drops kept). Any other variant starts a new series.
+     */
+    fun armOrResume(state: State, nowMs: Long, variant: String, cursorOn: Boolean): ArmResult {
+        val v = normalizeVariant(variant)
+        if (state.armed && state.variant == v) {
+            return ArmResult(state.copy(cursor = cursorLabel(cursorOn)), resumed = true)
+        }
+        return ArmResult(arm(nowMs, v, cursorOn), resumed = false)
+    }
+
+    /** Clean end of the series (last activity finished): the next cold start is not a drop. */
+    fun disarm(state: State): State = State(trials = state.trials, drops = state.drops, variant = state.variant, cursor = state.cursor)
+
+    fun toPersisted(state: State, session: String): Persisted =
+        Persisted(state.armed, state.variant, state.cursor, state.trials, state.drops, session)
+
+    fun restoreAfterProcessStart(persisted: Persisted?, nowMs: Long): Restore {
+        if (persisted == null || !persisted.armed) return Restore(State(), null)
+        val drop = RestartDrop(
+            trial = persisted.trials + 1,
+            drops = persisted.drops + 1,
+            variant = normalizeVariant(persisted.variant),
+            cursor = persisted.cursor,
+            previousSession = persisted.session,
+        )
+        val state = State(
+            armed = true,
+            lastKeyMs = nowMs,
+            trials = drop.trial,
+            drops = drop.drops,
+            variant = drop.variant,
+            cursor = drop.cursor,
+        )
+        return Restore(state, drop)
+    }
+
+    private fun normalizeVariant(variant: String): String = if (variant == "unlocked") "unlocked" else "locked"
+
+    private fun cursorLabel(cursorOn: Boolean): String = if (cursorOn) "on" else "off"
 
     fun counterLabel(state: State): String = "P1 trial ${state.trials} · drops ${state.drops}"
 

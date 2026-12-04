@@ -73,10 +73,10 @@ def decode_png_rgb(path):
 class M211Tests(unittest.TestCase):
     def test_version_and_scope_invariants(self):
         gradle = (ROOT / 'harness/build.gradle.kts').read_text()
-        self.assertIn('versionName = "0.4.8-m2.11"', gradle)
-        self.assertIn('versionCode = 16', gradle)
+        self.assertIn('versionName = "0.4.9-m2.11.1"', gradle)
+        self.assertIn('versionCode = 17', gradle)
         m210 = (ROOT / 'tools/check-m210.py').read_text()
-        self.assertIn("ready[-1]['version']=='0.4.8-m2.11'", m210)
+        self.assertIn("ready[-1]['version']=='0.4.9-m2.11.1'", m210)
         # Scope rules: no site-specific YouTube hooks, no focus-ring injection, no mediaPlaybackRequiresUserGesture change.
         for src in KOTLIN.rglob('*.kt'):
             txt = src.read_text()

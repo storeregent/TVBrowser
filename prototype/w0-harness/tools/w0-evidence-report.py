@@ -322,19 +322,60 @@ def _eval_a01(corpus: Corpus) -> dict[str, str]:
                 locked.append(d)
 
     drops = sum(1 for d in locked if _is_p1_drop(d))
-    summary = f"{drops}/{len(locked)} locked drops, {len(unlocked)} unlocked control ({', '.join(files)})"
+    udrops = sum(1 for d in unlocked if _is_p1_drop(d))
+    restarts = sum(1 for d in locked + unlocked if "process_restarted" in (d.get("dropReasons") or []))
+    summary = f"{drops}/{len(locked)} locked drops, {udrops}/{len(unlocked)} unlocked drops"
+    if restarts:
+        summary += f", {restarts} process_restarted"
+    summary += f" ({', '.join(files)})"
     if corpus.founder_manuals:
         summary += f"; founder-manual ({', '.join(corpus.founder_manuals)})"
+    integrity = _p1_integrity_reasons(target)
 
     if not phys:
         return {"status": "UNVERIFIED", "evidence": f"emulator only: {summary}", "sha": sha_txt, "device": dev_txt}
     if mixed:
         return {"status": "UNVERIFIED", "evidence": f"mixed build SHAs: {summary}", "sha": sha_txt, "device": dev_txt}
     if drops > 0:
-        return {"status": "FAIL", "evidence": summary, "sha": sha_txt, "device": dev_txt}
+        # A recorded drop is definite; integrity gaps can only hide drops, never create them.
+        extra = f"; integrity: {'; '.join(integrity)}" if integrity else ""
+        return {"status": "FAIL", "evidence": summary + extra, "sha": sha_txt, "device": dev_txt}
+    if integrity:
+        return {"status": "UNVERIFIED", "evidence": f"{'; '.join(integrity)}: {summary}", "sha": sha_txt, "device": dev_txt}
     if len(locked) >= 10 and len(unlocked) >= 3:
         return {"status": "PASS", "evidence": summary, "sha": sha_txt, "device": dev_txt}
     return {"status": "UNVERIFIED", "evidence": f"incomplete trial count (need >=10 locked + >=3 unlocked): {summary}", "sha": sha_txt, "device": dev_txt}
+
+
+def _p1_integrity_reasons(streams: list[StreamRecord]) -> list[str]:
+    """M2.11.1 F1: a re-arm or a process/session change can hide a lost trial (false PASS risk)."""
+    events = []
+    for s in streams:
+        for e in s.events:
+            if e.get("event") in ("P1_ARMED", "P1_TRIAL"):
+                events.append(e)
+    events.sort(key=lambda e: e.get("ts") if isinstance(e.get("ts"), (int, float)) else 0)
+    reasons: list[str] = []
+    arm_counts: dict[str, int] = {}
+    arm_session: dict[str, str] = {}
+    changes: list[str] = []
+    for e in events:
+        d = e.get("data") if isinstance(e.get("data"), dict) else {}
+        variant = "unlocked" if d.get("variant") == "unlocked" else "locked"
+        session = str(e.get("session") or "")
+        if e.get("event") == "P1_ARMED":
+            arm_counts[variant] = arm_counts.get(variant, 0) + 1
+            arm_session[variant] = session
+        elif variant in arm_session and session != arm_session[variant]:
+            change = f"{variant}: {arm_session[variant]} -> {session}"
+            if change not in changes:
+                changes.append(change)
+    for variant in sorted(arm_counts):
+        if arm_counts[variant] > 1:
+            reasons.append(f"re-armed: {arm_counts[variant]} P1_ARMED for variant {variant}")
+    if changes:
+        reasons.append(f"session change after P1_ARMED ({', '.join(changes)})")
+    return reasons
 
 
 def _eval_a02(corpus: Corpus) -> dict[str, str]:
