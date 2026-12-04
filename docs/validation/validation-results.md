@@ -1,6 +1,6 @@
 # W0 — VALIDATION RESULTS (master fill-in)
 **Owner:** QA agent (W1-0, step 0.1) · **Start date:** ____________ · **Last updated:** 2026-12-04 (W0 closed)
-**Companion:** `../W0_Validation_Plan_v1.2.md` · **Rule:** har result ke saath evidence (screenshot/log path ya official URL) likhein. **v1.3 sirf is file se banegi.**
+**Companion:** `W0_Validation_Plan_v1.2.md` · **Rule:** write the evidence (screenshot/log path or official URL) with every result. **v1.3 is built only from this file.**
 
 > **Status vocabulary (AGENTS.md §6, per audit item C-21):** use only `PASS` · `FAIL` · `BLOCKED` · `NOT TESTED` · `UNVERIFIED`. Mapping from the old emoji set: ⏳ pending / 🔍 in progress → `NOT TESTED` (or the specific status below); ✅ confirmed → `PASS` only if actually executed and passed; ❌ disproved → `FAIL`; ⚠️ partial → `NOT TESTED` or `UNVERIFIED` as noted per row. **Never write `PASS` for founder-manual-only evidence** (no logs) — use `UNVERIFIED`.
 >
@@ -10,7 +10,7 @@
 
 ## A. Assumptions register (results)
 
-| ID | Status | Result (1–2 lines) | Evidence (file path / URL) | FR/PRD me kya badla? |
+| ID | Status | Result (1–2 lines) | Evidence (file path / URL) | What changed in FR/PRD? |
 |---|---|---|---|---|
 | A-01 | UNVERIFIED | BT remote sleep → config change → fullscreen video drop. Founder by hand reports remote "perfect" (no counts, no logs). 3 ADB diagnostic trials showed no drop/recreation, but the diagnostic is **not** P1 evidence. | `reports/W0/logs/M3/Haier_MatrixTV_CE_28848eb/FOUNDER_REPORT.md` (physical-founder, Locked) + `reports/W0/P1_DIAGNOSTIC_LEAD_REVIEW.md` (diagnostic, not P1) | Keep D-09 `configChanges` lock + FR-13/FR-43 durability as **defensive**. Run a logged P1 (10 Locked + 3 Unlocked, physical remote) on the real app before the closed test (W15). |
 | A-02 | NOT TESTED | TCL/BrowseHere first-run endpoints + telemetry not captured. | — (no competitor first-run capture done) | Competitor research only. Our own 0-call first run (NFR-11) is tested in W1 QA (P5). |
@@ -71,13 +71,13 @@
 
 ## C. Official-source verification (3 unverifiable claims)
 
-| Claim | Official URL check kiya? | Current wording | Verdict |
+| Claim | Official URL checked? | Current wording | Verdict |
 |---|---|---|---|
 | Vega 2.0 (Oct 2026) + VPKG release tracks | ☐ | | |
 | Downloader v2.0.2 (Mar 2026) browser de-registration | ☐ | | |
 | target API 36 (31 Aug 2026) + TV ≥34 | ☑ | mobile 36, TV ≥34 (new) / ≥33 (existing); extension to 1 Nov 2026 | **PASS (desk: official policy page)** — `reports/project-audit/MARKET_POLICY_AUDIT.md` (L22, G9, L255) |
 
-**Duplicate/garbled references cleanup:** ☐ R2 duplicate hata diya · ☐ `hl=en-GB_` fix · ☐ secondary → official mapping `procurement-and-sources.md` me complete.
+**Duplicate/garbled references cleanup:** ☐ R2 duplicate removed · ☐ `hl=en-GB_` fix · ☐ secondary → official mapping in `procurement-and-sources.md` complete.
 
 ---
 
@@ -87,17 +87,17 @@
 
 | Item | Target | Actual | Evidence |
 |---|---|---|---|
-| Waitlist signups (14 din) | ≥50 | NOT TESTED (D-1 deferred 2026-12-03; risk accepted) | `reports/W0/D1_DEFERRAL_RECORD.md` |
+| Waitlist signups (14 days) | ≥50 | NOT TESTED (D-1 deferred 2026-12-03; risk accepted) | `reports/W0/D1_DEFERRAL_RECORD.md` |
 | Channel split | Google TV ___ / AOSP ___ / Fire OS ___ | NOT TESTED | `reports/W0/D1_DEFERRAL_RECORD.md` |
 | Interviews | 5–8 (+2–3 Fire OS) | NOT TESTED | `reports/W0/D1_DEFERRAL_RECORD.md` |
 | Explicit switching intent | ≥5/8 | NOT TESTED | `reports/W0/D1_DEFERRAL_RECORD.md` |
-| Repeated pain points | ≥3 (list karein) | NOT TESTED | `reports/W0/D1_DEFERRAL_RECORD.md` |
+| Repeated pain points | ≥3 (list them) | NOT TESTED | `reports/W0/D1_DEFERRAL_RECORD.md` |
 | Verified differentiators vs TV Bro v3 | ≥3 of 6 | NOT TESTED (no teardown; A-30) | `reports/W0/D1_DEFERRAL_RECORD.md` |
 | **D-1 verdict** | **GO / NO-GO → W0-4 rework** | **DEFERRED (founder decision 2026-12-03, risk accepted)** | `reports/W0/D1_DEFERRAL_RECORD.md` |
 
-**Top 10 "kya missing hai" themes (review mining):** 1. ____ 2. ____ 3. ____ 4. ____ 5. ____ 6. ____ 7. ____ 8. ____ 9. ____ 10. ____
+**Top 10 "what's missing" themes (review mining):** 1. ____ 2. ____ 3. ____ 4. ____ 5. ____ 6. ____ 7. ____ 8. ____ 9. ____ 10. ____
 
-**TV Bro v3 teardown:** `demand-and-competitor.md` me matrix bharein. Kya hamare 6 differentiator hypotheses me se kaunse bache? ______________________
+**TV Bro v3 teardown:** fill in the matrix in `demand-and-competitor.md`. Which of our 6 differentiator hypotheses still hold? ______________________
 
 ---
 
@@ -112,13 +112,13 @@
 | Play TV form-factor opt-in + TV quality checklist (banner 320×180 opaque, 16:9 screenshots, D-pad) | NOT TESTED | — |
 | FGS declaration form requirements + demo video script (A-31) | UNVERIFIED (form fields verified desk; UIDT declaration UNVERIFIED; P10 rewritten C-9) | `docs/research/policy-D3.md` §1 (A-31) + `protocols.md` P10 |
 | Photo/video permissions removed from manifest plan | NOT TESTED | — |
-| Play production / TV review SLA — koi official number mila? (A-28) | UNVERIFIED (no SLA; UNKNOWN) | `docs/research/policy-D3.md` §1 (A-28) |
+| Play production / TV review SLA — any official number found? (A-28) | UNVERIFIED (no SLA; UNKNOWN) | `docs/research/policy-D3.md` §1 (A-28) |
 
 ---
 
 ## F. Procurement log
 
-| Device | Exact model / build | OS | Ordered | Arrived | Cost | Verified (Vega nahi) |
+| Device | Exact model / build | OS | Ordered | Arrived | Cost | Verified (not Vega) |
 |---|---|---|---|---|---|---|
 | 2GB baseline | | | | | | ☐ |
 | Google TV Streamer / current-gen | | | | | | ☐ |
@@ -140,7 +140,7 @@
 | **D-3** policy/platform | **GO with changes** | 2026-12-03 | `reports/W0/D3_LEAD_MEMO.md` §6 (F-D1…F-D4; C-1…C-12). |
 | **D-4** scope freeze → **W1 start** | **Open** | — | PRD/TECH_SPEC v1.3 → founder approval → W1 code (`reports/W1/W1_START_PLAN.md`). |
 
-**Changes to carry into v1.3 (sirf yahan se):**
+**Changes to carry into v1.3 (only from here):**
 1. D-3 policy changes C-1…C-12 + founder decisions F-D1…F-D4 (`reports/W0/D3_LEAD_MEMO.md` §3–§6; `docs/research/policy-D3.md` §3).
 2. W0 lessons L1–L10 (`reports/W0/W0_TECHNICAL_FINAL_REPORT.md` §3).
 3. "D-1 DEFERRED, not validated" line at the top of PRD/TECH_SPEC v1.3 (`reports/W0/D1_DEFERRAL_RECORD.md`).
