@@ -1,89 +1,83 @@
-# W1 Start Plan (Lead draft for founder approval)
+# W1 Start Plan, v2
 
 | Field | Value |
 |---|---|
-| Author | Lead orchestrator, 2026-12-04 |
-| Status | **DRAFT. Waiting for founder approval.** Nothing in this plan starts until the founder says "go" |
-| Basis | `reports/W0/W0_TECHNICAL_FINAL_REPORT.md` (W0 closed), `reports/W0/D3_LEAD_MEMO.md` (D-3 GO with changes), PRD/TECH_SPEC v1.2 roadmap (W1–2 core shell) |
-| Agreed rules | Architecture first. Every fix comes with a fail-first test. Lead reviews line by line. The founder merges only after Lead ACCEPT. Expert review before W1 code. No two agents edit the same file. Every agent ends with the AGENTS.md §9 report |
+| Author | Lead orchestrator. v1 2026-12-04 (PR #43), **v2 2026-12-05** after the expert review (PR #44) and the founder's answers |
+| Status | **Step 0 is authorised.** The founder accepted all Lead recommendations (2026-12-05: "sab recommendations theek"). W1 **code** (Step 1) starts only after D-4, when the founder approves v1.3 |
+| Inputs | `reports/W1/V1_3_CHANGE_LIST.md` (what v1.3 must contain), `reports/expert-review/W1_PLAN_REVIEW.md` + Lead disposition (PR #44 comment 7417281544), `reports/W0/W0_TECHNICAL_FINAL_REPORT.md` |
+| Rules | Architecture first. Every fix comes with a fail-first test. Lead reviews line by line. The founder merges only after Lead ACCEPT. No two agents edit the same file. Every agent ends with the AGENTS.md §9 report |
+
+## What changed from v1
+
+1. The change list now has a "decide by" column and the open audit items (X R-1).
+2. Founder decisions are made: SDK levels, Safe Browsing, Back, FR-56, placeholder ID, signing, licence, human review (X R-2).
+3. AGENTS.md / README update is planned at D-4 (X R-3).
+4. W1.2 is smaller: 1 live WebView, in-memory tabs, plus security defaults (X R-4).
+5. The human expert review moved to after W1.1, and 0.5 now comes after 0.4 (X R-5).
+6. Budgets are about 1 day / 6–8 CI runs per milestone, and the project starts with 5 modules (X R-6).
+7. W1.1 gets the release-like build, flavors, checks and a debug keystore (X R-7).
+8. Kotlin instrumented tests, with an API 36 emulator on every PR and API 26 per milestone (X R-8).
+9. Diagnostics panel, and P5 checked through a proxy (X R-9).
+10. TV UI baseline before W1.3 (X R-10).
+11. FR-56 detects redirects too (X R-11).
+12. Optional teardown runs in parallel (X R-12).
 
 ## Overview
 
 ```
-Step 0 (W1-0, ≈1 week, documents only)       Step 1 (W1–2, ≈2 weeks, first real app code)
- 0.1 QA: validation-results.md ─┐
- 0.2 Lead: v1.3 change list ────┼─> 0.3 PRD v1.3 + 0.4 TECH_SPEC v1.3 ─> 0.6 Founder: D-4 approve ─> 1.1 Skeleton ─> 1.2 Engine ─> 1.3 Shell UI ─> W2 gate
-                                └─> 0.5 Expert review (architecture) ─┘
+Step 0 (documents)                                                        Step 1 (code in app/)
+ 0.1 QA: validation-results + P10 ─────────────────────┐
+ 0.2 Lead: V1_3_CHANGE_LIST.md  ✔ (this PR)            │
+ 0.3 Product: PRD_v1.3.md + TV_UI_BASELINE.md ─────────┼─> 0.6 Lead cross-check ─> 0.7 Founder D-4 ─> AGENTS.md §4/§5 ─> W1.1 ─> human review ─> W1.2 ─> W1.3 ─> W2 gate
+ 0.4 Tech: TECH_SPEC_v1.3.md (architecture, Back table) ┘
+ 0.5 Research (optional): A-30 TV Bro / mrowser teardown (parallel, no founder time)
 ```
 
-## Step 0: W1-0, gate to code (documents only, no `app/` code)
+## Step 0: documents only (about 2–3 days of agent work, plus about 1 h of founder reading)
 
-| # | Owner | Work | Output | Effort |
+| # | Owner | Work | Output | Prompt |
 |---|---|---|---|---|
-| 0.1 | QA agent | Fill `docs/validation/validation-results.md` from the W0 final report and the D-1/D-3 records. Same statuses, no upgrades | PR (QA-owned file) | ≈1 h |
-| 0.2 | Lead | **v1.3 change list:** C-1…C-12 (D-3), R1 (fallback range API 26–33), F-D1…F-D4, F-H7 (ad-block KPI → Turtlecute plus control), W0 lessons L1–L10, "D-1 DEFERRED" wording, and the A-01/A-12 risk notes | `reports/W1/V1_3_CHANGE_LIST.md` | Lead |
-| 0.3 | Product agent | Write `docs/product/PRD_v1.3.md` (new file; v1.2 is not edited) from 0.2 | PR | ≈2–3 h |
-| 0.4 | Tech agent | Write `docs/technical/TECH_SPEC_v1.3.md` (new file) from 0.2, plus the **architecture section** (below) | PR | ≈3–4 h |
-| 0.5 | Expert reviewer | Independent review of TECH_SPEC v1.3 §Architecture and the harness lessons (`reports/W0/EXPERT_REVIEW_BRIEF.md`, updated for the architecture) | Review report | Founder decides who |
-| 0.6 | Founder | Read and approve v1.3 = **D-4**. Then W1 code may start | Decision | ≈1 h reading |
+| 0.1 | QA agent | Fill `docs/validation/validation-results.md` from the W0 records (statuses unchanged, no upgrades). Rewrite P10 in `protocols.md` (P-C9) | 1 PR | `reports/W1/briefs/W1-0_AGENT_PROMPTS.md` §1 |
+| 0.2 | Lead | v1.3 change list | `reports/W1/V1_3_CHANGE_LIST.md` (done) | — |
+| 0.3 | Product agent | `docs/product/PRD_v1.3.md` and `docs/product/TV_UI_BASELINE.md` | 1 PR | §2 |
+| 0.4 | Tech agent | `docs/technical/TECH_SPEC_v1.3.md`, including §Architecture, the navigation/Back table, security defaults and the test strategy | 1 PR | §3 |
+| 0.5 | Research agent (optional) | A-30 teardown of TV Bro v3.1 / mrowser from public sources → `docs/research/A30-teardown.md` | 1 PR | §4 |
+| 0.6 | Lead | Check both v1.3 files against the change list: every row applied, and FR IDs, P0 counts and phases match | Review comments | — |
+| 0.7 | Founder | Read the v1.3 summary and approve = **D-4** | Decision | — |
 
-Steps 0.3 and 0.4 are done by two different agents on two different files, so they can run in parallel. The Lead reviews both against 0.2.
+0.1, 0.3, 0.4 and 0.5 run **in parallel**, because each agent owns different files.
 
-### Architecture to be fixed in TECH_SPEC v1.3 (architecture first, as agreed)
+Two follow-ups when D-4 is approved:
+- The **UI mock** (one image of Home plus the browser HUD on a TV) is made from `TV_UI_BASELINE.md`, and the founder picks it.
+- The Lead updates **AGENTS.md §4/§5**: stage = W1, `app/` code allowed under a Lead brief, binding spec = v1.3. The founder authorised this with the plan.
 
-- **Modules (Gradle):**
-  - `:app` holds the single Activity, navigation and DI.
-  - `:core:engine` holds the `BrowserEngine` interface plus `FakeEngine` for tests.
-  - `:engine:webview` holds `SystemWebViewEngine`, the only module that imports `android.webkit`.
-  - `:core:data` holds Room (`TabState`, nav-history, FTS) and DataStore.
-  - `:feature:browser`, `:feature:home`, `:feature:settings` hold the Compose-for-TV UI.
-  - `:core:ui` holds the design system and focus utilities.
-- **Single owners** (W0 lesson L1, no global mutable `AppState`):
-  - `WebViewProcessOwner`: timers, prewarm, renderer recovery for every instance;
-  - `TabManager`: tabs, nav-history, Back model;
-  - `InputController`: D-pad, long-OK, cursor, fullscreen keys.
-- **State:** MVI per screen with immutable `UiState`. Hilt for DI. Coroutines/Flow.
-- **Quality gates in CI:**
-  - unit tests (engine faked) and lint;
-  - an "android.webkit only in `:engine:webview`" check;
-  - emulator tests that assert **user-visible outcomes** (L6);
-  - `ci-adb-guard.sh`-style infra classification (L7).
-- **Debug build** has the session JSONL log and an export (as in the harness). The release build has no logging and no network calls (NFR-11).
+## Step 1: W1–2 core shell (first production code in `app/`)
 
-## Step 1: W1–2, core shell (the first production code in `app/`)
-
-Scope = PRD v1.2 roadmap row "Core shell", FR-01/07/08/37/43/48/53-structure/56. This is updated by v1.3, for example C-2 (FR-56 message) and C-5 (FR-37 neutral speed dial).
-
-| Milestone | Work | Acceptance (user-visible) | Builder budget |
+| Milestone | Work | Acceptance (what the user sees) | Builder budget |
 |---|---|---|---|
-| **W1.1 Skeleton** | Modules, Gradle, Hilt, CI (build, unit, lint, emulator boot), app icon/banner placeholders, string resources only (FR-53), `BrowserEngine` + `FakeEngine` (FR-01) | APK installs on the Haier and opens an empty Home. CI is green. Fake-engine unit tests pass | ≈3 h / 3 CI runs |
-| **W1.2 Engine** | `SystemWebViewEngine`, `WebViewProcessOwner` (process-level timers, L1), `configChanges` lock (D-09), renderer recovery for every instance plus crash-loop guard (FR-43), WebView missing/minimum-version guard (A-12) | A page loads with the D-pad. `chrome://crash` → the tab recovers and the app stays alive (emulator plus Haier). Relaunch → YouTube still works (L1 regression test) | ≈4 h / 4 CI runs |
-| **W1.3 Shell UI** | HUD toolbar (FR-07) with immediate URL and loading state (L4), URL/search entry (FR-08), local Home/speed dial (FR-37, C-5), geolocation "not supported" (FR-48), Google sign-in honest message (FR-56, C-2) | The founder on the Haier, remote only: open a site in ≤3 interactions, no stale page or URL, Back works as expected, the Google sign-in page shows the message | ≈4 h / 4 CI runs |
-| **W2 gate** | Lead review, founder device test (one short checklist), physical P4 (renderer crash) and P5 (first-run network: 0 app calls) with logs exported from the app | PASS on the Haier, or a fix list | Founder ≈30 min |
+| **W1.1 Skeleton** | 5 modules (X-1), Hilt, `gms`/`nogms` flavors, placeholder ID `dev.tvbrowse.browser`, compileSdk 37 / target 36 / min 26. Release-like build type plus a committed debug keystore. CI: build, unit, lint, "`android.webkit` only in `:engine:webview`", permission allow-list, pseudolocale, API 36 emulator smoke (infra = BLOCKED). `BrowserEngine` + `FakeEngine`. Strings in resources. Root README | The APK installs on the Haier **over the previous build without uninstalling** and opens an empty Home. CI is green. Release-like build: 5× cold start number recorded | ≈1 day / 6–8 CI runs |
+| **Human review** | ½–1 day external Android TV / WebView reviewer: TECH_SPEC v1.3 §Architecture plus the W1.1 PR (FD-12) | Review report; Lead triage | Founder picks the reviewer |
+| **W1.2 Engine** | `SystemWebViewEngine`, process-level `WebViewProcessOwner` (W-4), exactly 1 live WebView with an in-memory tab (X-2), `configChanges` lock, renderer recovery plus crash-loop guard, security defaults plus a unit test (X-3), WebView missing/minimum guard, Safe Browsing per flavor plus `MetricsOptOut` (FD-6), diagnostics panel (X-7) | D-pad opens a page. `chrome://crash` typed in the URL bar: the page reloads and the app stays alive (emulator + Haier, panel photo). Back-exit → relaunch → YouTube still plays (L1 regression) | ≈1 day / 6–8 CI runs |
+| **W1.3 Shell UI** | Following `TV_UI_BASELINE.md`: HUD toolbar (FR-07) with immediate URL and loading state, URL/search (FR-08), neutral Home/speed dial (FR-37, P-C5), error states, Back per the v1.3 table with predictive-back APIs (FD-7, API 36 test), FR-48 geolocation message, FR-56 message on navigations **and** redirects (FD-8, X-10) | Founder on the Haier, remote only: a site opens in ≤3 interactions, no stale page or URL, the 4 Back cases behave as the table says, the Google sign-in page shows the message | ≈1 day / 6–8 CI runs |
+| **W2 gate** | Lead review. Founder checklist (5–10 lines) plus a panel photo. P4 on the Haier. P5 on the CI emulator behind a proxy, plus an airplane-mode first launch on the Haier (X-8) | PASS, or a short fix list | Founder ≈30 min |
 
-After W2, the next phase follows the roadmap: **W3–4 Input** (cursor, long-OK, focus ring for N6, fullscreen media keys L2 if v1.3 keeps them there). It will be planned at the W2 gate.
+Next phase after W2: W3–4 Input (cursor, long-OK, focus ring N6, fullscreen media keys W-5). It is planned at the W2 gate.
 
-## How we work in W1 (same as W0, with fixes)
+## How we work
 
-1. The Lead writes one brief per milestone in `prototype/handoffs/` style, under `reports/W1/briefs/`.
-2. One Builder agent per milestone, in a fresh session from `main`. The Backup agent takes over if it is stuck (F-H6).
-3. The Builder: fail-first tests → code → CI → §9 report. It does not merge.
+1. The Lead writes one brief per milestone in `reports/W1/briefs/`.
+2. One Builder per milestone, in a fresh session from `main`. The Backup agent (F-H6) takes over only on the S1–S5 triggers.
+3. Builder: fail-first tests → code → CI → §9 report. It does not merge.
 4. Lead line-by-line review → ACCEPT or a fix list. The founder merges.
-5. The founder tests on the Haier with a short checklist (5–10 lines, remote only) and reports back briefly.
-6. Small leftovers go to a "later" list, as the founder asked. They do not block the next milestone unless they break the acceptance criteria.
+5. The founder runs a short remote-only check on the Haier and sends a photo of the diagnostics panel. No adb is needed.
+6. Small leftovers go on a "later" list. They block the next milestone only if they break its acceptance.
 
-## Not part of W1 start (carried, see W0 final report §4)
+## Carried items (not blocking W1 start)
 
-- Logged physical P1 (before W15).
-- F-05 low-RAM box (decide by W5).
-- D-1 re-entry (before paid spend or the closed test).
-- PR #43 merge.
-
-## Founder decisions needed to start
-
-| # | Decision | Lead recommendation |
-|---|---|---|
-| 1 | Approve this plan (Step 0, then Step 1) | **Yes** |
-| 2 | Expert review (0.5): (a) human Android TV freelancer, (b) a fresh AI agent with no repo history, (c) both | **(b) now** (fast, free), so it does not delay W1. **(a) before W5**, when the code is real (memory and tabs work) |
-| 3 | F-02: v1.3 becomes the binding spec once approved (v1.2 stays as history) | **Yes** |
-| 4 | Budget per milestone (Builder hours / CI runs as in the table) | **Approve the table** |
+| Item | When |
+|---|---|
+| Logged physical P1 (A-01) | Before the closed test |
+| F-05 low-RAM box and AU-C06 | By W5 |
+| Final app name / `applicationId` (FD-9), upload key (FD-10) | Before the first Play upload (≤W15) |
+| D-1 re-entry | Before paid spend, the closed test or a public listing |
+| PR #44 (expert review file) merge | Founder |

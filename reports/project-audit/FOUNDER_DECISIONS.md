@@ -19,6 +19,15 @@ Maintained by the Lead Orchestrator. Each entry records **what the founder decid
 | — | **D-1 deferred** (NOT TESTED, risk accepted; re-entry triggers recorded) | 2026-12-03 | Founder chat | `reports/W0/D1_DEFERRAL_RECORD.md` |
 | F-D1…F-D4 | **D-3 GO with changes:** personal Play account; Fire OS sideload-only (no Amazon store in v1, no Vega); FR-31 kept with C-4 rules; FR-16 not in v1 | 2026-12-03 | Founder chat ("apki sab recommendations theek") | `reports/W0/D3_LEAD_MEMO.md` §6 |
 | — | **W0 closed** (D-2 closed with risks accepted; A-01 UNVERIFIED on founder-manual evidence) and a W1 start plan requested; small issues are resolved later | 2026-12-04 | Founder chat ("W0 close kro or W1 starting ka plan bnao") | `reports/W0/W0_TECHNICAL_FINAL_REPORT.md`, `reports/W1/W1_START_PLAN.md` (awaiting approval) |
+| F-18, F-22 | **minSdk 26, targetSdk 36, compileSdk 37** | 2026-12-05 | Founder chat ("sab recommendations theek") on the Lead's W1 decision table | `reports/W1/V1_3_CHANGE_LIST.md` FD-5 |
+| F-20 | **Safe Browsing ON by default in `gms`** (disclosed), OFF in `nogms`; WebView `MetricsOptOut=true` in both | 2026-12-05 | Same | FD-6 |
+| F-25 | **Android 16 Back: migrate** to predictive-back-compatible APIs; no opt-out | 2026-12-05 | Same | FD-7 |
+| F-30 | **FR-56 covers every `accounts.google.com` sign-in** (incl. YouTube/Gmail) | 2026-12-05 | Same | FD-8 |
+| F-13 | App name / `applicationId`: placeholder in W1; final before the first Play upload (≤W15) | 2026-12-05 | Same | FD-9 |
+| F-31 | **Play App Signing**; the founder creates the upload key with 2 backups before the first upload | 2026-12-05 | Same | FD-10 |
+| F-10 | **Closed source, private repo, no F-Droid** in v1 | 2026-12-05 | Same | FD-11 |
+| — | **Human expert review ½–1 day after W1.1** (reviewer and cost chosen by the founder) | 2026-12-05 | Same | FD-12 |
+| — | Expert review of the W1 plan accepted with the Lead's dispositions; **W1 Step 0 (documents) authorised**. W1 code waits for D-4 | 2026-12-05 | Same | `reports/W1/W1_START_PLAN.md` v2 |
 
 ## Still open, needed soon
 
