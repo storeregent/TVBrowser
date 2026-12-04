@@ -69,6 +69,7 @@ Source of truth: `tools/repo/language_exceptions.txt`. Hits below are from `chec
 | `reports/W0/logs/*.txt`, `*.jsonl`, `*.json`, `*.csv` | 0 | Raw device/tool evidence; must stay byte-exact | exception |
 | `AGENTS.md` | 0 | Lead-owned | exception |
 | `reports/W1/*` | 1 (`reports/W1/W1_START_PLAN.md` L6) | Lead-owned; includes `reports/W1/briefs/EXPERT_AGENT_BRIEF.md` (open PR #51). The W1_START_PLAN quote is reported as a finding for the Lead | exception |
+| `tools/repo/check_language.py` | 28 | The checker's own Roman Urdu word lists | exception |
 
 ## 4. Deferred (files in open PRs)
 

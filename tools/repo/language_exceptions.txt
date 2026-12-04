@@ -18,3 +18,6 @@ docs/validation/protocols.md            # open PR #46
 docs/validation/validation-results.md   # open PR #46
 docs/product/PRD_v1.3.md                # open PR #47
 docs/product/TV_UI_BASELINE.md          # open PR #47
+
+# --- The checker itself ---
+tools/repo/check_language.py            # holds the Roman Urdu word lists it searches for
