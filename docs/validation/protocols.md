@@ -1,16 +1,17 @@
 # W0 — TEST PROTOCOLS
 **Use with:** `validation-results.md` Section B · `../W0_Validation_Plan_v1.2.md`
-**Rule:** har protocol ka raw log `W0/logs/` me save karein aur path results table me likhein. Koi bhi number "measure kiya" tab hi maana jayega jab raw log ho.
+**Rule:** save each protocol's raw log to `reports/W0/logs/` and write the path in the results table. A number counts as "measured" only when the raw log exists.
+**Status vocabulary (AGENTS.md §6, audit item C-21):** protocol results recorded in `validation-results.md` use only `PASS` · `FAIL` · `BLOCKED` · `NOT TESTED` · `UNVERIFIED` — no emoji status codes.
 
 ---
 
 ## P1 — BT remote sleep / config-change (A-01, C#1)
 **Device:** Google TV + TCL/Hisense built-in, BT remote.
-1. Fullscreen HTML5 video play karein (1080p, 10 min).
-2. Remote ko 2–5 min idle chhor kar sleep/disconnect hone dein; `adb logcat -v time | grep -E 'ActivityManager|BrowserActivity|onHideCustomView|config'` capture.
-3. **10 repetitions**; har baar note karein: Activity recreate? `onHideCustomView`? video drop?
+1. Play a fullscreen HTML5 video (1080p, 10 min).
+2. Leave the remote idle for 2–5 min so it sleeps/disconnects; capture `adb logcat -v time | grep -E 'ActivityManager|BrowserActivity|onHideCustomView|config'`.
+3. **10 repetitions**; each time note: Activity recreate? `onHideCustomView`? video drop?
 4. Repeat with USB/Bluetooth mouse connect/disconnect.
-**Pass for FR-14:** 0/10 video drops. **Agar recreate na ho** → A-01 ❌ aur FR-14 ko "defensive only" karke W5 se hatayein / re-scope.
+**Pass for FR-14:** 0/10 video drops. **If no recreate** → A-01 ❌ and mark FR-14 as "defensive only", removing / re-scoping it from W5.
 
 ## P2 — Ad-block baseline (A-05, A-26, FR-21) — **PROPOSAL · PENDING FOUNDER APPROVAL**
 > **STATUS (current): BLOCKED.** d3ward AdBlock Test (`d3ward.github.io/toolz/adblock.html`) is archived and returns no score — confirmed across 3 M1 runs on Haier MatrixTV CE (see `reports/W0/logs/M1/Haier_MatrixTV_CE_cb73e80/FOUNDER_REPORT.md` §6, issue **I-2**). **No ad-block % claims are permitted until the founder approves the replacement below.**
@@ -47,60 +48,62 @@
 **Open validity question (flag for founder/lead — do NOT resolve in this PR):**
 - **`shouldInterceptRequest` / empty-200 caveat.** TVBrowser (and some TV browsers) block via `WebViewClient.shouldInterceptRequest`, which can return an *empty 200 response* instead of letting the request fail. The benchmark detects "Blocked" only when the connection actually fails; with an empty-200 shim the request *succeeds*, so the page may report those items as **Not Blocked** even though the ad was suppressed. This could *understate* the true block rate and make cross-app comparison invalid. Decision needed: does the benchmark's failure-detection work against our interception method, or should we add a probe that distinguishes an empty-200 shim from a real block? **UNRESOLVED.**
 
-**Record:** BrowseHere ___/___/___ · TV Bro ___/___/___ · plain-WebView ___/___/___ · variance ___ · upstream-SHA ___. **Koi "95%" claim nahi** until founder approves and a real measured baseline exists.
+**Record:** BrowseHere ___/___/___ · TV Bro ___/___/___ · plain-WebView ___/___/___ · variance ___ · upstream-SHA ___. **No "95%" claim** until the founder approves and a real measured baseline exists.
 **Founder decision required:** (a) approve PRIMARY `https://adblock.turtlecute.org` (CC BY-NC-SA, non-commercial — confirm product use is limited to external testing only, no bundling); (b) re-baseline the ≥70% KPI source in PRD/TECH_SPEC (out of QA scope); (c) confirm whether the plain-WebView reference or the app builds is the headline number; (d) resolve the `shouldInterceptRequest`/empty-200 validity question.
 
 ## P3 — 30-min scripted LMK session (NFR-01, NFR-06, FR-12)
 **Devices:** 1GB device + 2GB baseline. Capture `dumpsys meminfo <pkg>` (ALL PIDs incl. `:webview`/renderer) + `gfxinfo` + `logcat ActivityManager`.
 1. 10 tabs open (mix: news, SPA, video page).
 2. 3 heavy site loads → 10 min 1080p HLS → Home/restore x3 → BT sleep x10 → `chrome://crash` (P4).
-3. Har 5 min par total PSS = app + renderer + GPU + **filter-list in-memory delta** likhein.
+3. Every 5 min, write down the total PSS = app + renderer + GPU + **filter-list in-memory delta**.
 **Pass:** 0 process kills, 0 app exits, ≤250MB idle/10 tabs on 2GB, ≤300MB peak on 1GB.
 
 ## P4 — Renderer crash with 2 WebViews (FR-43)
-1. **2 live WebViews** (active + standby) same renderer process me confirm karein (`adb shell ps -A | grep webview`).
-2. Active par `loadUrl("chrome://crash")`.
-3. Verify: callback **dono** instances ke liye aaya? Dono remove+destroy+recreate hue? App zinda? `return true`?
-4. Crash-loop guard: 3rd crash par error page (max 2 recreate).
-5. `didCrash()==false` (LMK) path bhi force memory pressure se test karein.
-**Pass:** 0 app exits; dono tabs restored with `TabState` + nav-history.
+1. **2 live WebViews** (active + standby) in the same renderer process — confirm (`adb shell ps -A | grep webview`).
+2. On the active one, call `loadUrl("chrome://crash")`.
+3. Verify: did the callback fire for **both** instances? Did both remove+destroy+recreate? Is the app alive? `return true`?
+4. Crash-loop guard: on the 3rd crash show the error page (max 2 recreates).
+5. Also test the `didCrash()==false` (LMK) path with forced memory pressure.
+**Pass:** 0 app exits; both tabs restored with `TabState` + nav-history.
 
 ## P5 — First-run network capture (NFR-11, FR-37, A-02, A-18)
-1. Fresh install, airplane mode ON → homepage/favicons dikhne chahiye (**0 calls**).
-2. Network ON, mitmproxy/Charles ke saath first-run: har app-initiated request log karein (URL, trigger).
-3. BrowseHere ka first-run/new-tab/voice bhi capture karein (A-02 endpoints live?).
-4. `gms` me Safe Browsing OFF (default) vs ON dono capture; `nogms` me disabled confirm + page-load timing comparison.
+1. Fresh install, airplane mode ON → homepage/favicons should appear (**0 calls**).
+2. Network ON, first-run with mitmproxy/Charles: log every app-initiated request (URL, trigger).
+3. Also capture BrowseHere's first-run/new-tab/voice (are the A-02 endpoints live?).
+4. In `gms`: capture Safe Browsing ON (default, FD-6) vs OFF, capture both; in `nogms`: confirm disabled + compare page-load timing.
 **Pass:** 0 app-initiated calls at first run; OS/WebView calls alag note.
 
 ## P6 — Form-time usability baseline (FR-41, A-33)
 **Protocol:** **5 users × 3 forms** (search box, login-ish text field, long comment field) = 15 timed tasks.
-- Koi app nahi hai to **proxy** = TV Bro / BrowseHere par same forms, same remote, same instructions. W0 me baseline, v1 me same protocol se compare.
-- Har task: start = field focus, end = submit/enter. Median + range likhein. Screen recording optional.
+- If no app exists, the **proxy** is TV Bro / BrowseHere with the same forms, same remote, same instructions. Baseline in W0; compare in v1 with the same protocol.
+- Each task: start = field focus, end = submit/enter. Write down the median + range. Screen recording optional.
 - **Target (v1, not W0):** median ≥30% kam is baseline se.
-**W0 deliverable:** baseline median ___ s + per-user sheet + protocol notes (kaunse field me zyada dard).
+**W0 deliverable:** baseline median ___ s + per-user sheet + protocol notes (which field has the most pain).
 
 ## P7 — Service-worker interception (FR-44)
 1. `WebViewFeature.SERVICE_WORKER_SHOULD_INTERCEPT_REQUEST` check on each device.
-2. SW-backed news/PWA site par blocked-count with vs without `ServiceWorkerClientCompat`.
-3. Unsupported WebView par crash/flicker? Coverage gap Settings me disclose ho?
-**Pass:** supported devices par blocked count badhe; unsupported par 0 crashes.
+2. On an SW-backed news/PWA site, count blocked with vs without `ServiceWorkerClientCompat`.
+3. On unsupported WebViews, crash/flicker? Is the coverage gap disclosed in Settings?
+**Pass:** on supported devices the blocked count increases; on unsupported ones, 0 crashes.
 
 ## P8 — Cross-origin popup / delayed popunder (FR-45, FR-19)
 1. Test pages: same-origin `window.open` (gesture), cross-origin `window.open` (gesture), delayed 1200ms popunder (non-gesture), `target=_blank`, redirect chain.
 2. Expected: same-origin gesture → new tab; **cross-origin gesture → confirm prompt**; delayed/non-gesture → block + toast; redirect → FR-19 toast.
-3. Confirm: FR-19 aur FR-45 me koi duplicate logic nahi; per-site allow-list kaam kare.
+3. Confirm: no duplicate logic between FR-19 and FR-45; the per-site allow-list works.
 **Pass:** 0 unwanted tabs/redirects; 0 false blocks on legitimate same-origin links.
 
 ## P9 — D-pad-only & TV quality walkthrough (Play TV review prep)
-- Har competitor app aur (jab available ho) apne prototype par: **sirf D-pad + OK + Back** se 10 core actions.
+- For each competitor app and (when available) our own prototype: complete 10 core actions using **only D-pad + OK + Back**.
 - Note: focus visibility, overscan, 10-foot text, banner/screenshot observations.
-- Play TV quality checklist ke items [S4][S5][S6] yahin se evidence jayenge.
+- The Play TV quality checklist items [S4][S5][S6] will take their evidence from here.
 
-## P10 — FGS declaration video script (A-31, FR-16/FR-31)
-Play Console FGS declaration me demo video maanga jata hai [S3b]. Script ready rakhein:
-1. User **initiates** download → in-app progress dikhein → Home → progress resume.
-2. User starts video → playback background/PiP (P1) continue.
-3. `dataSync` fallback 6h timeout par graceful stop dikhayein (adb override: `adb shell device_config put activity_manager data_sync_fgs_timeout_duration <ms>`).
+## P10 — FGS declaration video script (A-31, FR-16/FR-31) — per policy-D3 C-9
+The Play Console FGS declaration asks for a demo video [S3b]. Script (C-9: **no PiP step**; FR-31 = **file downloads only**, refuse streams):
+1. **`dataSync` download (only if the API 26–33 fallback ships; required in practice; minSdk 26):** the user opens a test page they control → selects a file link → download-confirm dialog → OK → in-app progress → Home → reopens the app → progress resumed → completion. Then use `adb shell device_config put activity_manager data_sync_fgs_timeout_duration <ms>` to show a graceful stop ("paused, tap to resume"). **No streaming-site or video-player download** (FR-31 refuses `.m3u8`/`.mpd`/`blob:`).
+2. **UIDT (API 34+, no declaration found — UNVERIFIED):** same file-download flow as internal evidence for "user-initiated / network transfer / stops when done" (policy-D3 D-14/D-16).
+3. **`mediaPlayback` (only if FR-16 ships):** user starts **audio** playback on a page → Home → **Now Playing card** appears → D-pad pause/play → returns. Then show **video pauses** when leaving the app. **No PiP step.**
+4. For each FGS type, the form text: description, deferred impact, interrupted impact (in the user's language).
+**Note:** FR-16 background video PiP is **not in v1** (F-D4); no `FOREGROUND_SERVICE_MEDIA_PLAYBACK` in the v1 manifest. Video always pauses on `onStop` (C-1). Source: `docs/research/policy-D3.md` §3 (P10).
 
 ---
 
