@@ -1,4 +1,5 @@
 # Founder Manual Device Test: build `4789093` (M2.5)
+> Translated to English on 2026-12-03. Original wording: commit `8b55834`. Line numbers cited by older reports refer to that commit.
 
 | Field | Value |
 |---|---|
@@ -8,18 +9,18 @@
 | Test list | Lead chat message: Tests 1–6 (long-OK, Back, P1, popup, cursor, misc) |
 | Main CI for this SHA | Run 46326888365: build, JVM and M2.5 emulator checks PASS. **A3 FAIL** caused by blind D-pad counting in `emulator-m1.1-checks.sh`: focus landed on "Mark step". Script flake, not app (see M2.6) |
 
-## Founder report (verbatim summary)
+## Founder report (verbatim summary, translated from Roman Urdu)
 
 ```
 1a ✅ 1b ✅ 1c ✅ 1d ✅ 1e ✅ 1f ✅
 2 (standard) ✅  2 (alt) ✅
-3 video site load nahi hori koi bhi
+3 no video site is loading
 4: same ✅ cross ✅
-5: cursor on ho to page scroll nahi hota; pointer bottom par ho aur down daba kar rakho tab bhi scroll nahi hota
-6: search std/alt | restore | turtlecute: load nahi hori
-New: site A → Back → Home → site B: pehle thodi der A dikhti hai, phir B khulti hai
-New: kuch sites khulti hain; YouTube / Turtlecute / video sites nahi khulti
-General: app professional team ka kaam feel nahi hota, "jugaad" feel hota hai
+5: when the cursor is on, the page does not scroll; even with the pointer at the bottom and down held pressed, it still does not scroll
+6: search std/alt | restore | turtlecute: not loading
+New: site A → Back → Home → site B: first A shows for a short while, then B opens
+New: some sites open; YouTube / Turtlecute / video sites do not open
+General: the app does not feel like the work of a professional team, it feels like a "jugaad" (makeshift hack)
 ```
 
 The founder answered two follow-up questions, which settle the two "New" lines: the old page **flashes** before B loads (B does load), and **some** sites load while others do not.
@@ -34,7 +35,7 @@ The founder answered two follow-up questions, which settle the two "New" lines: 
 | §3 popup lab: `same`, `cross` | **PASS** | Other cases (cross → Back/Allow, delayed, policy 3, popup Back) **NOT TESTED** |
 | §7 cursor: movement | Observed working | `synthetic_touch` / `mouse_hover` click results **NOT TESTED** (not reported) |
 | §7 cursor: edge auto-scroll | **Not in W0 scope** | M3b cursor is basic. Edge auto-scroll is a PRD v1 requirement (PRD line 47, Input W3–4). Recorded as a W1 input requirement, not a W0 defect |
-| §8.6 Wikipedia search, standard/alt | **UNVERIFIED** | Report unclear ("load nahi hori") |
+| §8.6 Wikipedia search, standard/alt | **UNVERIFIED** | Report unclear ("it is not loading", translated from Roman Urdu) |
 | Restore after force-stop | **NOT TESTED** | Not reported |
 | P2 Turtlecute (runs 2 and 3) | **BLOCKED** | Page did not load. It loaded on `671c6b4` (8%), so this is a possible regression or a network/site issue (see N2) |
 

@@ -151,7 +151,7 @@ NFR-02/03*/04/05/07/08/09/10, FR-53 pseudolocale, security-baseline checks (SSL 
 | Human participants (5 for P6; 15–20 recruited pool for later closed test) | P6 | TV-owning, remote in hand, anonymized IDs |
 
 ### 3.3 Executor discipline (from `protocols.md` + AGENTS.md — enforce, don't reinvent)
-- Raw log per protocol → results-table path. **"Measure kiya" only with a raw log.**
+- Raw log per protocol → results-table path. **"Measured" (translated from Roman Urdu) only with a raw log.**
 - Numbers without raw logs = `UNVERIFIED`.
 - Distinguish static analysis / emulator / physical-device evidence in every row.
 - Record for every run: date, executor, device model + build fingerprint, OS version, **WebView/Chrome version**, app under test + version, parameter set (UA, network, profile state).
@@ -224,7 +224,7 @@ Procurement log (results Section F) is empty — **no device confirmed on hand**
 | Protocol / gate | Current criterion | Gap |
 |---|---|---|
 | P1 | "Pass for FR-14: 0/10 video drops" | **"Video drop" undefined** — define FAIL as any of: activity recreate, `onHideCustomView` invoked unexpectedly, playback stopped/exited fullscreen. Also split: (a) reproduce-on-BrowseHere observation for A-01, (b) FR-14 pass on *our* build — currently conflated |
-| P2 | Baseline recorded; "koi 95% claim nahi" | **A-05 decision rule missing** — what result confirms/disproves the "<30/300" and "95%" claims (e.g., BrowseHere score vs 300-point scale → ❌ claim plausible?) |
+| P2 | Baseline recorded; "no 95% claim" (translated from Roman Urdu) | **A-05 decision rule missing** — what result confirms/disproves the "<30/300" and "95%" claims (e.g., BrowseHere score vs 300-point scale → ❌ claim plausible?) |
 | P3 | 0 kills, 0 exits, ≤250 MB idle/10 tabs (2GB), ≤300 MB peak (1GB) | ≤400 MB 1080p-HLS threshold (NFR-01) not in pass list (record-only in W0 — acceptable, but mark it "baseline, threshold final after W0"); kill-detection method undefined |
 | P4 | 0 app exits; both tabs restored with TabState + nav-history | No recreate **timing SLA**; memory-pressure method undefined; guard-sequence (3rd crash → error page) needs ordered steps; different-process fallback undefined |
 | P5 | 0 app-initiated calls first run | **App-vs-OS/WebView attribution rule** undefined; SB timing comparison lacks run count |
@@ -233,7 +233,7 @@ Procurement log (results Section F) is empty — **no device confirmed on hand**
 | P8 | 0 unwanted tabs/redirects; 0 false blocks | Criteria good — **artifact missing** (test pages) |
 | P9 | 10 core actions, note focus/overscan/text | Action list undefined → not reproducible |
 | P10 | Script ready for [S3b] | Define "done" = script reviewed against official FGS-declaration requirements; actual video is a later deliverable |
-| **D-2 gate** | "Koi bhi root cause galat nikla → FR change" | Only P1 states its disproof branch. A-03/12/13/23 have **no protocol → no disproof path → D-2 partially unevaluable** (E3) |
+| **D-2 gate** | "If any root cause proves wrong → change the FR" (translated from Roman Urdu) | Only P1 states its disproof branch. A-03/12/13/23 have **no protocol → no disproof path → D-2 partially unevaluable** (E3) |
 | **Results template** | "cold start ____ ms" | No protocol produces it (§2B-1) |
 | **Status vocabularies** | ⏳/🔍/✅/❌/⚠️ vs AGENTS.md's exact five codes | Map before first fill-in (§3.1-3) |
 

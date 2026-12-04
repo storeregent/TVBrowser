@@ -10,8 +10,8 @@
 
 | Row | Founder report | Lead status |
 |---|---|---|
-| N4: HUD shows the requested URL immediately | "URL ka bug solve ho gya hai" | **PASS** |
-| N5: OK / D-pad act on the fullscreen local video | "P1 mai kuch bhi change nahi hwa, wo same wesy hee hai" (still only Back works) | **FAIL** |
+| N4: HUD shows the requested URL immediately | "The URL bug is solved" (translated from Roman Urdu) | **PASS** |
+| N5: OK / D-pad act on the fullscreen local video | "Nothing changed in P1, it is exactly the same as before" (translated from Roman Urdu) (still only Back works) | **FAIL** |
 | P1 Unlocked ×3 | Not reported | NOT TESTED |
 
 ## Lead analysis of the N5 FAIL (static; high confidence; UNVERIFIED on the device without logs)

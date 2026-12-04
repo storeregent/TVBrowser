@@ -27,10 +27,10 @@ The v1.2 document set is unusually disciplined for a pre-build stage: it separat
 However, the audit found **defects that should be corrected before W0 results are trusted and before v1.3 is produced**. The most material are:
 
 1. **Open founder decisions have been pre-encoded as fixed requirements** in the TECH_SPEC (minSdk 26, targetSdk 36, Safe-Browsing default OFF), contradicting the PRD's own "Open decisions" list and the W0 gates that are meant to confirm them.
-2. **The primary wedge is both "already decided" and "to be validated by D-1"** — a logical inconsistency that undermines the most important W0 gate. The D-1 GO/NO-GO thresholds are also still marked "founder confirm karein" and are therefore not yet defined.
-3. **Cross-references are broken**: every `W0/...` path and every `../W0_...` relative link points to a `W0/` directory that does **not exist** in the repo; the working files actually live under `docs/validation/` and `docs/research/`. The CHANGELOG even claims "W0/validation-results.md khola gaya" but the file is at `docs/validation/validation-results.md`.
+2. **The primary wedge is both "already decided" and "to be validated by D-1"** — a logical inconsistency that undermines the most important W0 gate. The D-1 GO/NO-GO thresholds are also still marked "founder to confirm" (translated from Roman Urdu) and are therefore not yet defined.
+3. **Cross-references are broken**: every `W0/...` path and every `../W0_...` relative link points to a `W0/` directory that does **not exist** in the repo; the working files actually live under `docs/validation/` and `docs/research/`. The CHANGELOG even claims "W0/validation-results.md opened" (translated from Roman Urdu) but the file is at `docs/validation/validation-results.md`.
 4. **The FR "Source" column uses an undefined code scheme** (`C#1`, `C#15A`, `E Q4`, `Review §2`, …) that cannot be traced to any artifact in the doc set.
-5. **Several headline acceptance targets are provisional** ("W0 baseline ke baad final") — ad-block ≥70%, memory ≤250 MB/10 tabs, form-time ≥30% — so the product's core promises are currently unverifiable and dependent on baselines that may not be captured in W0 (esp. A-33 form-time baseline).
+5. **Several headline acceptance targets are provisional** ("final after W0 baseline" (translated from Roman Urdu)) — ad-block ≥70%, memory ≤250 MB/10 tabs, form-time ≥30% — so the product's core promises are currently unverifiable and dependent on baselines that may not be captured in W0 (esp. A-33 form-time baseline).
 
 Severity legend used below: 🔴 Critical · 🟠 High · 🟡 Medium · 🟢 Low.
 
@@ -48,7 +48,7 @@ Severity legend used below: 🔴 Critical · 🟠 High · 🟡 Medium · 🟢 Lo
 | 6 | `docs/research/procurement-and-sources.md` | Draft | Exact device models, official source URL master list | Solid; references `W0/...` paths |
 | 7 | `docs/research/demand-and-competitor.md` | Draft | Interview guide, D-1 scorecard, TV Bro v3 teardown template | Good structure; depends on W0 execution |
 | 8 | `docs/history/CHANGELOG_v1.2.md` | Approved | Item-by-item fix map v1.1→v1.2 | Useful; contains the "W0/..." claim |
-| 9 | `reference/browsehere/BrowseHere_Reverse_Engineering.md` | Evidence | Static APK analysis (confidence "Medium — APK execute nahi hua") | Basis for problem evidence |
+| 9 | `reference/browsehere/BrowseHere_Reverse_Engineering.md` | Evidence | Static APK analysis (confidence "Medium — the APK was not executed" (translated from Roman Urdu)) | Basis for problem evidence |
 | 10 | `reference/browsehere/Users_Complaints_Regarding_BrowserHere_and_there_Solution.md` | Evidence | 28 complaints → 7 pillars | Inferential root causes ("Medium-Low") |
 | 11 | `reference/browsehere/Better_Android_TV_Browser.md` | Evidence | 20 architecture answers (confidence "High") | Engineering baseline |
 | 12 | `reference/browsehere/README.md` | Evidence | Reference app overview | — |
@@ -69,7 +69,7 @@ Severity legend used below: 🔴 Critical · 🟠 High · 🟡 Medium · 🟢 Lo
 - **Not every FR traces to a user complaint.** Several P0 FRs (FR-01 single-activity shell, FR-02 cursor physics, FR-37 homepage, FR-48 permission prompts, FR-53 i18n, FR-56 honest sign-in message) originate from engineering/competitor analysis, not from the 28 complaints. This is legitimate, but see §2.3 — their "Source" column is **not resolvable**.
 
 ### 2.2 Partial coverage of a complaint in P0
-- **Complaint #21** ("videos load na hona" due to missing stream headers) is only fully solved by **FR-25 (stream sniffer, P1)** and FR-26 (Open-with, P0). In P0 the path is user-provided URLs (FR-23). So #21 is **partially addressed in v1** and fully only in v1.1. This is an acceptable scope decision but should be **explicitly stated as a v1 limitation** in the PRD (currently only implicit via priority). 🟡
+- **Complaint #21** ("videos not loading" (translated from Roman Urdu) due to missing stream headers) is only fully solved by **FR-25 (stream sniffer, P1)** and FR-26 (Open-with, P0). In P0 the path is user-provided URLs (FR-23). So #21 is **partially addressed in v1** and fully only in v1.1. This is an acceptable scope decision but should be **explicitly stated as a v1 limitation** in the PRD (currently only implicit via priority). 🟡
 
 ### 2.3 Traceability defect — undefined Source codes
 The TECH_SPEC "Source" column uses tokens such as `E Q1`, `E Q4`, `C#15A`, `C#15B`, `C#28`, `Review §2`, `Review §1`, `C#17`, `C#6`, `A-01`, `S23`, etc.
@@ -106,8 +106,8 @@ Three items are listed as **open founder decisions** in PRD §11 yet are written
 
 | Item | PRD position | TECH_SPEC position | W0 gate |
 |------|--------------|--------------------|---------|
-| **minSdk 26** | §11 #5 "minSdk 23→26" (open); §0 "minSdk 26 (proposal)" | NFR-07 "minSdk **26** (A-22)" stated as fact | A-22 (W0) "minSdk 26 par kitna install-base chhootta hai" |
-| **targetSdk 36** | §11 #6 "targetSdk 36 Play Console me confirm" (open) | NFR-07 "targetSdk **36** [S1]" stated as fact | A-11 (W0) "targetSdk 36 / TV ≥34 official schedule" |
+| **minSdk 26** | §11 #5 "minSdk 23→26" (open); §0 "minSdk 26 (proposal)" | NFR-07 "minSdk **26** (A-22)" stated as fact | A-22 (W0) "How much install base is lost at minSdk 26" (translated from Roman Urdu) |
+| **targetSdk 36** | §11 #6 "Confirm targetSdk 36 in Play Console" (translated from Roman Urdu) (open) | NFR-07 "targetSdk **36** [S1]" stated as fact | A-11 (W0) "targetSdk 36 / TV ≥34 official schedule" |
 | **Safe Browsing default OFF** | §11 #13 explicit **open tradeoff** ("default OFF vs ON-with-disclosure … final after A-18") | NFR-11 "Safe Browsing opt-in/`gms`/default-**OFF**" stated as fact; Security §5 repeats "default OFF" | A-18 (W0) |
 
 **Why this is a contradiction:** The PRD and W0 plan treat these as *pending confirmation*, but the TECH_SPEC — which is "authoritative for technical requirements" (AGENTS.md §2) — already bakes in the outcome. If the founder chooses targetSdk 34 (or 35), or turns Safe Browsing ON-with-disclosure, NFR-07 / NFR-11 / the Security §5 baseline and FR-37 acceptance would all need revision, and v1.3 would have to undo "decided" text. This is exactly the kind of silent pre-decision AGENTS.md §2 warns against ("Never assume that a suggestion is an approved requirement").
@@ -117,13 +117,13 @@ Three items are listed as **open founder decisions** in PRD §11 yet are written
 ### 4.2 🔴 The wedge is both "decided" and "to be validated by D-1"
 - PRD §0/§3/§5.2 state **Google TV + AOSP = PRIMARY, legacy Fire OS = SECONDARY** as settled fact.
 - PRD §11 #2 lists "**Wedge confirm: Google TV + AOSP primary (recommended)**" as an *open* decision.
-- `W0_Validation_Plan` §1 states "**Primary wedge pehle hi badal diya gaya hai**" (wedge already changed *before* D-1).
+- `W0_Validation_Plan` §1 states "**The wedge has already been changed**" (translated from Roman Urdu) (wedge already changed *before* D-1).
 - Yet PRD §3 D-1 fail-path is "**wedge revise → W0-4 rework buffer**".
 
 **Contradiction:** If the wedge was already changed before D-1, then D-1 cannot meaningfully *test* the wedge choice — it can only confirm demand for an already-selected wedge. The "wedge revise" branch of D-1 is therefore partially moot, and the PRD's framing of D-1 as the gate that could overturn the wedge is inconsistent with the plan's "already decided" stance. This should be reconciled: either (a) D-1 is explicitly *confirmation* of a pre-set wedge (and the "revise wedge" branch is reframed as "revise scope/positioning"), or (b) the wedge remains genuinely open until D-1. 🔴
 
 ### 4.3 🔴 D-1 GO/NO-GO thresholds are not yet defined
-PRD §3: "**Go/No-Go D-1 (thresholds founder confirm karein):** ≥50 waitlist … **aur** ≥5/8 interviews … **aur** ≥3 verified differentiators …". The thresholds are explicitly flagged for founder confirmation but are **not** in the confirmed open-decisions list as *confirmed*. The W0 plan repeats the same numbers without founder sign-off.
+PRD §3: "**Go/No-Go D-1 (founder to confirm the thresholds):** ≥50 waitlist … **and** ≥5/8 interviews … **and** ≥3 verified differentiators …" (translated from Roman Urdu). The thresholds are explicitly flagged for founder confirmation but are **not** in the confirmed open-decisions list as *confirmed*. The W0 plan repeats the same numbers without founder sign-off.
 
 **Impact:** The single most important gate in the project has a pass/fail line that is still provisional. W0 could "complete" and still lack an authorized GO/NO-GO criterion. The D-1 scorecard in `validation-results.md` §D has the thresholds pre-filled as if fixed. 🟠
 
@@ -142,15 +142,15 @@ Multiple FR acceptance cells cite `Review §1` / `Review §2` (FR-19, FR-45, FR-
 
 | FR / NFR | Issue | Severity |
 |----------|-------|----------|
-| **FR-21** ad-block ≥70% | Acceptance "v1 ≥70% (**W0 baseline ke baad final**)" — target provisional; no fixed bar at approval | 🟠 |
-| **NFR-01** memory ≤250 MB/10 tabs | "≤250MB idle with 10 tabs" has **no device qualifier**, while ≤400 MB is bound to "2GB device" and ≤300 MB peak to "1GB device". Ambiguous whether 250 MB applies to a 1GB device too (where it would be ~25% of RAM). Target also "W0 baseline ke baad final" | 🟠 |
+| **FR-21** ad-block ≥70% | Acceptance "v1 ≥70% (**final after W0 baseline**)" (translated from Roman Urdu) — target provisional; no fixed bar at approval | 🟠 |
+| **NFR-01** memory ≤250 MB/10 tabs | "≤250MB idle with 10 tabs" has **no device qualifier**, while ≤400 MB is bound to "2GB device" and ≤300 MB peak to "1GB device". Ambiguous whether 250 MB applies to a 1GB device too (where it would be ~25% of RAM). Target also "final after W0 baseline" (translated from Roman Urdu) | 🟠 |
 | **FR-41** form-time ≥30% | Acceptance depends on a **W0 baseline (A-33)** that may be uncapturable without the app (see §7). If A-33 fails, this P0 acceptance is unverifiable | 🟠 |
 | **FR-33** "Facebook readable" | "readable" is subjective; no objective metric (e.g., layout renders without horizontal scroll at 10-ft) | 🟡 |
 | **FR-08** "URL/search ≤3 interactions" | "interaction" undefined (keypress? navigation step?) | 🟡 |
-| **FR-37** "default speed-dial favicons APK me bundled" | "default" set size undefined; only the airplane-mode/0-call outcome is testable | 🟡 |
+| **FR-37** "default speed-dial favicons bundled in the APK" (translated from Roman Urdu) | "default" set size undefined; only the airplane-mode/0-call outcome is testable | 🟡 |
 | **FR-17** "permissive-only subset (target ≤20k entries)" | The ≤20k cap is in the *notes*, not the acceptance column; acceptance lists "list size + RAM delta report" but no pass/fail threshold | 🟡 |
-| **FR-55** "koi misleading claim" | "Misleading" is subjective; only store-copy review is named | 🟡 |
-| **FR-48** geolocation "honest message" | Acceptance "Play TV devices filter na hon" is a side-constraint, not a direct test of the message behaviour | 🟢 |
+| **FR-55** "no misleading claim" (translated from Roman Urdu) | "Misleading" is subjective; only store-copy review is named | 🟡 |
+| **FR-48** geolocation "honest message" | Acceptance "Play TV devices are not filtered out" (translated from Roman Urdu) is a side-constraint, not a direct test of the message behaviour | 🟢 |
 | **NFR-05** crash rate ≤0.3% | Explicitly an *internal target* requiring post-launch Play vitals — not a launch-gate acceptance; acceptable but should be labelled as such everywhere (it is, mostly) | 🟢 |
 | **FR-13** SPA scroll restore "approximate" | Acceptable as scoped, but "approximate" has no tolerance stated | 🟢 |
 
@@ -161,10 +161,10 @@ Multiple FR acceptance cells cite `Review §1` / `Review §2` (FR-19, FR-45, FR-
 ## 6. Requirements that cannot be objectively tested
 
 - **Differentiator hypotheses (PRD §5.1, demand-and-competitor §5):** "≥3 verified differentiators vs TV Bro" is the D-1 GO criterion, but "verified differentiator" has **no rubric** for what counts as a differentiator vs parity. Six hypotheses are listed, but the verdict column is free-text. This is inherently qualitative and currently unmeasured. 🟠
-- **"Explicit switching intent" (D-1):** Defined only as "explicit 'haan, agar X ho' (vague interest nahi)". No inter-rater protocol for coding interviews → risk of confirmation bias in the GO call. 🟠
+- **"Explicit switching intent" (D-1):** Defined only as "an explicit 'yes, if X' (not vague interest)" (translated from Roman Urdu). No inter-rater protocol for coding interviews → risk of confirmation bias in the GO call. 🟠
 - **"Zero telemetry by default" / privacy promise:** NFR-11 tests *first-run* network calls (0). But "zero telemetry over the product lifetime" (opt-in analytics, ACRA sample, crash reporting) is **not** objectively testable at the requirement level — it depends on code paths that aren't specified as rejects. The promise is stronger than what NFR-11 measures. 🟡
-- **FR-55 "honest ad-block copy" / FR-07 "D-pad se fully navigable" / FR-09 "Blue = new tab":** partially subjective; the first two at least name a test (store-copy review / TalkBack audit), the third ("Blue = new tab") is an example, not a criterion. 🟢
-- **JTBD statement (PRD §1):** "TV par bina phone … baghair ads … mera data kisi server na jaye" — a vision statement, not a testable requirement. Fine as framing, but it should not be cited as a requirement. 🟢
+- **FR-55 "honest ad-block copy" / FR-07 "Fully navigable with the D-pad" (translated from Roman Urdu) / FR-09 "Blue = new tab":** partially subjective; the first two at least name a test (store-copy review / TalkBack audit), the third ("Blue = new tab") is an example, not a criterion. 🟢
+- **JTBD statement (PRD §1):** "On the TV, without picking up my phone … without ads … my data should not go to any server" (translated from Roman Urdu) — a vision statement, not a testable requirement. Fine as framing, but it should not be cited as a requirement. 🟢
 
 ---
 
@@ -172,7 +172,7 @@ Multiple FR acceptance cells cite `Review §1` / `Review §2` (FR-19, FR-45, FR-
 
 | # | Assumption / dependency | Where it lives | Risk if wrong |
 |---|--------------------------|----------------|---------------|
-| A | **Demand is unverified** — PRD §3 explicitly says pain points are "transferable" but "demand proved nahi". The entire 35-FR scope rests on D-1. | PRD §1/§3 | If D-1 fails, v1.3 redefines everything (acknowledged via W0-4) |
+| A | **Demand is unverified** — PRD §3 explicitly says pain points are "transferable" but "demand is not proven" (translated from Roman Urdu). The entire 35-FR scope rests on D-1. | PRD §1/§3 | If D-1 fails, v1.3 redefines everything (acknowledged via W0-4) |
 | B | **Platform strategy (Fire OS secondary, Vega excluded, Downloader de-registration) rests on 3 unverified official-source claims** (Vega 2.0 Oct 2026; Downloader v2.0.2 Mar 2026; target API 36). | W0 Plan §4, A-07/A-20/A-25/A-28 | If any official claim is mis-stated, §5.2 channel strategy is invalid |
 | C | **Form-time baseline (A-33)** may be uncapturable in W0 without the app (proxy = competitor apps). | W0 Plan A-33 | FR-41's ≥30% acceptance becomes unverifiable → P0 acceptance gap |
 | D | **Memory budget ≤250 MB/10 tabs** depends on A-16 (1 active+1 standby vs 2–3 live) and a W0 baseline not yet taken. | NFR-01, A-16 | Headline differentiator ("explicit RAM budget") may be infeasible on 1GB |
@@ -221,7 +221,7 @@ Multiple FR acceptance cells cite `Review §1` / `Review §2` (FR-19, FR-45, FR-
 
 These are *recommended* changes for the Lead Agent / founder to authorize; per AGENTS.md §8 I do not modify the approved docs myself.
 
-1. **Fix cross-references (mechanical, low-risk).** Either (a) create the `W0/` directory and move `validation-results.md`, `protocols.md`, `procurement-and-sources.md`, `demand-and-competitor.md` into it and keep `W0_Validation_Plan_v1.2.md` referencing them, **or** (b) rewrite all `W0/...` and `../W0_...` references to the actual `docs/validation/` and `docs/research/` paths. Currently **every** `W0/...` link is broken and the CHANGELOG's "W0/validation-results.md khola gaya" claim is false. 🔴
+1. **Fix cross-references (mechanical, low-risk).** Either (a) create the `W0/` directory and move `validation-results.md`, `protocols.md`, `procurement-and-sources.md`, `demand-and-competitor.md` into it and keep `W0_Validation_Plan_v1.2.md` referencing them, **or** (b) rewrite all `W0/...` and `../W0_...` references to the actual `docs/validation/` and `docs/research/` paths. Currently **every** `W0/...` link is broken and the CHANGELOG's "W0/validation-results.md opened" (translated from Roman Urdu) claim is false. 🔴
 2. **Add a Source-code glossary** defining `C#…` and `E Q…` tokens (map to complaint IDs / research notes / design rationale), or replace them with resolvable references (e.g., complaint `#14`, `research: Better_Android_TV_Browser.md §X`). 🟠
 3. **Mark provisional decisions as provisional in TECH_SPEC** (minSdk 26, targetSdk 36, Safe-Browsing default OFF) until the founder confirms via A-22/A-11/A-18. Do not present them as canonical facts while PRD §11 keeps them open. 🔴
 4. **Reconcile the wedge narrative** (§4.2): state explicitly whether D-1 *confirms* a pre-set wedge or *chooses* it; reframe the "wedge revise" branch accordingly. 🔴
@@ -260,7 +260,7 @@ These are *recommended* changes for the Lead Agent / founder to authorize; per A
 - `docs/validation/W0_Validation_Plan_v1.2.md` references `W0/validation-results.md` (5×), `W0/protocols.md`, `W0/procurement-and-sources.md`, `W0/demand-and-competitor.md`.
 - `docs/validation/protocols.md` and `docs/validation/validation-results.md` use relative `../W0_Validation_Plan_v1.2.md` (would resolve to `docs/W0_Validation_Plan_v1.2.md`, which does not exist — the plan is in the *same* folder).
 - `docs/research/demand-and-competitor.md` and `docs/research/procurement-and-sources.md` use `../W0_Validation_Plan_v1.2.md` (same broken relative path).
-- `docs/history/CHANGELOG_v1.2.md` §7 claims "W0/validation-results.md khola gaya" — false; file is `docs/validation/validation-results.md`.
+- `docs/history/CHANGELOG_v1.2.md` §7 claims "W0/validation-results.md opened" (translated from Roman Urdu) — false; file is `docs/validation/validation-results.md`.
 - **No `W0/` directory exists** in the repository.
 
 **Net:** All inter-document navigation for the W0 working set is currently broken; a reader following the links lands on non-existent paths. This must be fixed before W0 execution relies on these documents.

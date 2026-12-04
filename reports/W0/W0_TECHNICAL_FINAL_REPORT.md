@@ -10,7 +10,7 @@
 
 ## 1. Founder decision: W0 closed (2026-12-04)
 
-> "W0 close kro or W1 starting ka plan bnao … agr koi choty moty masly hain to wo baad mai resolve ho jaye gy."
+> "Close W0 and make the plan for starting W1 … if there are any small issues, they will be resolved later." (translated from Roman Urdu)
 
 | Gate | Verdict | Record |
 |---|---|---|
