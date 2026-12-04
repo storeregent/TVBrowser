@@ -224,6 +224,7 @@ jobs:
           [ "$FAIL" = "0" ] || exit 1
 
       - name: Run blocking A + B + C (M3b) + M2.4 on API 34 TV emulator
+        id: blocking
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -239,11 +240,11 @@ jobs:
             timeout 120 adb install -r prototype/w0-harness/harness/build/outputs/apk/alt/debug/harness-alt-debug.apk > prototype/w0-harness/acceptance-out-m3/install-alt.txt 2>&1 || echo "::warning::alt install UNVERIFIED; see install-alt.txt (1h / 2-run budget)"
             adb shell rm -f /sdcard/Android/data/dev.tvbrowse.w0harness/files/tabs-state.json || true
             PKG=dev.tvbrowse.w0harness.bench; timeout 120 adb install -r prototype/w0-harness/harness/build/outputs/apk/standard/benchmark/harness-standard-benchmark.apk || { echo "::error::bench-apk-install-failed rc=$?"; exit 1; }; BS=0; for N in 1 2 3; do timeout 30 adb shell am force-stop "$PKG" || true; sleep 2; adb logcat -c || true; ST="$(timeout 30 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 2>&1 | tr '\n' ' ' | tail -c 200)"; OK=0; for T in 1 2 3 4 5; do sleep 8; if timeout 60 adb logcat -d | grep -q COLD_START_FIRST_FRAME; then OK=1; break; fi; done; if [ "$OK" = "1" ]; then echo "::notice::bench cold-start $N ok"; else BS=1; echo "::error::bench-cold-start-$N missing COLD_START_FIRST_FRAME after 40s; monkey: $ST pid: $(timeout 20 adb shell pidof "$PKG" | tr -d '\r' | tr '\n' ' ')"; [ "$N" != "1" ] || echo "::error::bench-diag w0h-lines: $(timeout 60 adb logcat -d | grep -c ' W0H ' || true) tail: $(timeout 60 adb logcat -d 2>/dev/null | tail -c 350 | tr '\n' ' ')"; fi; done; [ "$BS" = "0" ] || exit 1
-            (cd prototype/w0-harness && tools/emulator-m28-checks.sh dev.tvbrowse.w0harness acceptance-out-m28) || exit 1
-            (cd prototype/w0-harness && tools/emulator-m27-checks.sh dev.tvbrowse.w0harness acceptance-out-m27) || exit 1
-            (cd prototype/w0-harness && tools/emulator-m26-checks.sh dev.tvbrowse.w0harness acceptance-out-m26) || exit 1
-            (cd prototype/w0-harness && tools/emulator-m25-checks.sh dev.tvbrowse.w0harness acceptance-out-m25) || exit 1
-            (cd prototype/w0-harness && tools/emulator-m24-checks.sh dev.tvbrowse.w0harness acceptance-out-m24) || exit 1
+            (cd prototype/w0-harness && tools/ci-adb-guard.sh M2.8 tools/emulator-m28-checks.sh dev.tvbrowse.w0harness acceptance-out-m28) || exit 1
+            (cd prototype/w0-harness && tools/ci-adb-guard.sh M2.7 tools/emulator-m27-checks.sh dev.tvbrowse.w0harness acceptance-out-m27) || exit 1
+            (cd prototype/w0-harness && tools/ci-adb-guard.sh M2.6 tools/emulator-m26-checks.sh dev.tvbrowse.w0harness acceptance-out-m26) || exit 1
+            (cd prototype/w0-harness && tools/ci-adb-guard.sh M2.5 tools/emulator-m25-checks.sh dev.tvbrowse.w0harness acceptance-out-m25) || exit 1
+            (cd prototype/w0-harness && tools/ci-adb-guard.sh M2.4 tools/emulator-m24-checks.sh dev.tvbrowse.w0harness acceptance-out-m24) || exit 1
             (cd prototype/w0-harness && tools/ci-m3-checks.sh) || exit 1
             cd prototype/w0-harness && { timeout 900 tools/run-m2.sh dev.tvbrowse.w0harness "$PWD/acceptance-out-m2/run-m2"; R3=$?; timeout 900 tools/emulator-m1.1-checks.sh dev.tvbrowse.w0harness acceptance-out; R1=$?; timeout 900 tools/emulator-m2-checks.sh dev.tvbrowse.w0harness acceptance-out-m2; R2=$?; AF="$(grep -c '\*\*FAIL\*\*' acceptance-out/SUMMARY.md 2>/dev/null || true)"; AF="${AF:-1}"; AL="$(grep -c '^- \[' acceptance-out/SUMMARY.md 2>/dev/null || true)"; AL="${AL:-0}"; BF="$(grep -c '\*\*FAIL\*\*' acceptance-out-m2/SUMMARY.md 2>/dev/null || true)"; BF="${BF:-1}"; BL="$(grep -c '^- \[' acceptance-out-m2/SUMMARY.md 2>/dev/null || true)"; BL="${BL:-0}"; echo "::notice::m1.1-rc=$R1 m2-rc=$R2 run-m2-rc=$R3 m1.1-fails=$AF lines=$AL/18 m2-blocking-fails=$BF lines=$BL/20"; if [ "$AF" != "0" ] || [ "$AL" != "18" ] || [ "$BF" != "0" ] || [ "$BL" != "20" ]; then echo "::error::acceptance-summary-incomplete m1.1-fails=$AF lines=$AL/18 m2-blocking-fails=$BF lines=$BL/20"; exit 1; fi; [ "$R1" = "0" ] && [ "$R2" = "0" ] && [ "$R3" = "0" ] || { echo "::error::acceptance-driver-failed m1.1-rc=$R1 m2-rc=$R2 run-m2-rc=$R3"; exit 1; }; }
 
@@ -262,12 +263,32 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           emulator-boot-timeout: 300
           script: |
-            cd prototype/w0-harness && tools/emulator-m29-checks.sh dev.tvbrowse.w0harness acceptance-out-m29
-            cd prototype/w0-harness && tools/emulator-m210-checks.sh dev.tvbrowse.w0harness acceptance-out-m210-pre 'pre-IME + activity' $(git rev-parse --short=7 HEAD)
-            cd prototype/w0-harness && tools/emulator-m210-checks.sh dev.tvbrowse.w0harness acceptance-out-m210-activity 'activity only' $(git rev-parse --short=7 HEAD)
-            cd prototype/w0-harness && tools/emulator-m211-checks.sh dev.tvbrowse.w0harness acceptance-out-m211 $(git rev-parse --short=7 HEAD)
-            cd prototype/w0-harness && W0H_P1_ARMED=1 tools/emulator-m29-checks.sh dev.tvbrowse.w0harness acceptance-out-m211/m29-armed && python3 tools/check-m211.py verify-armed acceptance-out-m211/m29-armed/navigation.txt
-            cd prototype/w0-harness && W0H_P1_ENTRY='P1 sleep/wake trials (local clip)' tools/emulator-m210-checks.sh dev.tvbrowse.w0harness acceptance-out-m211/m210-armed 'pre-IME + activity' $(git rev-parse --short=7 HEAD) && python3 tools/check-m211.py verify-armed acceptance-out-m211/m210-armed/navigation.txt
+            cd prototype/w0-harness && tools/ci-adb-guard.sh M2.9 tools/emulator-m29-checks.sh dev.tvbrowse.w0harness acceptance-out-m29
+            cd prototype/w0-harness && tools/ci-adb-guard.sh M2.10-pre tools/emulator-m210-checks.sh dev.tvbrowse.w0harness acceptance-out-m210-pre 'pre-IME + activity' $(git rev-parse --short=7 HEAD)
+            cd prototype/w0-harness && tools/ci-adb-guard.sh M2.10-activity tools/emulator-m210-checks.sh dev.tvbrowse.w0harness acceptance-out-m210-activity 'activity only' $(git rev-parse --short=7 HEAD)
+
+      # M2.11.1 F3: the M2.11 gate and both armed reruns add 3 more playback sessions;
+      # they get their OWN boot instead of sharing the M2.9 step (was 58% of its timeout).
+      # Runs even if the M2.9 step failed (still blocking: the job stays red), so one
+      # emulator loss does not hide the other gate. Every suite runs once (no retry);
+      # tools/ci-adb-guard.sh only classifies an adb loss as BLOCKED (infra).
+      - name: M2.11 blocking P1 trial gate + armed M2.9/M2.10 reruns
+        if: ${{ !cancelled() && steps.blocking.outcome == 'success' }}
+        timeout-minutes: 15
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: android-tv
+          arch: x86
+          profile: tv_1080p
+          avd-name: tv34
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-boot-timeout: 300
+          script: |
+            cd prototype/w0-harness && tools/ci-adb-guard.sh M2.11 tools/emulator-m211-checks.sh dev.tvbrowse.w0harness acceptance-out-m211 $(git rev-parse --short=7 HEAD)
+            cd prototype/w0-harness && tools/ci-adb-guard.sh M2.9-armed env W0H_P1_ARMED=1 tools/emulator-m29-checks.sh dev.tvbrowse.w0harness acceptance-out-m211/m29-armed && python3 tools/check-m211.py verify-armed acceptance-out-m211/m29-armed/navigation.txt
+            cd prototype/w0-harness && tools/ci-adb-guard.sh M2.10-armed env W0H_P1_ENTRY='P1 sleep/wake trials (local clip)' tools/emulator-m210-checks.sh dev.tvbrowse.w0harness acceptance-out-m211/m210-armed 'pre-IME + activity' $(git rev-parse --short=7 HEAD) && python3 tools/check-m211.py verify-armed acceptance-out-m211/m210-armed/navigation.txt
 
       # android-emulator-runner terminates its emulator after each action. Reuse
       # the AVD, not the running process; media is deliberately a separate boot
@@ -292,6 +313,10 @@ jobs:
         if: failure()
         working-directory: prototype/w0-harness
         run: |
+          # M2.11.1 F3: re-emit adb-loss classifications first (device steps hit the annotation cap).
+          if [ -f acceptance-out-infra/BLOCKED.md ]; then
+            while IFS= read -r line; do echo "::error title=BLOCKED (infra)::${line#- \[ \] }"; done < acceptance-out-infra/BLOCKED.md
+          fi
           M1S="$(grep -E '^- \[' acceptance-out/SUMMARY.md 2>/dev/null | tr '\n' '|' | head -c 1400)"
           M2S="$(grep -E '^- \[' acceptance-out-m2/SUMMARY.md 2>/dev/null | tr '\n' '|' | head -c 1400)"
           echo "::error::[M1.1-summary] ${M1S:-MISSING}"
@@ -311,6 +336,9 @@ jobs:
       - name: Publish check summary
         if: always()
         run: |
+          if [ -f acceptance-out-infra/BLOCKED.md ]; then
+            { echo '### BLOCKED (infra): emulator/adb lost (classification only; the job still fails)'; cat acceptance-out-infra/BLOCKED.md; } >> "$GITHUB_STEP_SUMMARY"
+          fi
           for d in acceptance-out-m211 acceptance-out-m211/m29-armed acceptance-out-m211/m210-armed acceptance-out-m210-pre acceptance-out-m210-activity acceptance-out-m29 acceptance-out-m28 acceptance-out-m27 acceptance-out-m27-video acceptance-out-m26 acceptance-out-m25 acceptance-out-m24 acceptance-out acceptance-out-m2 acceptance-out-alt acceptance-out-m3/standard acceptance-out-m3/alt; do
             if [ -f "$d/SUMMARY.md" ]; then
               cat "$d/SUMMARY.md" >> "$GITHUB_STEP_SUMMARY"
@@ -325,6 +353,7 @@ jobs:
           retention-days: 30
           if-no-files-found: warn
           path: |
+            prototype/w0-harness/acceptance-out-infra/
             prototype/w0-harness/acceptance-out-m211/
             prototype/w0-harness/acceptance-out-m210*
             prototype/w0-harness/acceptance-out-m29/

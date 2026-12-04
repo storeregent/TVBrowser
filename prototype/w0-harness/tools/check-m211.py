@@ -89,10 +89,31 @@ def verify_armed(nav_path: Path) -> dict:
     return {"armed": armed[-1], "trials": len(trials)}
 
 
+def verify_restart(nav_path: Path) -> dict:
+    """M2.11.1 F1: force-stop while armed -> exactly one process_restarted drop in a NEW session."""
+    rows = parse_rows(nav_path)
+    trials = [r for r in rows if r.get("event") == "P1_TRIAL"]
+    restarts = [r for r in trials if "process_restarted" in (r.get("data", {}).get("dropReasons") or [])]
+    assert len(restarts) == 1, f"expected exactly 1 process_restarted P1_TRIAL, got {len(restarts)}: {trials}"
+    before = [r for r in trials if r not in restarts]
+    assert before, "no P1_TRIAL before the restart"
+    prev, rec = before[-1], restarts[0]
+    d = rec["data"]
+    assert rec.get("session") and rec.get("session") != prev.get("session"), ("restart drop not in a new session", rec, prev)
+    assert d.get("previousSession") == prev.get("session"), ("previousSession mismatch", d, prev.get("session"))
+    assert d.get("drop") is True and d.get("trial") == prev["data"]["trial"] + 1, d
+    assert d.get("drops") == prev["data"]["drops"] + 1, ("restart drop not counted", d)
+    assert d.get("variant") == prev["data"].get("variant"), d
+    return d
+
+
 def main() -> None:
     cmd = sys.argv[1]
     if cmd == "verify-trial":
         out = verify_trial(Path(sys.argv[2]), Path(sys.argv[3]), sys.argv[4])
+        print(json.dumps(out, sort_keys=True))
+    elif cmd == "verify-restart":
+        out = verify_restart(Path(sys.argv[2]))
         print(json.dumps(out, sort_keys=True))
     elif cmd == "verify-armed":
         out = verify_armed(Path(sys.argv[2]))

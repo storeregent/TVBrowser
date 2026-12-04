@@ -51,6 +51,7 @@ class HarnessApplication : Application() {
         override fun onActivityDestroyed(activity: Activity) {
             if (activity.isFinishing && startedCount <= 0) {
                 SessionLog.log("SESSION_END", jsonObject("reason" to "last activity finished cleanly"))
+                p1Session.disarm("clean_exit")
                 ExitMarker.clear(this@HarnessApplication)
             }
         }
@@ -101,6 +102,9 @@ class HarnessApplication : Application() {
             tsMs = System.currentTimeMillis(),
             logFilePath = SessionLog.sessionFilePath(),
         )
+
+        // M2.11.1 F1: a cold start while the P1 recorder was armed is a process_restarted drop.
+        p1Session.restoreAfterProcessStart(this, SessionLog.sessionId())
 
         registerActivityLifecycleCallbacks(lifecycleWatcher)
         SessionLog.log(

@@ -1464,5 +1464,55 @@ without altering browser key, focus, or lifecycle behaviour:
      HUD `Down` and permitting at most one audited `M210_SETUP_REPRESS` during
      `page_button` setup only (never during `action()` or `Back` checks).
 
+### M2.11.1 — P1 recorder survives process death, report integrity, CI infra classification (0.4.9-m2.11.1 / code 17)
 
+Follow-up to the Lead review of M2.11 (PR #38, findings F1–F3). The recorder still only observes:
+no key is consumed and no dispatch result changes.
 
+1. **F1: process death is a drop, not a silent reset**
+   - `P1TrialSession` stores `armed`, `variant`, `cursor`, `trials`, `drops` and the session id in the
+     `w0_p1` prefs. Writes run on the LogIo thread, so the main thread does no disk writes (A6).
+   - If the app cold-starts while the recorder is armed (the TV killed the process, or it crashed),
+     `HarnessApplication` logs one `P1_TRIAL` with `drop: true`, `dropReasons: ["process_restarted"]`
+     and `previousSession`, in the new session. The series then continues: the counter shows e.g.
+     `P1 trial 6 · drops 1` the next time fullscreen opens.
+   - **Founder flow after a restart:** open Tests → `P1 sleep/wake trials (local clip)` again. For
+     the variant that is already armed this logs `P1_RESUMED` and keeps the trial numbers and drops.
+     Do **not** clear app data. That would start a new series, and the report would mark it
+     UNVERIFIED (see below).
+   - A clean exit (Back out of the app, so the last activity finishes) logs `P1_DISARMED` with
+     `reason: clean_exit`. A later cold start is then not counted as a drop. Arming the other variant
+     starts that variant's own series (`P1_ARMED`).
+   - Emulator gate: after the clean trial, `emulator-m211-checks.sh` force-stops the app while it is
+     armed and relaunches it. `check-m211.py verify-restart` then requires exactly one
+     `process_restarted` drop in a new session, with `trial` and `drops` each one higher than before
+     and `previousSession` matching.
+   - JVM: `P1TrialPersistenceTest` covers restore, resume, disarm and the persisted snapshot.
+
+2. **F1: report integrity (`w0-evidence-report.py`, A-01)**
+   - More than one `P1_ARMED` for the same variant, or a `P1_TRIAL` in a different session than its
+     `P1_ARMED`, makes A-01 **UNVERIFIED**. The evidence names the reason:
+     `re-armed: 2 P1_ARMED for variant locked` or
+     `session change after P1_ARMED (locked: s-a -> s-b)`.
+   - A recorded drop, including `process_restarted`, still gives **FAIL**, with the integrity reasons
+     appended. Gaps in the record can hide drops but cannot invent them.
+
+3. **F2:** the A-01 evidence now shows unlocked drops too, e.g.
+   `0/10 locked drops, 2/3 unlocked drops, 1 process_restarted (...)`. Unlocked is still a control
+   and does not change the status.
+
+4. **F3: CI**
+   - `emulator-m211-checks.sh` and the two armed reruns moved out of the M2.9 step into their own
+     emulator step and boot: `M2.11 blocking P1 trial gate + armed M2.9/M2.10 reruns`, 15 min,
+     blocking. It runs after the M2.9 step even if M2.9 failed, as long as the first emulator step
+     passed.
+   - Each blocking suite in the emulator steps (except `ci-m3-checks.sh` and the combined
+     M1.1/M2 driver line) runs through `tools/ci-adb-guard.sh <label> <cmd...>`. The guard runs the
+     command **once** and returns its exit code unchanged: no retry, no masking.
+     - **Suite fails and `adb get-state` is not `device`:** the guard emits
+       `::error title=BLOCKED (infra)::` with `adb get-state`, the emulator process (`pgrep`) and
+       host `free -m`. It also appends that line to `acceptance-out-infra/BLOCKED.md`. The
+       *Report check failures* step re-emits the line, because device steps hit the annotation cap,
+       and the check summary shows it.
+     - **Suite fails but adb is healthy:** the failure is annotated as a check FAIL, never as infra.
+   - BLOCKED (infra) is a classification for triage only. The job still fails.
