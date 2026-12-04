@@ -5,7 +5,7 @@
 | Issued by | Lead Orchestrator, on the founder's instruction (2026-12-04) |
 | Assignee | Expert Agent (senior Android/Kotlin engineer and technical editor) |
 | Authority | Founder directive: every file must be in English, the code must meet a senior-reviewer standard, and the repo must stay clean and export-ready. See `AGENTS.md` §7 "Language rule" |
-| Deliverables | 3 pull requests (A, B, C below), one per session. Do not merge any of them |
+| Deliverables | 3 pull requests (A, B, C below), done in order by one Expert Agent in one session. Do not merge any of them |
 | Statuses | `AGENTS.md` §6 only: PASS · FAIL · BLOCKED · NOT TESTED · UNVERIFIED |
 
 ---
@@ -162,10 +162,12 @@
 
 ## Order and hand-off
 
-1. **One session = one branch = one PR.** Each task runs in its own Expert Agent session:
-   - **Session 1: Task A** (PR A). Start now. If it gets larger than about 1,500 lines, keep it as one PR with one commit per folder.
-   - **Session 2: Task B** (PR B). It can run in parallel with A, because they share no files.
-   - **Session 3: Task C** (PR C). Start after PR A has merged, because C's CI uses A's `tools/repo/check_language.py`.
-2. After each PR: post its number and a 5-line summary for the Lead.
+1. **One Expert Agent does A, then B, then C, in the same session** (founder decision, 2026-12-04). Each task gets its own PR:
+   - **Task A:** do it on the current branch and open PR A. Then **stop** and wait for the Lead review and the founder's merge. If PR A is larger than about 1,500 lines, use one commit per area.
+   - When PR A is merged, the founder presses **Continue** in the same session. The session then gets a **new branch** from the updated `main`.
+   - **Task B:** do it on that new branch and open PR B. Stop, wait for review and merge, then Continue.
+   - **Task C:** do it on the next new branch and open PR C. C comes last because its CI uses A's `tools/repo/check_language.py`.
+   - Never start the next task before the previous PR is merged and you are on the new branch.
+2. After each PR: post its number, a 5-line summary and the `AGENTS.md` §9 completion report for that task.
 3. When #46, #47 and #49 have merged, run `check_language.py` on their files. Report what is left as a finding; their owners fix it. Do not edit those files yourself.
-4. Finish with the `AGENTS.md` §9 completion report. Do not start other work.
+4. After Task C, stop. Do not start other work.
