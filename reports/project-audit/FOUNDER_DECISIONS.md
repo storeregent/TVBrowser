@@ -16,6 +16,9 @@ Maintained by the Lead Orchestrator. Each entry records **what the founder decid
 | F-H5 | **Benchmark build approved**: a non-debuggable, R8-on, profileable `benchmark` build type (suffix `.bench`, CI debug key) for representative cold-start/T-18 numbers. Amends HARNESS_BRIEF §7 "No release builds" for this build type only | 2026-11-28 | Founder chat (option "Haan, approve") | Still no Play upload or publishing. Spec: `prototype/HARNESS_M1_1_FIX_BRIEF.md` H-6 |
 | F-H6 | **Backup Android agent approved.** When the Android Engineer is stuck, the founder stops it and a Backup agent completes the task (ownership moves; the two never work at once) | 2026-11-28 | Founder chat ("1 Backup Agent rakho…") | Protocol: `prototype/BACKUP_AGENT_PROTOCOL.md`. First use: M2 / PR #12, handoff `prototype/handoffs/M2_HANDOFF.md` |
 | — | **First takeover under F-H6:** the Primary was stopped at `142a3d4` (PR #12, merged). The Backup delivered M2.2 as PR #14, in about 1 h and 3 CI runs | 2026-11-29 | Founder chat + GitHub | Lead review: ACCEPT, R4 waived (pre-existing video-fullscreen emulator flake). M2.3 follow-up assigned to the Backup |
+| — | **D-1 deferred** (NOT TESTED, risk accepted; re-entry triggers recorded) | 2026-12-03 | Founder chat | `reports/W0/D1_DEFERRAL_RECORD.md` |
+| F-D1…F-D4 | **D-3 GO with changes:** personal Play account; Fire OS sideload-only (no Amazon store in v1, no Vega); FR-31 kept with C-4 rules; FR-16 not in v1 | 2026-12-03 | Founder chat ("apki sab recommendations theek") | `reports/W0/D3_LEAD_MEMO.md` §6 |
+| — | **W0 closed** (D-2 closed with risks accepted; A-01 UNVERIFIED on founder-manual evidence) and a W1 start plan requested; small issues are resolved later | 2026-12-04 | Founder chat ("W0 close kro or W1 starting ka plan bnao") | `reports/W0/W0_TECHNICAL_FINAL_REPORT.md`, `reports/W1/W1_START_PLAN.md` (awaiting approval) |
 
 ## Still open, needed soon
 
