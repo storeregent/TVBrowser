@@ -1,4 +1,5 @@
 BrowseHere Android TV Browser
+> Translated to English on 2026-12-03. Original wording: commit `8b55834`. Line numbers cited by older reports refer to that commit.
 
 Reverse Engineering — Initial Technical Findings
 
@@ -10,27 +11,27 @@ APK Size: Approximately 7.5 MB
 SHA-256: "b86673a53463d0e4f47bdc9b67c28a7fe86e1076b10fd04c93440bd63e217fad"
 
 Analysis Type: Static APK Analysis
-Important: APK ko execute nahi kiya gaya. Findings APK ke manifest, DEX classes, resources, libraries aur embedded strings ki inspection par based hain.
+Important: The APK was not executed. The findings are based on inspection of the APK's manifest, DEX classes, resources, libraries and embedded strings.
 
 ---
 
 1. Application Architecture
 
-1. Application native Android architecture par based hai.
+1. The application is based on a native Android architecture.
 2. Main application class: "com.tcl.browser.Browser"
 3. Main activity: "BrowserActivity"
-4. Application Java-based Android code use karti hai.
-5. APK mein ek "classes.dex" file mili.
-6. Flutter, React Native ya Electron architecture ka evidence nahi mila.
-7. APK mein koi bundled native ".so" library nahi mili.
-8. Application hardware acceleration enable karti hai.
-9. Android TV/Leanback launcher category manifest mein present hai.
+4. The application uses Java-based Android code.
+5. One "classes.dex" file was found in the APK.
+6. No evidence of a Flutter, React Native or Electron architecture was found.
+7. No bundled native ".so" library was found in the APK.
+8. The application enables hardware acceleration.
+9. The Android TV/Leanback launcher category is present in the manifest.
 
-Initial assessment: Yeh ek native Android browser hai, koi simple website wrapper nahi.
+Initial assessment: This is a native Android browser, not a simple website wrapper.
 
 2. Browser Engine
 
-APK mein Android ka built-in "android.webkit.WebView" use hone ka strong evidence mila.
+Strong evidence was found that the APK uses Android's built-in "android.webkit.WebView".
 
 Related classes/APIs:
 
@@ -47,7 +48,7 @@ Additional WebView APIs:
 - "onDownloadStart"
 - "shouldInterceptRequest"
 
-Is se browser mein website rendering, browser callbacks, downloads aur custom full-screen content handling ka architecture nazar aata hai.
+This shows an architecture for website rendering, browser callbacks, downloads and custom full-screen content handling in the browser.
 
 Important unknowns:
 
@@ -62,7 +63,7 @@ Important unknowns:
 
 3. Tabs and Browser Management
 
-APK mein following classes identify hui hain:
+The following classes were identified in the APK:
 
 - "Tab"
 - "TabControl"
@@ -70,22 +71,22 @@ APK mein following classes identify hui hain:
 - "Bookmarks"
 - "BrowserActivity"
 
-Is se tab management aur browser controller ka dedicated architecture confirm hota hai.
+This confirms a dedicated architecture for tab management and a browser controller.
 
-Browser history, bookmarks aur browser provider-related classes bhi mili hain.
+Browser history, bookmarks and browser provider-related classes were also found.
 
-Exact tab lifecycle, background tab behavior aur memory management abhi runtime testing se verify nahi hue.
+The exact tab lifecycle, background tab behavior and memory management have not yet been verified by runtime testing.
 
 4. Android TV Remote and Navigation
 
-APK mein custom TV interaction-related classes mili hain:
+Custom TV interaction-related classes were found in the APK:
 
 - "MouseControl"
 - "PieControl"
 - "PieMenu"
 - "PieItem"
 
-Yeh indicate karta hai ke application mein Android TV remote ke liye custom interaction layer hai.
+This indicates that the application has a custom interaction layer for the Android TV remote.
 
 Possible functionality:
 
@@ -93,11 +94,11 @@ Possible functionality:
 - Custom pie-style navigation menu.
 - Remote-control based browser interaction.
 
-Actual remote behavior ko Android TV device par test karna zaroori hai.
+The actual remote behavior must be tested on an Android TV device.
 
 5. Networking Libraries
 
-APK mein following networking libraries identify hui hain:
+The following networking libraries were identified in the APK:
 
 - OkHttp
 - Okio
@@ -109,7 +110,7 @@ APK mein following networking libraries identify hui hain:
 - KXML2
 - Android JSON APIs
 
-In ka possible use:
+Their possible use:
 
 - HTTP requests.
 - JSON data exchange.
@@ -117,11 +118,11 @@ In ka possible use:
 - XML processing.
 - Server responses handling.
 
-Yeh libraries khud paid services nahi hain. In mein se kai open-source frameworks hain.
+These libraries are not paid services themselves. Several of them are open-source frameworks.
 
 6. TCL Backend / External Services
 
-APK ke DEX strings mein following endpoints mile:
+The following endpoints were found in the APK's DEX strings:
 
 Browser homepage/resources:
 
@@ -145,13 +146,13 @@ SOAP service paths:
 - "/TCLUserCollection/services/userWebService?wsdl"
 - "/TCLUserCollection/services/userlogWebService?wsdl"
 
-Related classes mein "SubmitDataService" aur "LocalPageDownloadService" bhi mili hain.
+"SubmitDataService" and "LocalPageDownloadService" were also found among the related classes.
 
-Important: APK mein endpoints milna unke currently operational hone ka proof nahi. Actual requests aur responses runtime network inspection se verify karne honge.
+Important: Finding endpoints in the APK is not proof that they are currently operational. The actual requests and responses must be verified by runtime network inspection.
 
 7. Homepage and Web Assets
 
-APK ke andar local HTML, CSS, JavaScript aur image assets maujood hain.
+Local HTML, CSS, JavaScript and image assets exist inside the APK.
 
 Identified files:
 
@@ -163,47 +164,47 @@ Identified files:
 - "assets/html/"
 - "assets/images/"
 
-Is se pata chalta hai ke homepage aur kuch browser UI content HTML/CSS/JavaScript ke through implement kiya gaya hai.
+This shows that the homepage and some browser UI content are implemented with HTML/CSS/JavaScript.
 
-New-tab JavaScript mein obfuscated/eval-packed code bhi mila.
+Obfuscated/eval-packed code was also found in the new-tab JavaScript.
 
 Possible architecture: Native Android browser shell + WebView + HTML/CSS/JavaScript based homepage.
 
 8. Voice Search
 
-APK mein following Android speech recognition references mili hain:
+The following Android speech recognition references were found in the APK:
 
 - "startVoiceRecognizer"
 - "android.speech.action.RECOGNIZE_SPEECH"
 - "android.speech.extra.RESULTS"
 
-Is se Android speech recognition integration ka evidence milta hai.
+This is evidence of an Android speech recognition integration.
 
-Lekin yeh verify nahi hua ke voice recognition kis provider ke through chalti hai, ya kisi external paid API ki dependency hai.
+But it was not verified which provider the voice recognition runs through, or whether there is a dependency on an external paid API.
 
 9. Video Playback
 
-APK mein following evidence mila:
+The following evidence was found in the APK:
 
 - Android WebView.
 - WebChromeClient.
 - "onShowCustomView".
 - Custom full-screen content handling.
 
-Lekin bundled video-player frameworks ka evidence nahi mila:
+But no evidence of bundled video-player frameworks was found:
 
 - ExoPlayer
 - AndroidX Media3
 - IJKPlayer
 - Vitamio
 
-Koi bundled native video-player library bhi identify nahi hui.
+No bundled native video-player library was identified either.
 
-Initial assessment: WebView aur Android system capabilities ke through video playback ka possibility hai. Actual playback compatibility aur codec support device-level testing se verify karna hoga.
+Initial assessment: Video playback is possible through WebView and Android system capabilities. The actual playback compatibility and codec support must be verified by device-level testing.
 
 10. Local Database and Storage
 
-APK mein browser-related local data architecture ka evidence mila:
+Evidence of a browser-related local data architecture was found in the APK:
 
 - BrowserProvider
 - SQLite-related schema
@@ -211,11 +212,11 @@ APK mein browser-related local data architecture ka evidence mila:
 - Bookmarks
 - Preferences/settings
 
-Is se local browser data management ka implementation nazar aata hai.
+This shows an implementation of local browser data management.
 
 11. Android Permissions
 
-Manifest mein following permissions mili hain:
+The following permissions were found in the manifest:
 
 - INTERNET
 - ACCESS_NETWORK_STATE
@@ -239,46 +240,46 @@ Manifest mein following permissions mili hain:
 - Wallpaper
 - Launcher shortcut
 
-Important: Manifest mein permission present hona is baat ka proof nahi ke application har permission ko actively use karti hai.
+Important: A permission being present in the manifest is not proof that the application actively uses every permission.
 
-Modern application mein har permission ki necessity aur privacy implications review karni hongi.
+In a modern application, the necessity and privacy implications of every permission must be reviewed.
 
 12. TCL-Specific Android Integrations
 
-Manifest mein optional shared libraries mili hain:
+Optional shared libraries were found in the manifest:
 
 - "com.tcl.tvmanager"
 - "android.tclwidget"
 - "com.tcl.tvos.addon"
 
-Yeh TCL-specific TV integrations ka evidence hain.
+These are evidence of TCL-specific TV integrations.
 
-Expert ko evaluate karna hoga ke in integrations ke baghair browser ko generic Android TV devices par kaise operate karwaya ja sakta hai.
+The expert must evaluate how the browser can be made to operate on generic Android TV devices without these integrations.
 
 13. APK Signing
 
-Signing certificate mein:
+In the signing certificate:
 
 - Subject: TCL
 - Signature algorithm: SHA1withRSA
 - Certificate validity: 2014-06-05 to 2041-10-21
 
-Yeh old signing configuration hai.
+This is an old signing configuration.
 
-Is certificate ko apni application mein reuse karne ki zaroorat nahi. Apni application ki independent signing key honi chahiye.
+There is no need to reuse this certificate in our application. Our application must have its own independent signing key.
 
 14. Ads and Paid Services — Findings
 
-Static inspection mein:
+In the static inspection:
 
-- OkHttp/OkGo jaise networking frameworks mile.
-- TCL backend endpoints mile.
-- Koi confirmed paid API subscription identify nahi hui.
-- Firebase/AdMob SDK strings identify nahi hui.
-- Koi identifiable dedicated ad-blocking library ya EasyList implementation nahi mili.
-- "AD.jpg" naam ka ek asset bhi APK mein hai, lekin yeh apne aap mein active advertising system ka proof nahi.
+- Networking frameworks such as OkHttp/OkGo were found.
+- TCL backend endpoints were found.
+- No confirmed paid API subscription was identified.
+- No Firebase/AdMob SDK strings were identified.
+- No identifiable dedicated ad-blocking library or EasyList implementation was found.
+- The APK also has an asset named "AD.jpg", but this by itself is not proof of an active advertising system.
 
-Conclusion: Is APK se kisi mandatory paid third-party API ya subscription ki confirmation nahi hoti. TCL backend ka operational aur financial model unknown hai.
+Conclusion: This APK does not confirm any mandatory paid third-party API or subscription. The operational and financial model of the TCL backend is unknown.
 
 ---
 
@@ -297,52 +298,52 @@ Native ".so" libraries| None found
 DEX files| One
 Leanback launcher| Present
 
-Yeh configuration old Android generation ki hai. Is architecture ko modern Android TV devices par directly reproduce karna bina compatibility testing ke recommend nahi kiya ja sakta.
+This configuration is from an old Android generation. Reproducing this architecture directly on modern Android TV devices without compatibility testing cannot be recommended.
 
 ---
 
-Mai Android TV k liye Browser Bnana chahta hoon oper mene Android TV k sab sy best browser ki Reverse Engineering ki Information Paste ki hai.
+I want to build a browser for Android TV. Above, I have pasted the reverse-engineering information of the best browser for Android TV. (translated from Roman Urdu)
 
-Mere Kuch Questions hain Ap ny questions ko aesy under stand krna or answer krna hai keh hamara goal hai is sy better Browser Bnana.
+I have some questions. Please understand and answer them with this in mind: our goal is to build a better browser than this one. (translated from Roman Urdu)
 
 Here's My Questions List:
 
 A. Architecture
 
-1. Kya BrowseHere ka native Android + WebView architecture modern Kotlin mein reproduce karna behtar hai?
-2. Kya Android System WebView sufficient hai ya custom Chromium engine ki zaroorat hogi?
-3. Kya WebView engine ko future mein update karna easy hoga?
+1. Is it better to reproduce BrowseHere's native Android + WebView architecture in modern Kotlin?
+2. Is the Android System WebView sufficient, or will a custom Chromium engine be needed?
+3. Will it be easy to update the WebView engine in the future?
 
 B. Android TV Experience
 
-4. Remote-control navigation aur mouse pointer ka best architecture kya hoga?
-5. Kya custom Pie Menu ki zaroorat hai?
-6. Android TV ke different manufacturers aur remotes ko support kaise kiya jaye?
+4. What is the best architecture for remote-control navigation and the mouse pointer?
+5. Is a custom Pie Menu needed?
+6. How should different Android TV manufacturers and remotes be supported?
 
 C. Video Playback
 
-7. Kya WebView HTML5 video aur full-screen playback ke liye sufficient hai?
-8. Kya Media3/ExoPlayer integrate karna chahiye?
-9. Different codecs, DRM aur streaming formats ko kaise handle karna chahiye?
+7. Is WebView sufficient for HTML5 video and full-screen playback?
+8. Should Media3/ExoPlayer be integrated?
+9. How should different codecs, DRM and streaming formats be handled?
 
 D. Browser Features
 
-10. Multiple tabs ka efficient architecture kya hoga?
-11. Bookmarks, history aur downloads ke liye best local database/storage approach kya hai?
-12. Ad blocking implement karne ka reliable tareeqa kya hoga?
-13. Incognito mode aur private browsing kaise implement honi chahiye?
+10. What is an efficient architecture for multiple tabs?
+11. What is the best local database/storage approach for bookmarks, history and downloads?
+12. What is a reliable way to implement ad blocking?
+13. How should incognito mode and private browsing be implemented?
 
 E. Backend and Costs
 
-14. Kya browser ko completely offline/local architecture par develop kiya ja sakta hai?
-15. Search engine, voice search aur homepage ke liye paid APIs zaroori hongi?
-16. Kya apna lightweight backend banana chahiye?
-17. TCL ke backend integrations ke alternatives kya honge?
+14. Can the browser be developed on a completely offline/local architecture?
+15. Will paid APIs be needed for the search engine, voice search and homepage?
+16. Should we build our own lightweight backend?
+17. What are the alternatives to TCL's backend integrations?
 
 F. Security and Compatibility
 
-18. Old APK ki permissions mein se kaun si unnecessary hain?
-19. HTTPS, certificate handling, cookies aur browsing data ko secure kaise rakha jaye?
-20. Modern Android TV versions aur Google TV devices par compatibility kaise ensure ki jaye?
+18. Which of the old APK's permissions are unnecessary?
+19. How should HTTPS, certificate handling, cookies and browsing data be kept secure?
+20. How should compatibility be ensured on modern Android TV versions and Google TV devices?
 
 ---
