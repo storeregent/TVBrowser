@@ -122,6 +122,10 @@ Never overwrite another agent's changes.
 Open a pull request for code or document changes when authorized.
 Do not merge your own work into main.
 Never commit passwords, API keys, signing keys or private APK files.
+
+Language rule (founder directive, 2026-12-04): every file in the repository is written in English. This covers documents, reports, code, comments, commit messages and PR text. Founder messages may be in Roman Urdu. Agents translate them to English when they record them in a file. The only exceptions are raw machine evidence (logs, UI dumps, screenshots) and third-party web content captured byte-exact.
+
+Repository hygiene: keep the repo clean and export-ready. Do not commit build outputs, scratch files, duplicate copies or unexplained large binaries. Only the founder approves deleting or moving existing files.
 8. File Ownership
 
 Only modify files explicitly assigned by the Lead Agent.
