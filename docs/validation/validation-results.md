@@ -22,14 +22,14 @@
 | A-08 | NOT TESTED | No W0 evidence. | — | — |
 | A-09 | NOT TESTED | No W0 evidence. | — | — |
 | A-10 | NOT TESTED | No W0 evidence. | — | — |
-| A-11 (target API 36) | NOT TESTED | No W0 evidence (C-claim unverified). | — | — |
+| A-11 (target API 36) | PASS (desk: official policy page) | Mobile apps must target API 36 from 31 Aug 2026; TV apps must target ≥34 (new) / ≥33 (existing); extension to 1 Nov 2026. TECH_SPEC NFR-07 `targetSdk 36` satisfies both. | `reports/project-audit/MARKET_POLICY_AUDIT.md` (L22, G9, L255) | — |
 | A-12 | UNVERIFIED | "Cheap boxes ship an old, non-updatable WebView" not confirmed: the Haier WebView **auto-updated 157 → 158** (30 Nov–4 Dec), so this device is unaffected. No cheap/low-RAM box was available (F-05 open). | `reports/W0/W0_TECHNICAL_FINAL_REPORT.md` §2 (physical-log) | Keep min-WebView-version + missing-package guards. Test on a 1–2 GB box by W5 (F-05). |
-| A-13 (nav-history) | UNVERIFIED | `saveState` scroll/form restore + need for a nav-history list. Emulator tab restore + one physical signal (`STACK_NAV diverges=true`, founder F2 stale root). WebView history alone is not a reliable Back model. | `reports/W0/W0_TECHNICAL_FINAL_REPORT.md` §2 (emulator + physical-log `356c527`) | Keep FR-13 nav-history (Room) as the **source of truth** for Back; don't rely on `saveState`. |
+| A-13 (nav-history) | UNVERIFIED | `saveState` scroll/form restore + need for a nav-history list. Emulator tab restore + one physical signal (`STACK_NAV diverges=true`, founder F2 stale root). WebView history alone is not a reliable Back model. | `reports/W0/W0_TECHNICAL_FINAL_REPORT.md` §2 (emulator + physical-log `356c527`) | During the live session the WebView's back/forward list is the truth and the app mirrors it. The app copy (memory W1–2, Room W5–7) is only for restore after a renderer crash or process death (W-8, per `reports/W1/V1_3_CHANGE_LIST.md`). |
 | A-14 | NOT TESTED | No W0 evidence. | — | — |
 | A-15 | NOT TESTED | No W0 evidence. | — | — |
 | A-16 | NOT TESTED | No W0 evidence. | — | — |
 | A-17 (filter licenses) | NOT TESTED | No W0 evidence. | — | — |
-| A-18 (Safe Browsing) | NOT TESTED | Safe Browsing on `nogms`: calls / slowdown / GMS dependency not timing-tested on device. | `reports/W0/W0_TECHNICAL_FINAL_REPORT.md` §2 (static/emulator: harness defaults OFF, runtime toggle) | D-13 stays a founder decision (default OFF). Measure timing in W1 QA. |
+| A-18 (Safe Browsing) | NOT TESTED | Safe Browsing on `nogms`: calls / slowdown / GMS dependency not timing-tested on device. | `reports/W0/W0_TECHNICAL_FINAL_REPORT.md` §2 (static/emulator: harness defaults OFF, runtime toggle) | Founder decided (FD-6 / F-20, 2026-12-05): Safe Browsing ON in `gms` (disclosed), OFF in `nogms`, `MetricsOptOut=true` in both. Timing is measured in W1 P5. |
 | A-19 (vitals/ACRA) | NOT TESTED | No W0 evidence. | — | — |
 | A-20 (Amazon browser policy) | UNVERIFIED | Amazon restricts third-party browser apps on Fire TV; Vega OS can't run APKs (needs VPKG). Founder decided **Fire OS sideload-only, Vega not supported** (F-D2). | `docs/research/policy-D3.md` §1 (D-26/D-27/D-28) + `reports/W0/D3_LEAD_MEMO.md` §6 (F-D2) | Fire OS = sideload or case-gated store; Vega not reachable with APK. |
 | A-21 (store copy) | UNVERIFIED | Play IP policy bans encouraging infringement; verified via official quotes (desk). Reviewer outcome **UNKNOWN**. Founder kept FR-31 with C-4 rules (F-D3). | `docs/research/policy-D3.md` §1 (D-11/D-13/D-30) + `reports/W0/D3_LEAD_MEMO.md` §6 (F-D3) | FR-31 files only, refuse streams (C-4); banned-word list → release gate (C-6). |
@@ -52,7 +52,7 @@
 
 | Test | Protocol | Device | Run | Result | Log path |
 |---|---|---|---|---|---|
-| BT remote sleep x10 (video drop) | `protocols.md` P1 | Haier MatrixTV CE | founder-manual + Codex diagnostic | **NOT TESTED** (founder-manual + Codex diagnostic are **not** P1 evidence) | `reports/W0/logs/M3/FOUNDER_MANUAL_2026-11-30.md` (founder manual, no logs) · `reports/W0/logs/M3/Haier_MatrixTV_CE_a9227c5/codex-quick/CODEX_QUICK_REPORT.md` (Codex diagnostic) · `reports/W0/P1_DIAGNOSTIC_LEAD_REVIEW.md` (diagnostic is not P1 evidence) |
+| BT remote sleep x10 (video drop) | `protocols.md` P1 | Haier MatrixTV CE | founder-manual + Codex ADB diagnostic | **NOT TESTED** (founder-manual + Codex ADB diagnostic are **not** P1 evidence) | `reports/W0/logs/M3/Haier_MatrixTV_CE_28848eb/FOUNDER_REPORT.md` (founder-manual, Locked) · `reports/W0/logs/M3/Haier_MatrixTV_CE_356c527/p1/DIAGNOSTIC_REPORT.md` + `reports/W0/P1_DIAGNOSTIC_LEAD_REVIEW.md` (Codex ADB diagnostic, not P1 evidence) · `reports/W0/logs/M3/FOUNDER_MANUAL_2026-11-30.md` (history only) |
 | d3ward baseline — BrowseHere | P2 | Haier MatrixTV CE | — | **NOT TESTED** (d3ward archived / BLOCKED — see `protocols.md` P2) | — |
 | d3ward baseline — TV Bro | P2 | Haier MatrixTV CE | — | **NOT TESTED** (d3ward archived / BLOCKED — see `protocols.md` P2) | — |
 | Ad-block control — plain-WebView (Turtlecute) | P2 | Haier MatrixTV CE `28848eb` | 1 (×3 runs) | **16% / 9% / 11%** (median 11 %), blocklist OFF, harness = plain WebView. Not a d3ward score; control only. | `reports/W0/logs/M3/Haier_MatrixTV_CE_28848eb/FOUNDER_REPORT.md` (P2 plain-WebView control) |
@@ -75,7 +75,7 @@
 |---|---|---|---|
 | Vega 2.0 (Oct 2026) + VPKG release tracks | ☐ | | |
 | Downloader v2.0.2 (Mar 2026) browser de-registration | ☐ | | |
-| target API 36 (31 Aug 2026) + TV ≥34 | ☐ | | |
+| target API 36 (31 Aug 2026) + TV ≥34 | ☑ | mobile 36, TV ≥34 (new) / ≥33 (existing); extension to 1 Nov 2026 | **PASS (desk: official policy page)** — `reports/project-audit/MARKET_POLICY_AUDIT.md` (L22, G9, L255) |
 
 **Duplicate/garbled references cleanup:** ☐ R2 duplicate hata diya · ☐ `hl=en-GB_` fix · ☐ secondary → official mapping `procurement-and-sources.md` me complete.
 

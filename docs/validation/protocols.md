@@ -99,7 +99,7 @@
 
 ## P10 — FGS declaration video script (A-31, FR-16/FR-31) — per policy-D3 C-9
 Play Console FGS declaration me demo video maanga jata hai [S3b]. Script (C-9: **no PiP step**; FR-31 = **file downloads only**, refuse streams):
-1. **`dataSync` download (only if the API 31–33 fallback ships; required in practice):** user opens a test page they control → selects a file link → download-confirm dialog → OK → in-app progress → Home → reopens app → progress resumed → completion. Then `adb shell device_config put activity_manager data_sync_fgs_timeout_duration <ms>` se graceful stop dikhayein ("paused, tap to resume"). **No streaming-site or video-player download** (FR-31 refuses `.m3u8`/`.mpd`/`blob:`).
+1. **`dataSync` download (only if the API 26–33 fallback ships; required in practice; minSdk 26):** user opens a test page they control → selects a file link → download-confirm dialog → OK → in-app progress → Home → reopens app → progress resumed → completion. Then `adb shell device_config put activity_manager data_sync_fgs_timeout_duration <ms>` se graceful stop dikhayein ("paused, tap to resume"). **No streaming-site or video-player download** (FR-31 refuses `.m3u8`/`.mpd`/`blob:`).
 2. **UIDT (API 34+, no declaration found — UNVERIFIED):** same file-download flow as internal evidence for "user-initiated / network transfer / stops when done" (policy-D3 D-14/D-16).
 3. **`mediaPlayback` (only if FR-16 ships):** user starts **audio** playback on a page → Home → **Now Playing card** appears → D-pad pause/play → returns. Then show **video pauses** when leaving the app. **No PiP step.**
 4. Har FGS type ke liye form text: description, deferred impact, interrupted impact (user language me).
