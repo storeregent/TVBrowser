@@ -132,7 +132,7 @@
 | FR-36 | Voice search `RecognizerIntent` — **P1, `gms` only**; hidden in `nogms` | P1 | v1.1 | No crash on Fire TV | E Q15 |
 | FR-37 | Local Home: Compose speed dial or `WebViewAssetLoader`; no remote `browserZip.zip`. **Neutral default (P-C5):** no piracy, IPTV, "TV sites" or brand presets and **no bundled third-party favicons**; first run = search box + "Add site", or letter tiles. Store screenshots use our own demo pages. Saved tiles persist with FR-29 (see §9.2 T-2) | P0 | W1–2 (Home) + W5–7 (saved tiles) | **Airplane mode + first run:** the user sees Home with the search box and no error, and the app makes 0 network calls (NFR-11). No third-party brand appears on Home | E Q14/17, Review §2, policy-D3 C-5 |
 | FR-38 | Customisation: engine picker, OLED theme, cursor size/colour/speed, wallpaper, speed-dial grid | P1 | v1.1 | All settings reachable with the D-pad | C#19 |
-| FR-39 | Phone web-remote (local WebSocket + QR + PWA): live keyboard/trackpad/send link/media. **No FGS — the server is bound only while the app is in the foreground**; opt-in, no cloud. Parity feature (TV Bro facts under review, §9 AU-C22) | P1 | v1.1 | 30-min Doze test; form text typed on the phone appears on the TV | C#2,#16,#26 |
+| FR-39 | Phone web-remote (local WebSocket + QR + PWA): live keyboard/trackpad/send link/media. **No FGS — the server is bound only while the app is in the foreground**; opt-in, no cloud. TV Bro has no separate companion app and sends only text/links/files (A-30 §2 C22-b, §3): send-link is parity; the LAN-only live keyboard/trackpad/media control is still different (A-30 §3) | P1 | v1.1 | 30-min Doze test; form text typed on the phone appears on the TV | C#2,#16,#26 |
 | FR-40 | Cloud sync — `gms` only, opt-in | P2 | v2 | Privacy disclosure shown | C#26 |
 
 ### 1.6 Browser basics
@@ -284,7 +284,7 @@ Process death (W5–7) follows case 4 with the Room copy.
 | D-08 (revised) | `nogms` from day one; **Google TV + AOSP primary. Fire OS: sideload-only in v1, no Amazon Appstore case; Vega not supported** (FD-2) | Revisit after v1 |
 | D-09 | `configChanges` lock as a workaround; durability from FR-13 + FR-43. Kept **defensive** because A-01 is UNVERIFIED (W-2) | Logged physical P1 before the closed test |
 | **D-10 (revised)** | **Media3 bundled in both flavors.** DFM/SplitCompat/two packaging paths save only 2–4 MB for much more complexity [S28] | — (unchanged) |
-| D-11 (revised) | **minSdk 26, targetSdk 36, compileSdk 37 (FD-5).** minSdk 26 because `onRenderProcessGone`, `setSafeBrowsingEnabled` and renderer priority are API 26+. The v1.2 claim "TV Bro minAPI 26" is disputed (audit says 24 except the Gecko build) and is corrected by the A-30 teardown (§9 AU-C22) | FD-5 |
+| D-11 (revised) | **minSdk 26, targetSdk 36, compileSdk 37 (FD-5).** minSdk 26 because `onRenderProcessGone`, `setSafeBrowsingEnabled` and renderer priority are API 26+. TV Bro v3.1.1: minSdk 24 (GeckoView build 26), targetSdk 37 (`docs/research/A30-teardown.md` T1/T2). This replaces the v1.2 claim "TV Bro minAPI 26" (AU-C22) | FD-5 |
 | **D-12** | Google sign-in unsupported + honest message, for **every** `accounts.google.com` sign-in (FD-8); UA for layout only | [S16][S17][S18], policy-D3 D-01/D-02 |
 | **D-13 (decided)** | **Safe Browsing ON in `gms` (disclosed), OFF in `nogms`, `MetricsOptOut=true` in both; per-WebView setting from `WebViewFactory`** (FD-6). (v1.2 cross-references to "D-6" mean this decision, AU-C36) | FD-6 |
 | **D-14 (new)** | Back only through `OnBackPressedDispatcher`; no opt-out from predictive back (FD-7) | [AD7][AD8] |
@@ -470,7 +470,8 @@ These are recorded, not solved (change list §F). Only AU-C27 is decided in this
 | AU-C16 / C-17 / C-38 | One memory metric (host + renderer by PID, PMF) and device qualifier; align NFR-01 with Play TV-ME (≤280 MB on 1 GB). "0 kills" = "0 app-process exits" (definition already applied in NFR-06) | W5 | Tech + QA | NFR-01, NFR-06, FR-11 |
 | AU-C25 | JS-bridge rule (own origin only) vs features that need page→app events (focus ring FR-03, gesture timing FR-45) | W3 | Tech | §5, FR-03, FR-45 |
 | **AU-C27** | FR-33 desktop-UA phase (v1.2: W2 + W6 vs roadmap W5–7) | **DECIDED in v1.3: W5–7**, with the FR-56 re-test on every default-UA change (X-10) | Tech | FR-33, FR-56 |
-| AU-C22 / A-30 | TV Bro facts outdated (minAPI, companion, DoH/PIN version, `onRenderProcessGone`). Fixed from the A-30 teardown | W3 | Research | D-11, FR-39 |
+| AU-C22 / A-30 | TV Bro facts outdated (minAPI, companion, DoH/PIN version, `onRenderProcessGone`) | **Resolved by A-30** (see `docs/research/A30-teardown.md` §2) | Research | D-11, FR-39 |
+| Differentiation focus (A-30 §3) | Desk count from A-30 §3: fewer than 3 differentiators are verified as different on public evidence. Clearly different: #4 zero telemetry + minimal permissions in writing (vs TV Bro) and the FR-39 LAN-only live remote (P1). Conditional / UNVERIFIED: #1 measured cursor, #2 measured RAM budget with tabs, #6 `nogms` on both stores. Already done by TV Bro / mrowser: #3 native HLS player, #5 per-site profiles + honest ad-block copy. Which differentiators v1 focuses on. Does not reopen D-1 | W3 | Founder | §6 traceability, FR-02/03, NFR-01, FR-39 |
 | AU-C23 | "Play allows ad-block browsers" rests on a 2016 source. Replace with current policy text or mark UNVERIFIED (PRD claim; no TECH_SPEC text depends on it) | W8 | Research | PRD only |
 | AU-C24 | A-16 → W5 (FR-11), A-33 → W3–4 (FR-41 baseline). Phases assigned in FR-11 / FR-41 | Assigned now | Product | FR-11, FR-41 |
 | AU-C29 | P1 conflates the BrowseHere reproduction with our FR-14 pass; split P1 and define "video drop" | Before the closed test | QA | FR-14 |
@@ -519,11 +520,11 @@ These follow from applying X-2 / W-5 literally and are flagged rather than decid
 ### 10.2 Policy and store (P-C12)
 
 Full list: `docs/research/procurement-and-sources.md` and `docs/research/policy-D3.md` §0.
-[S1] Play target API · [S2] closed testing · **[S3] Play Developer Program Policy, consolidated, effective 2026-10-29: https://support.google.com/googleplay/android-developer/answer/18265346** (the old `answer/17517561` link redirects here); IP policy section: https://support.google.com/googleplay/android-developer/answer/9888072 · [S3a] Android vitals · [S3b] FGS declaration · [S4–S6] TV form factor + quality + assets · [S16–S18] Google Identity embedded-WebView policy · [S21] StevenBlack README · [S22] AdGuard (YouTube ads) · [S23] `WebViewClient.onRenderProcessGone` · [S24][S25] ServiceWorkerController/Compat · [S26][S27] FGS changes/timeouts, user-initiated data transfer · [S28] Play Feature Delivery (why it is avoided) · [S29] TV Bro GitHub (facts under review, AU-C22) · [S30] Play photo/video permissions · [S31] Chromium Safe Browsing README · **Amazon device filtering (moved): https://developer.amazon.com/docs/app-submission/device-filtering-and-compatibility** · policy-D3 D-01…D-15 (OAuth, TV quality TV-WB/TV-NP/TV-IE/TV-ME/TV-G6, multitasking, memory, Play metadata/IP/device abuse).
+[S1] Play target API · [S2] closed testing · **[S3] Play Developer Program Policy, consolidated, effective 2026-10-29: https://support.google.com/googleplay/android-developer/answer/18265346** (the old `answer/17517561` link redirects here); IP policy section: https://support.google.com/googleplay/android-developer/answer/9888072 · [S3a] Android vitals · [S3b] FGS declaration · [S4–S6] TV form factor + quality + assets · [S16–S18] Google Identity embedded-WebView policy · [S21] StevenBlack README · [S22] AdGuard (YouTube ads) · [S23] `WebViewClient.onRenderProcessGone` · [S24][S25] ServiceWorkerController/Compat · [S26][S27] FGS changes/timeouts, user-initiated data transfer · [S28] Play Feature Delivery (why it is avoided) · [S29] TV Bro GitHub (current facts: `docs/research/A30-teardown.md`, v3.1.1) · [S30] Play photo/video permissions · [S31] Chromium Safe Browsing README · **Amazon device filtering (moved): https://developer.amazon.com/docs/app-submission/device-filtering-and-compatibility** · policy-D3 D-01…D-15 (OAuth, TV quality TV-WB/TV-NP/TV-IE/TV-ME/TV-G6, multitasking, memory, Play metadata/IP/device abuse).
 
 ### 10.3 Repo inputs
 
-`reports/W1/V1_3_CHANGE_LIST.md` · `reports/W1/W1_START_PLAN.md` v2 · `reports/W0/W0_TECHNICAL_FINAL_REPORT.md` · `reports/W0/D3_LEAD_MEMO.md` · `reports/W0/D1_DEFERRAL_RECORD.md` · `reports/expert-review/W1_PLAN_REVIEW.md` · `reports/expert-review/LEAD_TRIAGE_e1467ad.md` · `reports/project-audit/PROJECT_AUDIT.md` §4 · `reports/project-audit/FOUNDER_DECISIONS.md` · `prototype/w0-harness/README.md` (reference only) · `docs/history/CHANGELOG_v1.2.md` (v1.2 history).
+`reports/W1/V1_3_CHANGE_LIST.md` · `reports/W1/W1_START_PLAN.md` v2 · `reports/W0/W0_TECHNICAL_FINAL_REPORT.md` · `reports/W0/D3_LEAD_MEMO.md` · `reports/W0/D1_DEFERRAL_RECORD.md` · `reports/expert-review/W1_PLAN_REVIEW.md` · `reports/expert-review/LEAD_TRIAGE_e1467ad.md` · `reports/project-audit/PROJECT_AUDIT.md` §4 · `reports/project-audit/FOUNDER_DECISIONS.md` · `prototype/w0-harness/README.md` (reference only) · `docs/research/A30-teardown.md` (A-30, PR #48) · `docs/history/CHANGELOG_v1.2.md` (v1.2 history).
 
 ---
 
@@ -597,7 +598,8 @@ One line per change-list row. "Applied" names where; "Not applied" gives the rea
 - AU-C16 / C-17 / C-38 — Recorded in §9.1 (W5); NFR-01 marked "decide by W5"; "0 app-process exits" definition applied in NFR-06.
 - AU-C25 — Recorded in §9.1 (W3).
 - AU-C27 — **Decided: FR-33 = W5–7** with the X-10 FR-56 re-test.
-- AU-C22 / A-30 — Recorded in §9.1 (W3); D-11 marks the TV Bro claim as disputed.
+- AU-C22 / A-30 — Resolved by A-30 (`docs/research/A30-teardown.md` §2): D-11 updated (TV Bro v3.1.1 minSdk 24, GeckoView build 26, targetSdk 37; T1/T2); FR-39 and [S29] pointers updated; §9.1 row marked resolved.
+- Differentiation focus (A-30 §3) — Added to §9.1 as a founder item, W3 (Lead review on PR #49; same row as PRD #47).
 - AU-C23 — Recorded in §9.1 (W8); no TECH_SPEC text depends on it.
 - AU-C24 — Applied: A-16 → W5 (FR-11), A-33 → W3–4 (FR-41).
 - AU-C29 — Recorded in §9.1 (before the closed test); FR-14 points to it.
