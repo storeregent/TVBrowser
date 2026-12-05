@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Owner | Expert Agent (brief: `reports/W1/briefs/EXPERT_AGENT_BRIEF.md`, Task A) |
-| Base | `main` at `517b887` |
+| Base | `main` at `517b887`; rebased on `main` `3a74756` (after #46, #51, #53) |
 | Rule | AGENTS.md §7 Language rule: every tracked text file is English. Translation only, no content changes |
 | Tool | `python3 tools/repo/check_language.py` (exceptions: `tools/repo/language_exceptions.txt`) |
 | Scope | 593 tracked files, of which 446 are text files the tool scans. Images, video and other binaries are out of scope |
@@ -68,21 +68,26 @@ Source of truth: `tools/repo/language_exceptions.txt`. Hits below are from `chec
 | `reports/W0/logs/*.xml` | 7 lines in 7 files (`M2/Haier_MatrixTV_CE_254b46d/*.xml`) | Raw uiautomator dumps; must stay byte-exact. The Arabic-script text is Wikipedia's own language menu | exception |
 | `reports/W0/logs/*.txt`, `*.jsonl`, `*.json`, `*.csv` | 0 | Raw device/tool evidence; must stay byte-exact | exception |
 | `AGENTS.md` | 0 | Lead-owned | exception |
-| `reports/W1/*` | 1 (`reports/W1/W1_START_PLAN.md` L6) | Lead-owned; includes `reports/W1/briefs/EXPERT_AGENT_BRIEF.md` (open PR #51). The W1_START_PLAN quote is reported as a finding for the Lead | exception |
+| `reports/W1/*` | 1 (`reports/W1/W1_START_PLAN.md` L6) | Lead-owned; includes `reports/W1/briefs/EXPERT_AGENT_BRIEF.md` (merged via PR #51). The W1_START_PLAN quote is reported as a finding for the Lead | exception |
 | `tools/repo/check_language.py` | 28 | The checker's own Roman Urdu word lists | exception |
 
-## 4. Deferred (files in open PRs)
+## 4. Formerly deferred files (re-checked after their PRs merged)
 
-Not edited in this PR. Re-check each one after its PR merges with
-`python3 tools/repo/check_language.py --no-exceptions <file>` and report leftovers as findings. Then remove its line from `language_exceptions.txt`.
+These were in open PRs during Task A and were not edited by this PR. After PR #46, #51 and #53 merged, the branch was rebased on `main` `3a74756`, their lines were removed from `language_exceptions.txt`, and they were re-checked.
 
-| File | Open PR | Hits now | Done |
-|---|---|---|---|
-| `docs/validation/protocols.md` | #46 | 13 | deferred |
-| `docs/validation/validation-results.md` | #46 | 6 | deferred |
-| `docs/product/PRD_v1.3.md` | #47 | 0 (file not on `main` yet) | deferred |
-| `docs/product/TV_UI_BASELINE.md` | #47 | 0 (file not on `main` yet) | deferred |
-| `reports/W1/briefs/EXPERT_AGENT_BRIEF.md` | #51 | 0 | deferred (also Lead-owned) |
+| File | Merged via | Tool (`--no-exceptions`) | Manual word-list pass | Done |
+|---|---|---|---|---|
+| `docs/validation/protocols.md` | #46 | 0 | **3 lines** (L19, L74, L80), reported as finding F-7, not edited | re-checked |
+| `docs/validation/validation-results.md` | #46 | 0 | 0 | re-checked |
+| `docs/product/PRD_v1.3.md` | #53 (replaces #47) | 0 | 0 | re-checked |
+| `docs/product/TV_UI_BASELINE.md` | #53 (replaces #47) | 0 | 0 | re-checked |
+| `docs/technical/TECH_SPEC_v1.3.md` | #49 | 0 | 0 | re-checked |
+| `reports/W1/briefs/EXPERT_AGENT_BRIEF.md` | #51 | 0 | not run (Lead-owned, `reports/W1/*` exception) | re-checked |
+
+F-7 leftovers in `docs/validation/protocols.md` (single Roman Urdu words inside English sentences; the tool does not flag these by design):
+- L19: quotes FR-21 v1.2 as *"ek hi benchmark = d3ward AdBlock Test (%), KPI ≥70%"* (the translated v1.2 wording is "A single benchmark = d3ward AdBlock Test (%)").
+- L74: "OS/WebView calls alag note." ("alag" = separate).
+- L80: "median ≥30% kam is baseline se." (= "median ≥30% lower than this baseline").
 
 ## 5. All other tracked text files
 

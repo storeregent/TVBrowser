@@ -13,11 +13,5 @@ reports/W0/logs/*.csv      # raw measurement tables
 AGENTS.md                  # Lead-owned; already English
 reports/W1/*               # Lead-owned W1 plan and briefs (W1_START_PLAN.md L6 holds one Roman Urdu quote; reported as a finding)
 
-# --- Files owned by open PRs at the time of Task A (re-check after merge) ---
-docs/validation/protocols.md            # open PR #46
-docs/validation/validation-results.md   # open PR #46
-docs/product/PRD_v1.3.md                # open PR #47
-docs/product/TV_UI_BASELINE.md          # open PR #47
-
 # --- The checker itself ---
 tools/repo/check_language.py            # holds the Roman Urdu word lists it searches for
