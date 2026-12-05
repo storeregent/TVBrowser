@@ -84,6 +84,9 @@ jobs:
           ./gradlew --console=plain --continue ciFast 2>&1 | tee build/ci-logs/ciFast.log
           echo "CIFAST_SECONDS=$(( $(date +%s) - start ))" >> "$GITHUB_ENV"
 
+      - name: Publish the check and fail-first results
+        run: config/ci/annotate_check_results.sh build/ci-logs/ciFast.log
+
       - name: Annotate the ciFast failure
         if: failure()
         run: config/ci/annotate_gradle_log.sh build/ci-logs/ciFast.log ciFast

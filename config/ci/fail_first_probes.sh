@@ -19,7 +19,7 @@ probe() {
     return
   fi
   if grep -Eq -- "$pattern" "$log" || { [ -n "$extra" ] && [ -f "$extra" ] && grep -Eq -- "$pattern" "$extra"; }; then
-    echo "PASS fail-first probe '$name': $task failed as expected ($pattern)"
+    echo "::notice title=fail-first probe $name::PASS - $task failed as expected ($pattern)"
   else
     echo "::error::fail-first probe '$name' failed for another reason; log tail:"
     tail -n 40 "$log"
