@@ -1,0 +1,31 @@
+# Repository attributes. Owner: Expert Agent, Task C (reports/repo-hygiene/REPO_HYGIENE_PLAN.md).
+#
+# This file ONLY sets `export-ignore`. It affects `git archive` (tools/repo/export.sh) and
+# nothing else: no line-ending, diff or merge settings, so checkouts and raw evidence stay
+# byte-exact. Change it only with the Lead's approval; the founder decides what is exported.
+#
+# Exported (not listed here): the product build (root Gradle files, gradle/, gradlew,
+# gradlew.bat, build-logic/, config/, app/, core/, engine/, feature/, .editorconfig),
+# README.md, .gitignore, this file, and the current product docs listed in the plan
+# (docs/product/PRD_v1.3.md, docs/product/TV_UI_BASELINE.md,
+# docs/technical/TECH_SPEC_v1.3.md, docs/technical/ENGINEERING_STANDARDS.md).
+#
+# Patterns start with "/" so they match only at the repository root.
+
+# Agent process and CI (GitHub-only; not needed to build or run the app)
+/AGENTS.md          export-ignore
+/.github            export-ignore
+/tools              export-ignore
+/tests              export-ignore
+
+# History and evidence (keep in the repo, do not export)
+/reports            export-ignore
+/docs/history       export-ignore
+/docs/research      export-ignore
+/docs/validation    export-ignore
+/docs/product/PRD_v1.2.md          export-ignore
+/docs/technical/TECH_SPEC_v1.2.md  export-ignore
+
+# Prototype and reference (do not export)
+/prototype          export-ignore
+/reference          export-ignore

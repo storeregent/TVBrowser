@@ -1,0 +1,10 @@
+# Allow-list for tools/repo/check_files.py (run by .github/workflows/repo-hygiene.yml).
+# One path (or fnmatch glob; `*` also matches `/`) per line, with the reason after "#".
+# A listed path is exempt from every rule: build output, keystore and binary > 1 MiB.
+# Adding a line needs the Lead's approval in the PR (AGENTS.md §7; Engineering Standards ES-9.6).
+
+# FD-10: the committed, non-secret debug keystore (W1.1 brief §4.6). Path from the W1.1 brief.
+app/signing/debug.keystore
+
+# Frozen W0 harness fixture (1,058,068 bytes), device-tested build 356c527; never exported.
+prototype/w0-harness/harness/src/main/assets/m27/test-pattern.mp4

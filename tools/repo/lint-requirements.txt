@@ -1,0 +1,14 @@
+# CI-only lint tools for tools/repo/ (TECH_SPEC v1.3 §3.3 rule 7 and P-8; approved 2026-12-05).
+# Installed by .github/workflows/repo-hygiene.yml with `pip install --require-hashes`.
+# Not shipped and not linked into the app. Hashes from https://pypi.org (wheel for
+# manylinux x86_64 + sdist). To update: change the version and both hashes in one PR.
+#
+# ruff 0.17.6 · MIT
+ruff==0.17.6 \
+    --hash=sha256:aa3b08254a732acba246891089a152c47c5733dc36b8ecb76ce8602f8326e5e4 \
+    --hash=sha256:2b04276561331300325040bdca21460770029ec574d4c479099e39e8ad1ed43c
+# shellcheck-py 0.11.0.1 · MIT wrapper; its wheel bundles the ShellCheck 0.11.0
+# binary (GPL-3.0, used as a CI tool only)
+shellcheck-py==0.11.0.1 \
+    --hash=sha256:1b274df81de5b000ff78db433e7328b87e52e3c38481c60f8e488c3095beef05 \
+    --hash=sha256:5c620c88901e8f1d3be5934b31ea99e3310065e1245253741eafd0a275c8c9cc
