@@ -22,6 +22,7 @@ probe() {
   else
     echo "::error::fail-first probe '$name' failed for another reason; log tail:"
     tail -n 40 "$log"
+    config/ci/annotate_gradle_log.sh "$log" "probe $name"
     status=1
   fi
 }

@@ -77,11 +77,20 @@ jobs:
 
       - name: ciFast (APKs, unit tests, static analysis, checks and fail-first proofs)
         run: |
+          set -o pipefail
+          mkdir -p build/ci-logs
           start=$(date +%s)
-          ./gradlew --console=plain ciFast
+          # --continue: one run reports every failing check, not only the first one.
+          ./gradlew --console=plain --continue ciFast 2>&1 | tee build/ci-logs/ciFast.log
           echo "CIFAST_SECONDS=$(( $(date +%s) - start ))" >> "$GITHUB_ENV"
 
+      - name: Annotate the ciFast failure
+        if: failure()
+        run: config/ci/annotate_gradle_log.sh build/ci-logs/ciFast.log ciFast
+
       - name: Fail-first probes (Lint HardcodedText, Kotlin allWarningsAsErrors)
+        # Also after a ciFast failure, so one run shows the state of every check.
+        if: ${{ !cancelled() }}
         run: |
           start=$(date +%s)
           config/ci/fail_first_probes.sh
@@ -140,6 +149,7 @@ jobs:
           path: |
             build/reports/
             build/fail-first-probes/
+            build/ci-logs/
             */build/reports/
             */*/build/reports/
             */*/build/test-results/
