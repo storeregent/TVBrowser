@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fail-first fixture for checkPermissionAllowlist: CAMERA and the declared permission are not on the
+     allow-list, so the check must report exactly these two entries. Never part of a build. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.tvbrowse.fixture">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <permission
+        android:name="dev.tvbrowse.fixture.EXTRA"
+        android:protectionLevel="signature" />
+    <uses-feature
+        android:name="android.hardware.touchscreen"
+        android:required="false" />
+</manifest>

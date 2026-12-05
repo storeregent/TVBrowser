@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Android Lint configuration (P-1, ES-1.3, FR-53). The build-logic sets warningsAsErrors and abortOnError,
+  so every remaining warning fails the build. Only the issues below are changed, each with its reason.
+-->
+<lint>
+    <!-- FR-53: user-visible text comes from string resources only. -->
+    <issue id="HardcodedText" severity="error" />
+
+    <!-- targetSdk 36 is fixed by FD-5 although API 37 exists; changing it is a founder decision. -->
+    <issue id="OldTargetApi" severity="ignore" />
+
+    <!-- Versions are pinned in gradle/libs.versions.toml (ES-7.1) and changed only in reviewed upgrade PRs.
+         These checks depend on the remote Maven index, so the same commit could pass today and fail tomorrow. -->
+    <issue id="GradleDependency" severity="ignore" />
+    <issue id="NewerVersionAvailable" severity="ignore" />
+    <issue id="AndroidGradlePluginVersion" severity="ignore" />
+</lint>

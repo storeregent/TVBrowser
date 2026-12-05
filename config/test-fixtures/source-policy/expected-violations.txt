@@ -1,0 +1,14 @@
+# ruleId@path, relative to config/test-fixtures/source-policy. One line per rule hit the fixtures must produce.
+webkit-outside-engine-webview@feature/browser/src/test/kotlin/fixture/WebkitLeak.kt
+feature-depends-on-engine-webview@feature/browser/build.gradle.kts
+webkit-dependency-outside-engine-webview@feature/browser/build.gradle.kts
+literal-dependency-version@feature/browser/build.gradle.kts
+add-javascript-interface@app/src/main/kotlin/fixture/P9Violations.kt
+keycode-back@app/src/main/kotlin/fixture/P9Violations.kt
+on-back-pressed-override@app/src/main/kotlin/fixture/P9Violations.kt
+global-scope@app/src/main/kotlin/fixture/P9Violations.kt
+run-blocking@app/src/main/kotlin/fixture/P9Violations.kt
+thread-sleep@app/src/main/kotlin/fixture/P9Violations.kt
+hidden-api-reflection@app/src/main/kotlin/fixture/P9Violations.kt
+webview-timers-outside-owner@app/src/main/kotlin/fixture/P9Violations.kt
+android-log-outside-logger@app/src/main/kotlin/fixture/P9Violations.kt

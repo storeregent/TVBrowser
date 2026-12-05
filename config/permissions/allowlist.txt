@@ -1,0 +1,16 @@
+# NFR-10 permission allow-list: the W1.1 subset of TECH_SPEC §4.1.
+# CI compares the merged manifest of every flavor x build type with this file (checkPermissionAllowlist).
+# Anything in a merged manifest that is not listed here fails the build.
+#
+# Format, one entry per line:
+#   android.permission.X  for <uses-permission> and <uses-permission-sdk-23>
+#   feature:X             for <uses-feature>
+#   declares:X            for a <permission> the app itself defines
+# A permission enters this file only in the PR of the feature that needs it, with Lead approval.
+
+android.permission.INTERNET
+android.permission.ACCESS_NETWORK_STATE
+
+# TV form factor
+feature:android.hardware.touchscreen
+feature:android.software.leanback
