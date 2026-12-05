@@ -25,11 +25,15 @@ for report in build/reports/detekt/detekt.txt build/reports/detekt/fail-first.tx
 done
 [ -n "$results" ] || { echo "::warning::no check result lines found in $log"; exit 0; }
 
-# GitHub caps one annotation at about 64 KB and one step at 10 notices: send chunks of up to 60 lines.
+# GitHub truncates an annotation message at about 4 KB: send chunks of at most 3000 characters.
 chunk=0
 while IFS= read -r -d '' part; do
   chunk=$((chunk + 1))
   text="${part//'%'/'%25'}"
   text="${text//$'\n'/'%0A'}"
   echo "::notice title=ciFast check results (part $chunk)::$text"
-done < <(printf '%s\n' "$results" | awk 'NR % 60 == 1 && NR > 1 { printf "%c", 0 } { print } END { printf "%c", 0 }')
+done < <(printf '%s\n' "$results" | awk '
+  size + length($0) > 3000 && size > 0 { printf "%c", 0; size = 0 }
+  { print; size += length($0) + 1 }
+  END { printf "%c", 0 }
+')
