@@ -14,6 +14,7 @@ probe() {
   local log="$out_dir/$name.log"
   if ./gradlew --console=plain -Ptvbrowse.failFirstProbes=true "$task" >"$log" 2>&1; then
     echo "::error::fail-first probe '$name' is broken: $task passed"
+    grep -E '^w: ' "$log" | head -n 20 || true
     status=1
     return
   fi

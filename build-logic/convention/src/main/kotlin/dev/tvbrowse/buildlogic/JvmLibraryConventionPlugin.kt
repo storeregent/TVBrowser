@@ -46,7 +46,8 @@ class JvmLibraryConventionPlugin : Plugin<Project> {
         tasks.register("coverageGate", CoverageGateTask::class.java) {
             group = "verification"
             description = "Fails when line or branch coverage is below the P-2 thresholds."
-            reports.from(report.flatMap { it.reports.xml.outputLocation })
+            // The task outputs (XML report and HTML directory) carry the task dependency; the gate reads the XML.
+            reports.from(report)
             mode.set(CoverageMode.ENFORCE)
         }
         tasks.register("coverageGateFailFirstProof", CoverageGateTask::class.java) {
