@@ -59,32 +59,32 @@ Merge pull requests or push directly to main.
 Claim work is complete without evidence.
 4. Current Project Stage
 
-The project is currently in W0 validation.
+The project is in W1 (production development). W0 is closed (2026-12-04). The founder approved D-4 on 2026-12-05: PRD v1.3 and TECH_SPEC v1.3 are the binding specification, and the v1.2 documents are history.
 
-W1 production development is blocked until the required W0 validation gates are completed and approved by the founder.
+W1 runs as milestones W1.1 (skeleton), W1.2 (engine) and W1.3 (Shell UI), then the W2 gate (`reports/W1/W1_START_PLAN.md` v2). Each milestone starts only with a Lead brief, and the founder checks it before the next milestone starts.
 
-The current initial assignment is PROJECT AUDIT ONLY.
+Production code lives in `app/` and the modules of TECH_SPEC v1.3 §3.2. The W0 harness in `prototype/` is frozen reference code. Do not copy it without a rewrite and tests.
 
-Do not start production coding unless explicitly authorized.
-
-A limited technical validation prototype is permitted only when assigned and must remain isolated from production implementation.
+Demand validation (D-1) remains DEFERRED. See `reports/W0/D1_DEFERRAL_RECORD.md` for the re-entry triggers.
 
 5. Technical Direction
 
-Follow the approved TECH_SPEC.
+Follow the binding TECH_SPEC (`docs/technical/TECH_SPEC_v1.3.md`) and PRD (`docs/product/PRD_v1.3.md`). The UI follows `docs/product/TV_UI_BASELINE.md`. Engineering rules for every W1+ PR are in `docs/technical/ENGINEERING_STANDARDS.md` once the founder approves it.
 
 Current approved direction includes:
 
 Kotlin
 Jetpack Compose
-Android System WebView
+Android System WebView, used only inside `:engine:webview`
 Android TV / D-pad-first navigation
-Browser engine abstraction
-Room and DataStore where specified
+Browser engine abstraction (`:core:engine`)
+W1–2: one live WebView with an in-memory tab model; Room and DataStore from W5–7
 Maximum two live WebViews
-Tab lifecycle and restoration
+One owner each for the WebView lifecycle, the tab model and remote input (TECH_SPEC §3.4)
 Renderer crash recovery
+Back through `OnBackPressedDispatcher` only
 TV remote and virtual cursor support
+minSdk 26, targetSdk 36, compileSdk 37; flavors `gms` and `nogms`
 
 Do not introduce a new framework, paid API, SDK, service or major dependency without approval.
 

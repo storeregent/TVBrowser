@@ -31,6 +31,7 @@ Maintained by the Lead Orchestrator. Each entry records **what the founder decid
 | — | **English only:** every repo file in English (docs, code, comments, commits, PRs); the repo stays clean and export-ready; one Expert Agent translates the repo, reviews the code deeply and prepares export hygiene | 2026-12-04 | Founder chat | `AGENTS.md` §7 (PR #50), `reports/W1/briefs/EXPERT_AGENT_BRIEF.md` |
 | — | **One Expert Agent does Task A → B → C in one session**, one PR per task, a new branch after each merge | 2026-12-04 | Founder chat | PR #51 |
 | — | **Product agent replaced** after it stopped; the new agent took over PR #47 as PR #53 and stays the Product agent | 2026-12-04 | Founder chat | PR #53 (supersedes #47, closed) |
+| D-4 | **D-4 approved:** PRD v1.3 + TECH_SPEC v1.3 are binding (v1.2 = history), including the scope moves T-1…T-5 and the module layout. W1 Step 1 may start after the mock and the W1.1 brief | 2026-12-05 | Founder chat ("D-4 Approved") | `reports/W1/D4_APPROVAL_SUMMARY.md` |
 
 > **Date correction (Lead, 2026-12-05):** the rows above for F-18…F-31, FD-12 and the Step 0 authorisation were first written as 2026-12-05. That date was a Lead error. GitHub timestamps show that PR #45, which recorded these decisions, was created on 2026-12-04 at 16:29 UTC. The decisions were therefore made on 2026-12-04. The same correction was applied in `reports/W1/`, PRD v1.3, TECH_SPEC v1.3 and `validation-results.md`.
 
