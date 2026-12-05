@@ -1,7 +1,7 @@
 # TECH SPEC — Next-Gen Android TV Browser (Engineering)
 
-**Version:** 1.3 (W1-start edition) · **Inputs dated:** up to 2026-12-04 (`reports/W1/V1_3_CHANGE_LIST.md`) · **Companion:** `docs/product/PRD_v1.3.md` (Product, Step 0.3), `docs/validation/W0_Validation_Plan_v1.2.md`, `docs/validation/protocols.md`
-**Base:** copy of `docs/technical/TECH_SPEC_v1.2.md` (v1.2 is not edited). **Binding rule (F-02, AU-C01):** this file is a **DRAFT for founder approval D-4**. After D-4, v1.3 is the binding spec and v1.2 is history. Open questions live **only** in §9 "Open items with deadline". Everything else is written as decided.
+**Version:** 1.3.1 (amendment of 1.3, 2026-12-05: Engineering Standards proposals P-1…P-12 and FD-13; see §11 "v1.3 → v1.3.1") · **Inputs dated:** up to 2026-12-04 for v1.3, 2026-12-05 for v1.3.1 (`reports/W1/V1_3_CHANGE_LIST.md`) · **Companion:** `docs/product/PRD_v1.3.md` (Product, Step 0.3), `docs/validation/W0_Validation_Plan_v1.2.md`, `docs/validation/protocols.md`
+**Base:** copy of `docs/technical/TECH_SPEC_v1.2.md` (v1.2 is not edited). **Binding rule (F-02, AU-C01):** this file was a **DRAFT for founder approval D-4**; **D-4 was approved on 2026-12-05** (`reports/project-audit/FOUNDER_DECISIONS.md`), so v1.3 is the binding spec and v1.2 is history. **Engineering Standards** (`docs/technical/ENGINEERING_STANDARDS.md`, binding for every W1+ PR) add checks on top of this file; this file wins on conflict. Open questions live **only** in §9 "Open items with deadline". Everything else is written as decided.
 **Legend (canonical):** `P0 = v1 (W1–W16)` · `P1 = v1.1 (after RC)` · `P2 = v2/explore`. Every FR has a `Phase` column. **P0 = 36 FR** (v1.2 had 35; +FR-14b new in v1.3; FR-42 is "reserved" and not counted).
 
 ### Status lines
@@ -24,12 +24,14 @@
 | FD-4 (F-D4) | FR-16 not in v1 (P1 / v1.1). No `FOREGROUND_SERVICE_MEDIA_PLAYBACK` in the v1 manifest. §4 is split into v1 / v1.1 (AU-C18) | FR-16, §4 | 2026-12-03 |
 | FD-5 (F-18, F-22) | **minSdk 26, targetSdk 36, compileSdk 37.** compileSdk ≠ targetSdk is allowed. compileSdk 36 held back Compose BOM 2026.08.00+ (Compose 1.12) and activity 1.13 in the harness (`prototype/w0-harness/README.md`, version notes 2026-11-28) | NFR-07, §3 | 2026-12-04 |
 | FD-6 (F-20) | **Safe Browsing ON by default in `gms`**, disclosed in the privacy notice and in Settings. In `nogms` it is OFF and Settings shows "not available on this device type". **`MetricsOptOut=true` in both flavors.** Mechanism: a per-WebView setting applied by one owner (`WebViewFactory` in `WebViewProcessOwner`), not a manifest-only flag | D-13, NFR-11, §5, §5.1 | 2026-12-04 |
-| FD-7 (F-25) | **Android 16 Back: migrate** to the predictive-back-compatible AndroidX API (`OnBackPressedDispatcher` / `OnBackPressedCallback`). No temporary opt-out (`android:enableOnBackInvokedCallback="false"` is not used). CI tests Back on API 36 on every PR (AU-C10) | FR-05, FR-06, NFR-07, §3.5, §7 | 2026-12-04 |
+| FD-7 (F-25) | **Android 16 Back: migrate** to the predictive-back-compatible AndroidX API (`OnBackPressedDispatcher` / `OnBackPressedCallback`). No temporary opt-out (`android:enableOnBackInvokedCallback="false"` is not used). CI tests Back on API 36 (AU-C10); since FD-13 this runs in the emulator job at milestone acceptance and on Lead request, not on every PR | FR-05, FR-06, NFR-07, §3.5, §7 | 2026-12-04 |
 | FD-8 (F-30) | **FR-56 covers every `accounts.google.com` sign-in**, including YouTube and Gmail, not only third-party OAuth (AU-C26) | FR-56, D-12 | 2026-12-04 |
 | FD-9 (F-13) | Brand name / `applicationId`: **placeholder `dev.tvbrowse.browser` in W1**. The final name and ID are decided **before the first Play upload (≤W15)** | §3.6 | 2026-12-04 |
 | FD-10 (F-31) | **Play App Signing.** The founder creates the upload key and keeps 2 backups before the first upload. Debug and release-like builds use a **committed, non-secret debug keystore** | §3.6, §5 | 2026-12-04 |
 | FD-11 (F-10) | **Closed source, private repo, no F-Droid** in v1 (AU-C13). Revisit before the repo is made public | §5 | 2026-12-04 |
 | FD-12 | **Human expert review, ½–1 day, after W1.1 and before W1.2 merges.** It covers §3 Architecture of this file plus the W1.1 skeleton PR. The founder picks the reviewer and the cost | §3 (review target), §7.5 | 2026-12-04 |
+| FD-13 | **Faster CI, APK still from GitHub.** Every push runs a **fast job** (build of both flavors, unit tests, static analysis, source/manifest checks) with Gradle caching and **uploads the APKs** as before. The **emulator job** runs only at **milestone acceptance** or **on Lead request** (PR label `run-emulator`, or a manual workflow run), not on every push or PR. The founder keeps installing the APK downloaded from GitHub. Replaces "API 36 emulator on every PR" | §3.6, §7.2, §7.6 | 2026-12-05 |
+| — (Standards) | **Engineering Standards approved**, including TECH_SPEC proposals **P-1…P-12**: build-only tools detekt + ktlint (through detekt `formatting`); ruff + shellcheck as CI-only tools for the remaining Python/shell tooling (P-8); coverage gate 80 % line / 70 % branch for `:core:*` | §3.3, §3.4, §3.6, §5, §5.1, §5.4, FR-43, §7 | 2026-12-05 |
 
 ---
 
@@ -90,7 +92,7 @@
 | **FR-14b (new)** | **Browser-owned fullscreen media keys (W-5, L2).** When a page enters fullscreen (`onShowCustomView`, always paired with `onHideCustomView` [AD10]), the browser puts focus on the focusable descendant inside the custom view (Chromium `FullScreenView` forwards `requestFocus` / `dispatchKeyEvent` into the content; source cited in `prototype/w0-harness/README.md`), not on the wrapper. `InputController` maps: OK/Center and Play/Pause → toggle play/pause; Left/Right and Rewind/Fast-forward → seek −10 s / +10 s, clamped to the media length; **one action per press, key repeats consumed**; if the page has no controllable media element, exactly one native DOWN/UP is replayed to the page; a short on-screen label shows the result. Back leaves fullscreen first (FR-06). The minimal custom-view enter/exit needed here moves forward from FR-22 to W3–4 (§9.2 T-3) | P0 | W3–4 (Input) | In fullscreen on YouTube and on a plain `<video>` test page: OK pauses and resumes and the user sees **"Paused" / "Playing"**; Left/Right jump back/forward and the user sees **"−10s" / "+10s"**; holding Right moves one step only; on a page without a usable video the page still reacts to the key and the user sees **"No video control"**; Back leaves fullscreen and the video continues in the page. Checked on the Haier, and on the API 36 emulator for the `<video>` page | L2, W-5, M2.8–M2.10.3 |
 | FR-15 | Grid tab switcher, max 8–12 tabs, focus visible | P0 | W5–7 | At 10 feet the user can see which tab has focus (TV UI baseline focus ring) | E Q10 |
 | FR-16 | **Background audio only (P-C1, FD-4).** MediaSession + Now Playing card; `FOREGROUND_SERVICE_MEDIA_PLAYBACK` FGS (Play Console FGS declaration + demo video [S3b]). **No media PiP on TV**: TV builds do not set `supportsPictureInPicture` for media (policy-D3 D-06 TV-IE, D-07). **Video pauses when the user leaves the app** (TV-NP, must) | P1 | v1.1 (not in v1; no `mediaPlayback` FGS in the v1 manifest) | Audio from a page continues after Home and the user sees a Now Playing card that can pause/play. Video always pauses when the user leaves | C#4, policy-D3 C-1, AU-C08 |
-| FR-43 | **`onRenderProcessGone` recovery (owner: `WebViewProcessOwner`).** Several WebViews of one app can share one renderer process, and the callback runs **for each affected WebView** [AD2]. Each dead WebView is removed and destroyed, references are cleared, a new WebView is created from the restore copy (FR-13), and the callback returns `true` (returning `false` crashes or kills the app [AD2]). **Crash-loop guard:** at most 2 recoveries per 60 s sliding window; the 3rd crash in that window shows an error page that the user can dismiss with the D-pad. API 26+. Device scope on single-process WebView is open: §9 AU-C06 | P0 | W1–2 (1 WebView, X-2) + W5–7 (active + standby) | **W1–2 (X-2):** after a renderer crash (`chrome://crash` typed in the URL bar of a debug build) **the tab reloads its last URL and the app stays alive** (emulator + Haier, diagnostics panel photo). **W5–7:** the same with 2 live WebViews plus forced memory pressure: the app does not exit and both tabs come back [S23] | Review §2, X-2 |
+| FR-43 | **`onRenderProcessGone` recovery (owner: `WebViewProcessOwner`).** Several WebViews of one app can share one renderer process, and the callback runs **for each affected WebView** [AD2]. Each dead WebView is removed and destroyed, references are cleared, a new WebView is created from the restore copy (FR-13), and the callback returns `true` (returning `false` crashes or kills the app [AD2]). **Crash-loop guard:** at most 2 recoveries per 60 s sliding window, measured with `SystemClock.elapsedRealtime()`, never the wall clock (P-11); the 3rd crash in that window shows an error page that the user can dismiss with the D-pad. API 26+. Device scope on single-process WebView is open: §9 AU-C06 | P0 | W1–2 (1 WebView, X-2) + W5–7 (active + standby) | **W1–2 (X-2):** after a renderer crash (`chrome://crash` typed in the URL bar of a debug build) **the tab reloads its last URL and the app stays alive** (emulator + Haier, diagnostics panel photo). **W5–7:** the same with 2 live WebViews plus forced memory pressure: the app does not exit and both tabs come back [S23] | Review §2, X-2 |
 
 ### 1.3 Ad-block / popups / windows
 
@@ -223,21 +225,23 @@ The PR that adds a module updates this table.
 
 ### 3.3 Dependency rules
 
-1. `android.webkit.*` and `androidx.webkit.*` are imported **only** in `:engine:webview`. Enforced by a CI check over sources (a Gradle/grep task; no new dependency). Violations block the merge.
+1. `android.webkit.*` and `androidx.webkit.*` are imported **only** in `:engine:webview`. Enforced by a CI check over sources (a Gradle/grep task; no new dependency). Violations block the merge. **The same source check also enforces (P-9):** no `addJavascriptInterface`; no `KEYCODE_BACK` handling and no `onBackPressed` override (FD-7); no `GlobalScope`, `runBlocking` or `Thread.sleep` in `main` sources; no `getDeclaredMethod` / `getMethod` / `getDeclaredField` / `setAccessible` in `main` (rule 6); `pauseTimers` / `resumeTimers` only in `WebViewProcessOwner` (§3.4, L1); `android.util.Log` only in the logger implementation (§5.4); no literal dependency versions in `*.gradle.kts` (versions live in `gradle/libs.versions.toml`).
 2. `:feature:*` never depends on `:engine:webview`; it talks to `BrowserEngine` and renders the engine through the `EngineSurface` interface from `:core:ui`.
 3. `:core:engine` has no Android dependency, so `TabManager`, `NavMirror`, reducers, URL validation and Back decisions are tested as JVM unit tests with `FakeEngine`.
 4. No global mutable singletons for app state (the harness `AppState` pattern is replaced by the ViewModel / state owners; Lead triage `e1467ad`). Process-scoped owners are Hilt `@Singleton`s with a single, named responsibility (§3.4).
-5. **No main-thread disk I/O** (StrictMode `detectDiskReads/Writes` with penalty log in debug, Lead triage). WebView calls are made on the UI thread [AD1].
+5. **No main-thread disk I/O.** In `debug`, StrictMode **thread policy** `detectAll()` (at minimum disk reads, disk writes, network and custom slow calls) and **VM policy** `detectLeakedClosableObjects`, `detectActivityLeaks`, `detectLeakedRegistrationObjects`, all with `penaltyLog` (P-3; the harness detected only writes and missed every read). Instrumented CI runs **fail** on StrictMode violations that come from the app package. WebView calls are made on the UI thread [AD1].
 6. No hidden/reflection APIs (Lead triage). Feature checks use `WebViewFeature.isFeatureSupported` (NFR-12).
-7. No new major dependency without Lead/founder approval (AGENTS.md). The stack below is the approved set.
+7. No new major dependency without Lead/founder approval (AGENTS.md). The stack below is the approved set. **Approved build-only / CI-only tools (2026-12-05):** detekt (Apache-2.0, Gradle plugin) with ktlint (MIT) through detekt `formatting` — one plugin, not both (P-1); ruff (MIT) and shellcheck (GPL-3.0, used as a CI tool only, never linked or shipped) for the remaining Python and shell tooling (P-8); JaCoCo ships with Gradle and is not a new dependency (P-2). The W1.1 PR confirms the licences of the versions it pins. None of these tools ships in the APK.
 
 ### 3.4 Single owners
 
 | Owner | Module | Owns (nobody else may do this) |
 |---|---|---|
-| **`WebViewProcessOwner`** (`@Singleton`) | `:engine:webview` | (1) **Process-level timers:** the only caller of `pauseTimers()` / `resumeTimers()` (global for all WebViews [AD1]); driven by app foreground/background (single Activity `onStart`/`onStop`, or `ProcessLifecycleOwner`; the W1.2 PR picks one and states it). (2) **Renderer recovery for every WebView instance** (FR-43): receives `onRenderProcessGone` for each affected instance [AD2], tears down, recreates through `WebViewFactory`, applies the crash-loop guard (≤2 per 60 s), reports counts to the diagnostics panel. (3) **WebView creation** through `WebViewFactory`, which applies §5.1 `SecurityDefaults` including the flavor's Safe Browsing value (FD-6). (4) WebView version / missing-WebView guard (NFR-12). (5) Renderer priority policy (`setRendererPriorityPolicy` [AD4]) when standby arrives (W5–7) |
+| **`WebViewProcessOwner`** (`@Singleton`) | `:engine:webview` | (1) **Process-level timers:** the only caller of `pauseTimers()` / `resumeTimers()` (global for all WebViews [AD1]); driven by app foreground/background (single Activity `onStart`/`onStop`, or `ProcessLifecycleOwner`; the W1.2 PR picks one and states it). (2) **Renderer recovery for every WebView instance** (FR-43): receives `onRenderProcessGone` for each affected instance [AD2], tears down, recreates through `WebViewFactory`, applies the crash-loop guard (≤2 per 60 s, window measured with `elapsedRealtime`, not the wall clock; P-11), reports counts to the diagnostics panel. (3) **WebView creation** through `WebViewFactory`, which applies §5.1 `SecurityDefaults` including the flavor's Safe Browsing value (FD-6). (4) WebView version / missing-WebView guard (NFR-12). (5) Renderer priority policy (`setRendererPriorityPolicy` [AD4]) when standby arrives (W5–7) |
 | **`TabManager`** | `:core:engine` | The tab model, separate from WebViews: tab list, active tab, per-tab current URL and nav-history mirror (`NavMirror`). W1–2: one tab, in memory (X-2). W5–7: Room-backed, ≤2 live WebViews (FR-11), eviction decisions |
 | **`InputController`** | `:feature:browser` | All remote key mapping (FR-05), cursor/focus mode switching (FR-02/03/04), fullscreen media keys (FR-14b), and the **Back callback stack** on `OnBackPressedDispatcher` (FD-7, §3.5). No other class registers Back callbacks or handles media keys |
+
+**Configuration changes (P-4, D-09, FR-14).** The single Activity declares in `android:configChanges` that it handles at least: `keyboard`, `keyboardHidden`, `navigation`, `uiMode`, `screenSize`, `smallestScreenSize`, `screenLayout`, `density`, `fontScale`, `locale`, `layoutDirection`. The W1.1 PR states the exact list. `onConfigurationChanged` never recreates or reparents the WebView or the custom view. **One instrumented test per handled change** asserts that the WebView page and a fullscreen video are still there afterwards (user-visible: same page, video still playing). A-01 stays UNVERIFIED; these tests are emulator evidence only.
 
 **State model:** MVI. `BrowserViewModel` exposes `StateFlow<UiState>`; `UiState` is an immutable Kotlin `data class` (no mutable collections inside). The UI sends `Intent`s; a pure reducer produces the next state; one-off effects (toasts, dialogs) go through a `Channel`/`SharedFlow`. **DI:** Hilt. **Concurrency:** Kotlin coroutines + Flow; disk and network on `Dispatchers.IO`; WebView on Main.
 
@@ -265,7 +269,10 @@ Process death (W5–7) follows case 4 with the Room copy.
 | Flavors (from W1.1) | `gms` and `nogms` (dimension `distribution`). Differences in v1: Safe Browsing value (FD-6), Play-Services-only features (FR-36 v1.1, FR-40 v2), crash reporting (NFR-05) |
 | Build types (from W1.1) | `debug` (diagnostics panel, debug-only test hooks, StrictMode, `chrome://` test URLs allowed); **`releaseLike`** (R8 minify + resource shrink, `debuggable=false`, no diagnostics panel, no test hooks, signed with the committed debug keystore so a new build **installs over the previous one without uninstall**); `release` (Play App Signing; upload key held by the founder with 2 backups, never in the repo; FD-10) |
 | Signing | Committed, non-secret debug keystore for `debug` and `releaseLike` (FD-10). No secret in the repo |
-| CI checks from W1.1 | Build both flavors; unit tests; `android.webkit` import check (§3.3); permission allow-list check on the merged manifest (NFR-10); pseudolocale / hardcoded-text check (FR-53); API 36 emulator instrumented tests (§7.2). No double build of the same variant and no `BUILD_TIME`-style cache busting (Lead triage `e1467ad`) |
+| CI checks from W1.1 — **fast job, every push** (FD-13) | Gradle caching on. Build both flavors (`debug` and `releaseLike`) **once per commit and variant** and **upload the APKs** as artifacts (the founder installs from GitHub). Unit tests. Source checks of §3.3 rule 1 including the P-9 list. Permission allow-list check on the merged manifest (NFR-10). Pseudolocale / hardcoded-text check (FR-53). **Static analysis (P-1):** detekt with a committed config, ktlint through detekt `formatting`, Android Lint with `warningsAsErrors`, Kotlin `allWarningsAsErrors`. **Coverage gate (P-2):** `:core:*` line ≥ 80 %, branch ≥ 70 %, no drop of more than 1 point per PR (Gradle's built-in JaCoCo). **Python/shell tooling (P-8):** `ruff` with a committed config and `shellcheck` at default severity, for the remaining scripts only (for example `tools/repo/`). **No-debug-code check (P-10):** the `releaseLike` APK contains no debug hook or test fixture classes (harness pattern: the `DEBUG_P1_CLOCK` absence check). No double build of the same variant and no `BUILD_TIME`-style cache busting (Lead triage `e1467ad`) |
+| CI checks — **emulator job, milestone acceptance and on Lead request only** (FD-13) | Runs only on a manual workflow run or when the PR has the label **`run-emulator`**; **not on every push or PR**. Downloads the fast job's artifact (no rebuild) and runs the instrumented tests (§7.1) on the **API 36** emulator; at milestone acceptance also on **API 26** (§7.2). Includes the P-4 configuration-change tests, the §5.1 readback tests and the P-3 StrictMode check. Infra failures are BLOCKED, not FAIL (§7.3) |
+| Workflow hardening (P-5) | Top-level `permissions: contents: read`; a `concurrency` group with `cancel-in-progress` for PRs; `timeout-minutes` on every job; third-party actions pinned to full commit SHAs; build once and reuse the artifact; every emulator suite and job timeout classified BLOCKED vs FAIL (§7.3) |
+| Build reproducibility (P-12) | The Gradle wrapper is pinned with `distributionSha256Sum` from W1.1. Whether to adopt Gradle dependency verification (`gradle/verification-metadata.xml`) is open: §9.1 |
 | README | Real root `README.md` from W1.1: build, flavors, install over previous build, where evidence goes |
 
 **Stack:** Kotlin · Coroutines/Flow · Compose for TV (tv-material) · single Activity · MVI · Hilt · `androidx.webkit` · Room/DataStore (W5–7) · OkHttp (only when a P1 network feature needs it) · Media3 (bundled) · `WebViewAssetLoader` · ACRA (`nogms`, opt-in, self-hosted). Version reference verified in the harness (2026-11-28): AGP 9.5.1, Gradle 9.6.0, Kotlin 2.4.21, androidx.webkit 1.18.0, tv-material 1.1.0, Compose BOM 2026.08.00+, activity 1.13. The W1.1 PR pins the exact versions. AOSP `Controller` / `TabControl` / `PieMenu` are not copied; **TV Bro = study reference + competitor** (no code copying).
@@ -334,6 +341,10 @@ Library-added permissions count: if a library (e.g. WorkManager) merges a permis
 
 HTTPS-first + "Not secure" indicator · JS bridge only for our own origin + `WebMessageListener` allow-list (the conflict with page→app events is open: §9 AU-C25, W3); no `addJavascriptInterface` on untrusted content (Play Device and Network Abuse policy, policy-D3 D-14) · third-party cookies off · `WebViewAssetLoader` for local content · `intent://` / `market://` and other non-web schemes need a user confirmation; parsed intents get `setComponent(null)` / `setSelector(null)` and the `BROWSABLE` category · filename sanitising, no APK auto-open · `allowBackup=false` · `debuggable=false` in `releaseLike` and `release` · signing per FD-10 (Play App Signing; committed non-secret debug keystore for debug/releaseLike).
 
+**Cleartext (P-6).** An explicit `res/xml/network_security_config.xml` with `<base-config cleartextTrafficPermitted="true">`, so `http://` sites still open and show the "Not secure" indicator. Without it, cleartext is disabled by default for apps targeting API 28+ [AD12]. The app's own code makes no network calls (NFR-11), so this setting exists only for page loads. Whether WebView applies the app's cleartext setting on every API level from 26 is **UNVERIFIED** and is checked in W1.2 (§5.1 row + readback test).
+
+**Exported components and intents (P-10).** Exported components never forward extras blindly and never execute test hooks. External intents (`VIEW` links, launcher, later FR-51) are parsed into an allow-listed model (scheme, URL, a fixed set of actions) before anything acts on them. Debug hooks and test fixtures exist only in `debug` / test source sets; the §3.6 CI check proves they are absent from `releaseLike`.
+
 ### 5.1 Security defaults table (X-3) — applied in W1.2 by `WebViewFactory`
 
 | Setting | v1.3 value | Platform default (for reference) | Source |
@@ -355,8 +366,9 @@ HTTPS-first + "Not secure" indicator · JS bridge only for our own origin + `Web
 | Address bar | Only `http`/`https` (bare words → search). `file://`, `content://`, `javascript:`, `data:`, `intent:` are refused with a message. `chrome://crash` (and other `chrome://` test URLs) **only in `debug`** for the W1.2 crash test | — | X-3 |
 | Page-initiated non-web schemes (`intent://`, `market://`, …) via `shouldOverrideUrlLoading` | Confirmation dialog before leaving the app; never auto-launch | — | X-3 |
 | `setWebContentsDebuggingEnabled` | `true` only in `debug` | `false` | — |
+| Cleartext (`network_security_config.xml`, `base-config cleartextTrafficPermitted`) (P-6) | `true`, so `http://` pages load with the "Not secure" indicator | `false` for apps targeting API 28+ | [AD12]. WebView honouring it on API 26–36: UNVERIFIED, checked in W1.2 |
 
-**Enforcing test (X-3):** the table is code, not prose — `SecurityDefaults` is a pure-Kotlin data object per flavor. **`SecurityDefaultsTest` (JVM unit test, W1.2)** asserts every row above for `gms` and for `nogms` and fails on any change that is not also made in this table. An **instrumented companion test** (API 36 emulator, §7.2) creates a WebView through `WebViewFactory` and reads the values back from the real `WebSettings` getters, so the applier cannot drift from the table. Both tests are required for W1.2.
+**Enforcing test (X-3):** the table is code, not prose — `SecurityDefaults` is a pure-Kotlin data object per flavor. **`SecurityDefaultsTest` (JVM unit test, W1.2)** asserts every row above for `gms` and for `nogms` and fails on any change that is not also made in this table. An **instrumented companion test** (API 36 emulator, §7.2) creates a WebView through `WebViewFactory` and reads the values back from the real `WebSettings` getters, so the applier cannot drift from the table. For the cleartext row (P-6) it reads `NetworkSecurityPolicy.isCleartextTrafficPermitted()` and checks that an `http://` test page loads and shows the "Not secure" indicator. Both tests are required for W1.2.
 
 ### 5.2 Safe Browsing (FD-6, D-13)
 
@@ -368,7 +380,7 @@ Google's OAuth 2.0 Policies, "Use secure browsers" (verbatim, policy-D3 D-02): *
 
 ### 5.4 Data and distribution
 
-All data on device. No first-run network call, device ID or analytics by default (NFR-11). Crash reporting: Play vitals (`gms`) + ACRA (`nogms`, opt-in, self-hosted); Crashlytics only as a `gms` opt-in. **Closed source, private repo, no F-Droid in v1** (FD-11); this is revisited before the repo is made public.
+All data on device. No first-run network call, device ID or analytics by default (NFR-11). Crash reporting: Play vitals (`gms`) + ACRA (`nogms`, opt-in, self-hosted); Crashlytics only as a `gms` opt-in. **Release logging (P-7):** no URLs, page titles, search terms or identifiers in `releaseLike` / `release` logs or crash reports; logcat in those builds is limited to warnings and errors; the debug JSONL export (§7.5) is the only log that may carry URLs. All logging goes through one logger implementation (§3.3 rule 1). **Closed source, private repo, no F-Droid in v1** (FD-11); this is revisited before the repo is made public.
 
 ---
 
@@ -406,21 +418,22 @@ All data on device. No first-run network call, device ID or analytics by default
 | Instrumented UI | **Kotlin** Compose UI test / UiAutomator, with **debug-only hooks** (e.g. read `UiState`, trigger `chrome://crash`, read diagnostics counters) | User-visible acceptance of each milestone: Home, URL entry, Back table, FR-56 dialog, renderer recovery, security defaults readback | emulator |
 | Physical device | Founder on the Haier MatrixTV CE (API 34, 32-bit, 1.4 GB, WebView 158) | Milestone acceptance on a real TV; diagnostics panel photo | physical device |
 
-**No new key-counting shell scripts** (X-6). Harness scripts such as `ci-adb-guard.sh` are reference for the BLOCKED classification only. Test fixtures live only in test source sets.
+**Coverage (P-2):** JaCoCo gate on `:core:*` (line ≥ 80 %, branch ≥ 70 %, no drop > 1 point per PR) in the fast job. **Tooling lint (P-8):** remaining Python/shell scripts pass `ruff` / `shellcheck` in the fast job. **No new key-counting shell scripts** (X-6). Harness scripts such as `ci-adb-guard.sh` are reference for the BLOCKED classification only. Test fixtures live only in test source sets.
 
 ### 7.2 Matrix
 
 | Target | When | Notes |
 |---|---|---|
-| **API 36 emulator** (TV image where available) | **Every PR** | Includes Back via `OnBackPressedDispatcher` (FD-7) and the security readback test |
-| **API 26 emulator** | **Every milestone** (W1.1, W1.2, W1.3, W2, then each phase gate) | minSdk floor (FD-5); `onRenderProcessGone` and Safe Browsing APIs start at 26 |
+| **Fast CI job** (no emulator) | **Every push** (FD-13) | Build both flavors, unit tests, static analysis, coverage, source/manifest checks; uploads the APKs (§3.6) |
+| **API 36 emulator** (TV image where available) | **Milestone acceptance and on Lead request** (PR label `run-emulator` or a manual run) — not on every PR (FD-13) | Includes Back via `OnBackPressedDispatcher` (FD-7), the security readback tests (§5.1), the P-4 configuration-change tests and the P-3 StrictMode check |
+| **API 26 emulator** | **Every milestone acceptance** (W1.1, W1.2, W1.3, W2, then each phase gate), in the same emulator job | minSdk floor (FD-5); `onRenderProcessGone` and Safe Browsing APIs start at 26 |
 | Haier (physical) | Every milestone gate | Founder run; panel photo; on-device JSONL export, not live logcat (L8). Generous timeouts: page commit took 9–17 s on the TV network in W0 (L8) |
 | Low-RAM box | By W5 (W-3, F-05) | NFR-12, AU-C06 device scope |
 
 ### 7.3 Result rules
 
 - Status words: PASS / FAIL / BLOCKED / NOT TESTED / UNVERIFIED (S-4). Every result names its evidence class (static / emulator / physical device).
-- **Infra loss = BLOCKED, not FAIL** (X-6, L7): emulator boot failure, `adb` loss or runner timeout is classified BLOCKED with the reason. No blind re-runs; one deliberate re-run after the cause is stated.
+- **Infra loss = BLOCKED, not FAIL** (X-6, L7): emulator boot failure, `adb` loss or runner timeout is classified BLOCKED with the reason. Every emulator suite and every job timeout goes through this classification (P-5). No blind re-runs; one deliberate re-run after the cause is stated.
 - A test that checks plumbing only can never PASS a user-visible acceptance (W-9).
 - Evidence files follow the repo convention (evidence root `reports/W0/logs/` for W0; the W1.1 README states the W1 location).
 
@@ -433,13 +446,13 @@ All data on device. No first-run network call, device ID or analytics by default
 
 ### 7.5 Debug diagnostics panel (X-7)
 
-Debug builds only (absent from `releaseLike` and `release`). An on-screen panel the founder can open with the remote, showing for example: `Build abc1234 · Renderer crashes recovered: 1 · App restarts: 0 · WebView 158`. Fields: build git SHA, WebView package version, renderer crashes recovered (from `WebViewProcessOwner`), app restarts (process starts), current flavor. **A photo of the panel is founder gate evidence.** A **JSONL export** of the same counters and key events is written on device and pulled for the report (L8, L10: the app's own debug logging replaces the harness P1 recorder).
+Debug builds only (absent from `releaseLike` and `release`). An on-screen panel the founder can open with the remote, showing for example: `Build abc1234 · Renderer crashes recovered: 1 · App restarts: 0 · WebView 158`. Fields: build git SHA, WebView package version, renderer crashes recovered (from `WebViewProcessOwner`), app restarts (process starts), current flavor. **A photo of the panel is founder gate evidence.** A **JSONL export** of the same counters and key events (the only log that may carry URLs, P-7) is written on device and pulled for the report (L8, L10: the app's own debug logging replaces the harness P1 recorder).
 
 ### 7.6 W1 milestone acceptance (from `reports/W1/W1_START_PLAN.md` v2)
 
 | Milestone | User-visible acceptance | Evidence |
 |---|---|---|
-| W1.1 skeleton | The APK **installs over the previous build without uninstall** and opens an empty Home. CI green (both flavors, all W1.1 checks in §3.6). 5× cold start recorded on the **release-like** build (NFR-03) | CI run + emulator + Haier |
+| W1.1 skeleton | The APK **installs over the previous build without uninstall** and opens an empty Home. CI green: the fast job on every push, and the emulator job once for milestone acceptance (API 36 + API 26; FD-13, §3.6). 5× cold start recorded on the **release-like** build (NFR-03) | CI run + emulator + Haier |
 | FD-12 | Human expert review of §3 + the W1.1 PR, before W1.2 merges | Review note |
 | W1.2 engine | `chrome://crash` typed in the URL bar (debug build) → **the page reloads and the app stays alive** (FR-43 W1–2), on emulator + Haier, with panel photo. Back-exit → relaunch → **YouTube still plays** (FR-12, L1 regression). `SecurityDefaultsTest` + readback PASS | Emulator + Haier + panel photo |
 | W1.3 navigation | A site opens in **≤3 interactions**, with no stale page or URL (FR-07/08). The **4 Back cases** behave as §3.5. The **Google sign-in page shows the FR-56 message** | API 36 emulator + Haier |
@@ -482,6 +495,7 @@ These are recorded, not solved (change list §F). Only AU-C27 is decided in this
 | AU-C11 | D-2 protocols for A-03/A-12/A-13/A-23. Closed by the W0 closure; their checks moved into W1 milestone acceptance (X-2 → FR-43, X-4 → §3.5, W-3 → NFR-12) | Closed | — | §7.6 |
 | AU-C01 | "Approved vs open": solved by F-02 — this file is binding after D-4, and open items are listed only here | Closed by this edition (after D-4) | — | Header |
 | FR-21 target | ≥70 % Turtlecute target and the empty-200 validity question (W-1) | W8 | Tech + founder | FR-21 |
+| P-12 dependency verification | Adopt Gradle dependency verification (`gradle/verification-metadata.xml`) or not (the wrapper checksum is already decided) | Proposed: W1.1 PR review (Lead to confirm) | Tech + Lead | §3.6 |
 | FR-13 design note | Restore mechanism for back/forward after crash / process death (snapshot vs URL replay) | W5 | Tech | FR-13, §3.5 case 4 |
 
 ### 9.2 Raised by this edition (Lead to confirm)
@@ -515,6 +529,7 @@ These follow from applying X-2 / W-5 literally and are flagged rather than decid
 | [AD9] | https://developer.android.com/develop/background-work/background-tasks/uidt | UIDT API 34+, `RUN_USER_INITIATED_JOBS`, `setUserInitiated(true)`, notification; user stop kills the process; WorkManager/FGS below 34 |
 | [AD10] | https://developer.android.com/reference/android/webkit/WebChromeClient | `onCreateWindow` (new WebView, no trustworthy opener); `onShowCustomView` paired with `onHideCustomView` |
 | [AD11] | https://developer.android.com/studio/run/emulator-commandline | `-http-proxy` (all TCP through a proxy), `-tcpdump` (all packets) |
+| [AD12] | https://developer.android.com/privacy-and-security/security-config | Cleartext disabled by default for apps targeting API 28+; opt-in with `cleartextTrafficPermitted="true"` in `base-config` (P-6) |
 | Chromium `FullScreenView` | Cited in `prototype/w0-harness/README.md` (`android_webview/.../FullScreenView.java`) | FR-14b focus/key forwarding |
 
 ### 10.2 Policy and store (P-C12)
@@ -524,11 +539,11 @@ Full list: `docs/research/procurement-and-sources.md` and `docs/research/policy-
 
 ### 10.3 Repo inputs
 
-`reports/W1/V1_3_CHANGE_LIST.md` · `reports/W1/W1_START_PLAN.md` v2 · `reports/W0/W0_TECHNICAL_FINAL_REPORT.md` · `reports/W0/D3_LEAD_MEMO.md` · `reports/W0/D1_DEFERRAL_RECORD.md` · `reports/expert-review/W1_PLAN_REVIEW.md` · `reports/expert-review/LEAD_TRIAGE_e1467ad.md` · `reports/project-audit/PROJECT_AUDIT.md` §4 · `reports/project-audit/FOUNDER_DECISIONS.md` · `prototype/w0-harness/README.md` (reference only) · `docs/research/A30-teardown.md` (A-30, PR #48) · `docs/history/CHANGELOG_v1.2.md` (v1.2 history).
+`reports/W1/V1_3_CHANGE_LIST.md` · `reports/W1/W1_START_PLAN.md` v2 · `reports/W0/W0_TECHNICAL_FINAL_REPORT.md` · `reports/W0/D3_LEAD_MEMO.md` · `reports/W0/D1_DEFERRAL_RECORD.md` · `reports/expert-review/W1_PLAN_REVIEW.md` · `reports/expert-review/LEAD_TRIAGE_e1467ad.md` · `reports/project-audit/PROJECT_AUDIT.md` §4 · `reports/project-audit/FOUNDER_DECISIONS.md` · `prototype/w0-harness/README.md` (reference only) · `docs/research/A30-teardown.md` (A-30, PR #48) · `docs/technical/ENGINEERING_STANDARDS.md` §11 (P-1…P-12; PR #55) · `docs/history/CHANGELOG_v1.2.md` (v1.2 history).
 
 ---
 
-## 11. CHANGELOG (v1.2 → v1.3)
+## 11. CHANGELOG (v1.2 → v1.3, and v1.3 → v1.3.1)
 
 One line per change-list row. "Applied" names where; "Not applied" gives the reason.
 
@@ -617,3 +632,21 @@ One line per change-list row. "Applied" names where; "Not applied" gives the rea
 **Other edits**
 - Language: v1.2 was written in Roman Urdu + English; v1.3 is English throughout. FR text was translated, not reworded in meaning, except where a change-list row says otherwise.
 - v1.2 §0 "Fix summary" replaced by the v1.3 summary; v1.2 history stays in `docs/history/CHANGELOG_v1.2.md` and in `TECH_SPEC_v1.2.md`.
+
+**v1.3 → v1.3.1 (2026-12-05; Engineering Standards approval + FD-13, `reports/project-audit/FOUNDER_DECISIONS.md`)**
+- Header — Version 1.3.1; D-4 approval recorded (binding); Engineering Standards named, with TECH_SPEC precedence.
+- Founder decisions table — FD-13 and the Engineering Standards approval (P-1…P-12) added.
+- P-1 — Applied: §3.6 fast job (detekt, ktlint through detekt `formatting`, Lint `warningsAsErrors`, Kotlin `allWarningsAsErrors`); §3.3 rule 7 (tools approved, build-only).
+- P-2 — Applied: §3.6 fast job and §7.1 (JaCoCo coverage gate for `:core:*`: 80 % line / 70 % branch, no drop > 1 point per PR).
+- P-3 — Applied: §3.3 rule 5 (StrictMode thread `detectAll()` + VM leak checks, `penaltyLog`; instrumented runs fail on app-package violations); §3.6 emulator job, §7.2.
+- P-4 — Applied: §3.4 "Configuration changes" (handled `configChanges` list + one instrumented test per change); §3.6 emulator job, §7.2.
+- P-5 — Applied: §3.6 "Workflow hardening"; §7.3 (every emulator suite and job timeout classified BLOCKED vs FAIL).
+- P-6 — Applied: §5 "Cleartext" (explicit `network_security_config.xml`), §5.1 new row + readback check, [AD12]; WebView honouring it on API 26–36 marked UNVERIFIED (W1.2).
+- P-7 — Applied: §5.4 release-logging rule; §7.5 (JSONL export is the only log that may carry URLs).
+- P-8 — Applied: §3.6 fast job and §7.1 (ruff + shellcheck for remaining Python/shell tooling only); §3.3 rule 7 (CI-only, not shipped).
+- P-9 — Applied: §3.3 rule 1 (extended source check list); runs in the §3.6 fast job.
+- P-10 — Applied: §5 "Exported components and intents"; §3.6 no-debug-code check on `releaseLike`.
+- P-11 — Applied: FR-43 and §3.4 (2): crash-loop window measured with `elapsedRealtime`.
+- P-12 — Applied: §3.6 "Build reproducibility" (`distributionSha256Sum` from W1.1); dependency-verification choice recorded as open in §9.1 (the proposal says "decide whether"; no decision found in the inputs).
+- FD-13 — Applied: §3.6 (fast job on every push with APK upload; emulator job only at milestone acceptance or on Lead request, label `run-emulator` / manual run), §7.2 matrix, §7.6 W1.1 row; FD-7 row wording aligned (Back on API 36 runs in the emulator job, not on every PR).
+- Sources — [AD12] (Network security configuration) added to §10.1; `ENGINEERING_STANDARDS.md` §11 added to §10.3.
