@@ -54,14 +54,14 @@
 
 ## 5. After the decisions
 
-1. The founder answers F-D1…F-D4. A reply such as "sab recommendations theek" is enough.
+1. The founder answers F-D1…F-D4. A reply such as "all recommendations are fine" (translated from Roman Urdu) is enough.
 2. The Lead records them here, and D-3 = **GO with changes**.
 3. QA records D-3 in `docs/validation/validation-results.md` (QA-owned).
 4. C-1…C-12, plus the findings in §2, go into the v1.3 change list (D-4).
 
 ## 6. Founder decisions (recorded)
 
-On 2026-12-03 the founder replied "apki sab recommendations theek" (all recommendations accepted):
+On 2026-12-03 the founder replied "all your recommendations are fine" (translated from Roman Urdu; all recommendations accepted):
 
 | # | Decision |
 |---|---|

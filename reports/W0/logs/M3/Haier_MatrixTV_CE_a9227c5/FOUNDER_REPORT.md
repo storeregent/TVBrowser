@@ -4,8 +4,8 @@
 |---|---|
 | Device | Haier MatrixTV CE (HRT56EU), Android 14 |
 | Build | `a9227c5` (`0.4.2-m2.6.2`, PR #27 merge). Main CI 46403977464: **success** |
-| Founder, first report | "Perfect hai ab, mene testing ki, previous issues fix hain." |
-| Founder, correction | "Mujh sy mistake hui. Mene app again install ki hai to mujhy issue mily hain." **The first report is withdrawn** |
+| Founder, first report | "It is perfect now, I did the testing, the previous issues are fixed." (translated from Roman Urdu) |
+| Founder, correction | "I made a mistake. I installed the app again and now I found issues." (translated from Roman Urdu) **The first report is withdrawn** |
 | Codex quick run | `codex-quick/CODEX_QUICK_REPORT.md` (adb-driven on the physical TV) |
 
 ## Status (physical device)

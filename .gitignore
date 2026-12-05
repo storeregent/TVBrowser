@@ -10,3 +10,7 @@ build/
 .idea/
 *.iml
 .DS_Store
+
+# Python bytecode (never commit)
+__pycache__/
+*.pyc

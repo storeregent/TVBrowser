@@ -4,7 +4,7 @@
 |---|---|
 | Analysed by | Lead Orchestrator, 2026-11-28 |
 | Build | `v0.1.1-m1.1`, commit `cb73e80` (PR #9 head; CI run 46124705442 green, including emulator A1–A8) |
-| Sources | (1) `FOUNDER_REPORT.md`: a run by the founder's assistant ("Codex") over **adb key injection**. (2) **Founder manual run with the physical Bluetooth remote**, reported in chat on 2026-11-28: "Mene manual bhi test kiye hain physical remote ke saath, sab theek hai". Scope confirmed by the founder: browsing, link focus, Back to Home, exit from Home, and long-press OK toggling the HUD |
+| Sources | (1) `FOUNDER_REPORT.md`: a run by the founder's assistant ("Codex") over **adb key injection**. (2) **Founder manual run with the physical Bluetooth remote**, reported in chat on 2026-11-28: "I also tested manually with the physical remote, everything is fine" (translated from Roman Urdu). Scope confirmed by the founder: browsing, link focus, Back to Home, exit from Home, and long-press OK toggling the HUD |
 | Evidence filed | Only `FOUNDER_REPORT.md`. The founder chose **not** to upload the evidence folder (JSON exports, JSONL logs, screenshots, `cold-start-runs.txt`). It stays on the founder's machine |
 | Previous run | `../Haier_MatrixTV_CE/LEAD_ANALYSIS.md` (build `d64b371`, blocked by D-1/D-2) |
 

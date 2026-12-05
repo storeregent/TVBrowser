@@ -11,8 +11,8 @@
 
 | Row | Founder report | Lead status |
 |---|---|---|
-| P1 local clip plays + fullscreen | "Video chalti hai" | **PASS** |
-| YouTube loads (1–2 min) | "Page poora khulta hai" | **PASS** |
+| P1 local clip plays + fullscreen | "The video plays" (translated from Roman Urdu) | **PASS** |
+| YouTube loads (1–2 min) | "The page opens fully" (translated from Roman Urdu) | **PASS** |
 | **R1 fix:** Back-exit → relaunch (same process) → Turtlecute still scores | Score appeared on the third run (11%) | **PASS.** The M2.7 fix is confirmed on the device |
 | **P2 plain-WebView control**, Turtlecute ×3 | 16% → 9% → 11% (run 3 after relaunch) | **Measured: median 11%, range 9–16%** (3 complete runs, blocklist OFF, harness = plain WebView). Replaces all earlier discarded P2 numbers. Same Wi-Fi / Private DNS state not recorded |
 | P1 sleep/wake, retest with the corrected protocol (cursor OFF, idle, then D-pad) | "With cursor mode OFF the remote does not work in fullscreen at all, only Back works. If Back is not pressed, the video keeps playing fullscreen non-stop" | **Locked: fullscreen + playback survive remote sleep. Observed PASS (founder; trial count and Unlocked ×3 not reported).** "Works on first press" cannot be judged with D-pad, because no key except Back reaches the player (N5). Back is delivered after wake. Logs still wanted to confirm there was no `CONFIGURATION_CHANGED` / `ACTIVITY_CREATE` during wake |

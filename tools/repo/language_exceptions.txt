@@ -1,0 +1,17 @@
+# Language-check exceptions for tools/repo/check_language.py
+# One glob per line (fnmatch: "*" also matches "/"). Text after "#" is the reason.
+# Every entry needs a reason. Remove an entry as soon as its reason no longer applies.
+
+# --- Raw evidence: must stay byte-exact (AGENTS.md section 7, Repository hygiene) ---
+reports/W0/logs/*.xml      # raw uiautomator dumps; Arabic-script text is Wikipedia's language menu
+reports/W0/logs/*.txt      # raw device/tool logs
+reports/W0/logs/*.jsonl    # raw harness event logs
+reports/W0/logs/*.json     # raw harness/device output
+reports/W0/logs/*.csv      # raw measurement tables
+
+# --- Lead-owned files: not edited by the Expert Agent ---
+AGENTS.md                  # Lead-owned; already English
+reports/W1/*               # Lead-owned W1 plan and briefs (W1_START_PLAN.md L6 holds one Roman Urdu quote; reported as a finding)
+
+# --- The checker itself ---
+tools/repo/check_language.py            # holds the Roman Urdu word lists it searches for
