@@ -1,5 +1,5 @@
 # A Better Android TV Browser than BrowseHere — Expert Answers
-> Translated to English on 2026-12-03. Original wording: commit `8b55834`. Line numbers cited by older reports refer to that commit.
+> Translated to English on 2026-12-04. Original wording: commit `8b55834`. Line numbers cited by older reports refer to that commit.
 
 First, an **important observation** that comes out of your findings, because it shapes all the other answers:
 

@@ -1,5 +1,5 @@
 # PRD — Next-Gen Android TV Browser (Product)
-**Working title:** TVBrowse · **Version:** 1.3 (W1-start edition) · **Date:** 2026-12-05
+**Working title:** TVBrowse · **Version:** 1.3 (W1-start edition) · **Date:** 2026-12-04
 **Status:** W0 closed (founder decision 2026-12-04). W1 Step 0 documents authorised; W1 coding starts only after **D-4** (founder approves v1.3). **Demand (D-1) DEFERRED, not validated.**
 **Document set:** `PRD_v1.3.md` (this file) · `TECH_SPEC_v1.3.md` (sibling doc, parallel agent) · `docs/validation/W0_Validation_Plan_v1.2.md` · `docs/validation/validation-results.md` · `docs/validation/protocols.md` · `docs/research/procurement-and-sources.md` · `docs/research/demand-and-competitor.md` · `reports/W0/*` (W0 records) · `reports/W1/V1_3_CHANGE_LIST.md` (input for both v1.3 docs) · `TV_UI_BASELINE.md` (X-9).
 **History:** `TV_Browser_PRD_v1.0.md`, `TV_Browser_PRD_v1.1.md`, `PRD_v1.2.md` (same-day iterations). **v1.3 is built from `reports/W1/V1_3_CHANGE_LIST.md` (D-4 input) — NOT from a desk review.** After D-4 approval, v1.3 is the binding spec and v1.2 becomes history (F-02).
@@ -231,7 +231,7 @@ If ≥3 differentiators are not verified → redefine the product (deferred with
 
 ## 11. Founder decisions (DECIDED in v1.3)
 
-> These were open in v1.2 §11 and are now **DECIDED** (founder chat "all recommendations are fine", 2026-12-03 to 2026-12-05; `reports/project-audit/FOUNDER_DECISIONS.md`). Recorded here per `V1_3_CHANGE_LIST.md` §B.
+> These were open in v1.2 §11 and are now **DECIDED** (founder chat "all recommendations are fine", 2026-12-03 to 2026-12-04; `reports/project-audit/FOUNDER_DECISIONS.md`). Recorded here per `V1_3_CHANGE_LIST.md` §B.
 
 1. **FD-1 (F-D1):** **Personal** Play developer account. The 12-tester × 14-day closed test near release doubles as the deferred D-1 signal.
 2. **FD-2 (F-D2):** **Fire OS sideload-only in v1.** No Amazon Appstore case; Vega not supported (AU-C09).

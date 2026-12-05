@@ -29,7 +29,7 @@
 | A-15 | NOT TESTED | No W0 evidence. | — | — |
 | A-16 | NOT TESTED | No W0 evidence. | — | — |
 | A-17 (filter licenses) | NOT TESTED | No W0 evidence. | — | — |
-| A-18 (Safe Browsing) | NOT TESTED | Safe Browsing on `nogms`: calls / slowdown / GMS dependency not timing-tested on device. | `reports/W0/W0_TECHNICAL_FINAL_REPORT.md` §2 (static/emulator: harness defaults OFF, runtime toggle) | Founder decided (FD-6 / F-20, 2026-12-05): Safe Browsing ON in `gms` (disclosed), OFF in `nogms`, `MetricsOptOut=true` in both. Timing is measured in W1 P5. |
+| A-18 (Safe Browsing) | NOT TESTED | Safe Browsing on `nogms`: calls / slowdown / GMS dependency not timing-tested on device. | `reports/W0/W0_TECHNICAL_FINAL_REPORT.md` §2 (static/emulator: harness defaults OFF, runtime toggle) | Founder decided (FD-6 / F-20, 2026-12-04): Safe Browsing ON in `gms` (disclosed), OFF in `nogms`, `MetricsOptOut=true` in both. Timing is measured in W1 P5. |
 | A-19 (vitals/ACRA) | NOT TESTED | No W0 evidence. | — | — |
 | A-20 (Amazon browser policy) | UNVERIFIED | Amazon restricts third-party browser apps on Fire TV; Vega OS can't run APKs (needs VPKG). Founder decided **Fire OS sideload-only, Vega not supported** (F-D2). | `docs/research/policy-D3.md` §1 (D-26/D-27/D-28) + `reports/W0/D3_LEAD_MEMO.md` §6 (F-D2) | Fire OS = sideload or case-gated store; Vega not reachable with APK. |
 | A-21 (store copy) | UNVERIFIED | Play IP policy bans encouraging infringement; verified via official quotes (desk). Reviewer outcome **UNKNOWN**. Founder kept FR-31 with C-4 rules (F-D3). | `docs/research/policy-D3.md` §1 (D-11/D-13/D-30) + `reports/W0/D3_LEAD_MEMO.md` §6 (F-D3) | FR-31 files only, refuse streams (C-4); banned-word list → release gate (C-6). |

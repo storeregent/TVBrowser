@@ -116,7 +116,7 @@ Not tested per checklist: T-17; full P1 fullscreen video ×10; P3/T-04 memory; P
 
 ### 9. Evidence and files
 
-Evidence is stored under [`reports/W0/logs/M1/Haier_MatrixTV_CE`](./logs/M1/Haier_MatrixTV_CE):
+Evidence is stored under [`reports/W0/logs/M1/Haier_MatrixTV_CE`](./):
 
 - `device-properties.txt`, `webview-package.txt`, `processes.txt`
 - `cold-start-runs.txt`, `alt-launch.txt`, `standard-back-launch.txt`

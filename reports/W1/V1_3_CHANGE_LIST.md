@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Author | Lead orchestrator, 2026-12-05 |
+| Author | Lead orchestrator, 2026-12-04 |
 | Status | **Final input for Step 0.3 / 0.4.** The founder approves the resulting v1.3 documents (D-4), not this list |
 | Rule | `PRD_v1.3.md` and `TECH_SPEC_v1.3.md` are **new files**. v1.2 is not edited. After D-4 approval, v1.3 is the binding spec and v1.2 is history (F-02) |
 | Sources | `reports/W0/W0_TECHNICAL_FINAL_REPORT.md`, `reports/W0/D3_LEAD_MEMO.md`, `docs/research/policy-D3.md`, `reports/W0/D1_DEFERRAL_RECORD.md`, `reports/expert-review/W1_PLAN_REVIEW.md` (PR #44) + Lead disposition (PR #44 comment 7417281544), `reports/project-audit/PROJECT_AUDIT.md` §4, `reports/project-audit/FOUNDER_DECISIONS.md` |
@@ -27,14 +27,14 @@
 | FD-2 (F-D2) | Fire OS **sideload-only** in v1. No Amazon Appstore case, Vega not supported (also AU-C09) | PRD §5.2 channels, TECH_SPEC D-08 | 2026-12-03 |
 | FD-3 (F-D3) | Keep FR-31 with the P-C4 rules (files only, refuse `.m3u8` / `.mpd` / `blob:`) | FR-31 | 2026-12-03 |
 | FD-4 (F-D4) | FR-16 not in v1 (P1 / v1.1). No `FOREGROUND_SERVICE_MEDIA_PLAYBACK` in the v1 manifest (also AU-C18: split §4 into v1 / v1.1) | FR-16, §4 permissions | 2026-12-03 |
-| FD-5 (F-18, F-22) | **minSdk 26, targetSdk 36, compileSdk 37** (compileSdk ≠ targetSdk is allowed; 36 held back Compose BOM 1.12+ and activity 1.13 in the harness) | NFR-07, §3 stack | 2026-12-05 |
-| FD-6 (F-20) | **Safe Browsing ON by default in `gms`**, disclosed in the privacy notice and Settings. In `nogms` it is OFF and shown as "not available on this device type". **`MetricsOptOut=true` in both flavors**. Mechanism: per-WebView setting from one owner (no manifest-only flag) | D-13, NFR-11, §5, PRD §11 #13 | 2026-12-05 |
-| FD-7 (F-25) | **Android 16 Back: migrate** to the predictive-back-compatible AndroidX APIs (`OnBackPressedDispatcher`). No temporary opt-out. CI tests Back on API 36 | FR-05, FR-06, NFR-07 (AU-C10) | 2026-12-05 |
-| FD-8 (F-30) | **FR-56 covers every `accounts.google.com` sign-in**, including YouTube and Gmail, not only third-party OAuth (AU-C26) | FR-56 | 2026-12-05 |
-| FD-9 (F-13) | Brand name / `applicationId`: **placeholder in W1** (`dev.tvbrowse.browser`). The final name and ID are decided **before the first Play upload (≤W15)** | NFR / release plan | 2026-12-05 |
-| FD-10 (F-31) | **Play App Signing.** The founder creates the upload key and keeps 2 backups before the first upload. Debug builds use a committed, non-secret debug keystore | §5 security, release plan | 2026-12-05 |
-| FD-11 (F-10) | **Closed source, private repo, no F-Droid** in v1 (AU-C13). Revisit before the repo is made public | PRD §5.2, TECH_SPEC §5 | 2026-12-05 |
-| FD-12 | **Human expert review, ½–1 day, after W1.1 and before W1.2 merges**, covering TECH_SPEC v1.3 §Architecture plus the W1.1 skeleton PR. The founder picks the reviewer and cost | W1 plan | 2026-12-05 |
+| FD-5 (F-18, F-22) | **minSdk 26, targetSdk 36, compileSdk 37** (compileSdk ≠ targetSdk is allowed; 36 held back Compose BOM 1.12+ and activity 1.13 in the harness) | NFR-07, §3 stack | 2026-12-04 |
+| FD-6 (F-20) | **Safe Browsing ON by default in `gms`**, disclosed in the privacy notice and Settings. In `nogms` it is OFF and shown as "not available on this device type". **`MetricsOptOut=true` in both flavors**. Mechanism: per-WebView setting from one owner (no manifest-only flag) | D-13, NFR-11, §5, PRD §11 #13 | 2026-12-04 |
+| FD-7 (F-25) | **Android 16 Back: migrate** to the predictive-back-compatible AndroidX APIs (`OnBackPressedDispatcher`). No temporary opt-out. CI tests Back on API 36 | FR-05, FR-06, NFR-07 (AU-C10) | 2026-12-04 |
+| FD-8 (F-30) | **FR-56 covers every `accounts.google.com` sign-in**, including YouTube and Gmail, not only third-party OAuth (AU-C26) | FR-56 | 2026-12-04 |
+| FD-9 (F-13) | Brand name / `applicationId`: **placeholder in W1** (`dev.tvbrowse.browser`). The final name and ID are decided **before the first Play upload (≤W15)** | NFR / release plan | 2026-12-04 |
+| FD-10 (F-31) | **Play App Signing.** The founder creates the upload key and keeps 2 backups before the first upload. Debug builds use a committed, non-secret debug keystore | §5 security, release plan | 2026-12-04 |
+| FD-11 (F-10) | **Closed source, private repo, no F-Droid** in v1 (AU-C13). Revisit before the repo is made public | PRD §5.2, TECH_SPEC §5 | 2026-12-04 |
+| FD-12 | **Human expert review, ½–1 day, after W1.1 and before W1.2 merges**, covering TECH_SPEC v1.3 §Architecture plus the W1.1 skeleton PR. The founder picks the reviewer and cost | W1 plan | 2026-12-04 |
 
 ## C. D-3 policy changes (from `docs/research/policy-D3.md` §4, exact text there)
 

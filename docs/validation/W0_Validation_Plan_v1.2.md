@@ -1,5 +1,5 @@
 # W0 VALIDATION PLAN — v1.2 (W0-start edition)
-> Translated to English on 2026-12-03. Original wording: commit `8b55834`. Line numbers cited by older reports refer to that commit.
+> Translated to English on 2026-12-04. Original wording: commit `8b55834`. Line numbers cited by older reports refer to that commit.
 
 **Date:** 2026-11-27 · **Owner:** founder + 1 Android dev · **Status:** **W0 started** · **Blocks:** W1 (coding)
 **Companions:** `PRD_v1.2.md` · `TECH_SPEC_v1.2.md` · `W0/validation-results.md` (master fill-in) · `W0/protocols.md` · `W0/procurement-and-sources.md` · `W0/demand-and-competitor.md`
