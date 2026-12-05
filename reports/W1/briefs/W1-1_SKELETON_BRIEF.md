@@ -70,6 +70,8 @@ If you need a change outside your files, stop and ask the Lead (`AGENTS.md` §8)
 - `INTERNET` and `ACCESS_NETWORK_STATE` only.
 - Leanback launcher intent, a 320×180 opaque banner (a neutral wordmark, no third-party brand), and `uses-feature touchscreen required=false`.
 - The launcher Activity is the only exported component. It **does not forward extras and runs no hooks** (P-10, CR-01).
+- `MainActivity` declares `android:configChanges` with at least the P-4 list (TECH_SPEC v1.3.1 §3.4). The PR states the exact list. The per-change instrumented tests need a live WebView and a fullscreen video, so they come with W1.2 (page) and W3–4 (fullscreen video), not in W1.1.
+- No `network_security_config.xml` in W1.1. It arrives with the §5.1 security defaults in W1.2 (P-6).
 
 ### 4.4 Flavors and build types (TECH_SPEC §3.6)
 - **Flavors:** `gms` and `nogms` (dimension `distribution`). `applicationId` = `dev.tvbrowse.browser` for both in W1.1. Two flavors cannot be installed side by side on one device, which is acceptable for W1.
@@ -77,7 +79,7 @@ If you need a change outside your files, stop and ask the Lead (`AGENTS.md` §8)
   - `debug`: StrictMode with P-3 thread + VM policies and `penaltyLog`;
   - `releaseLike`: R8 minify **and** resource shrink, `debuggable=false`, signed with the committed debug keystore;
   - `release`: no signing config in the repo (FD-10).
-- **Build info:** the git SHA comes from a Gradle provider / `ValueSource` or the CI environment. **No timestamps in `BuildConfig`, and no `git` process at configuration time** (P / CR-31, ES-8.2).
+- **Build info:** the git SHA comes from a Gradle provider / `ValueSource` or the CI environment. **No timestamps in `BuildConfig`, and no `git` process at configuration time** (CR-31, ES-8.2).
 
 ### 4.5 Static analysis and checks (all in the fast CI job; every check proven fail-first)
 
@@ -90,7 +92,7 @@ If you need a change outside your files, stop and ask the Lead (`AGENTS.md` §8)
 | P-9 source checks (no `addJavascriptInterface`, `KEYCODE_BACK`, `onBackPressed` override, `GlobalScope`, `runBlocking`, `Thread.sleep` in `main`, reflection on hidden APIs, `pauseTimers`/`resumeTimers` outside `WebViewProcessOwner`, `android.util.Log` outside the logger, literal dependency versions in build files) | P-9 |
 | **Permission allow-list** on the **merged** manifest of every flavor × build type, compared with `config/permissions/allowlist.txt` (the W1.1 subset of TECH_SPEC §4.1) | NFR-10 |
 | **`releaseLike` contains no debug-only classes.** Put a marker class in the `debug` source set and assert that it is absent from the `releaseLike` dex | P-10, ES-6.9 |
-| JaCoCo gate for `:core:engine`: line ≥ 80 %, branch ≥ 70 % | P-2, ES-6.2 |
+| JaCoCo gate for `:core:engine`: line ≥ 80 %, branch ≥ 70 %. `:core:ui` holds only theme tokens and resources in W1.1: report its coverage, but the gate for `:core:ui` starts in W1.3, when it contains logic (Lead-approved exception to ES-6.2 for W1.1 only) | P-2, ES-6.2 |
 
 **Fail-first proof for each check** (ES-6.1): a fixture or test shows that the check **fails** on a violation (for example, a test source file with a webkit import in `:feature:browser`, or an extra permission in a test manifest) and passes on the real code. Fixtures live only in test source sets or under `config/…/test-fixtures/`, never in `main`.
 
