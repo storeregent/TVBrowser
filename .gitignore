@@ -2,6 +2,8 @@
 # Signing material and build outputs must never be committed (AGENTS.md §7)
 *.jks
 *.keystore
+# FD-10: the non-secret debug keystore is committed so CI builds install over each other
+!app/signing/debug.keystore
 *.apk
 *.aab
 local.properties

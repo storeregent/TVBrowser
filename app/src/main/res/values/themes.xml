@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark window with the bg-base colour, so no light frame shows before Compose draws. -->
+    <style name="Theme.TVBrowse" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/bg_base</item>
+    </style>
+</resources>
