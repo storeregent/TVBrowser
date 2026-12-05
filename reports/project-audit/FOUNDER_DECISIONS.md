@@ -32,6 +32,8 @@ Maintained by the Lead Orchestrator. Each entry records **what the founder decid
 | — | **One Expert Agent does Task A → B → C in one session**, one PR per task, a new branch after each merge | 2026-12-04 | Founder chat | PR #51 |
 | — | **Product agent replaced** after it stopped; the new agent took over PR #47 as PR #53 and stays the Product agent | 2026-12-04 | Founder chat | PR #53 (supersedes #47, closed) |
 | D-4 | **D-4 approved:** PRD v1.3 + TECH_SPEC v1.3 are binding (v1.2 = history), including the scope moves T-1…T-5 and the module layout. W1 Step 1 may start after the mock and the W1.1 brief | 2026-12-05 | Founder chat ("D-4 Approved") | `reports/W1/D4_APPROVAL_SUMMARY.md` |
+| — | **Engineering Standards approved** (`docs/technical/ENGINEERING_STANDARDS.md`, PR #55): binding for every W1+ PR. TECH_SPEC proposals **P-1…P-12 approved**, including the build-only tools detekt + ktlint (via detekt `formatting`) and, for the remaining Python/shell tooling only, ruff + shellcheck as CI-only tools (P-8). Coverage gate 80 % line / 70 % branch for `:core:*` | 2026-12-05 | Founder chat ("Approved") | TECH_SPEC amendment by the Tech agent |
+| FD-13 | **Faster CI, APK still from GitHub:** every push runs a fast job (build both flavors, unit tests, static analysis, source/manifest checks) with Gradle caching and uploads the APKs as before. The emulator job runs only at milestone acceptance or on Lead request (PR label `run-emulator` or manual run), not on every push. The founder keeps installing the APK downloaded from GitHub. This replaces "API 36 emulator on every PR" in TECH_SPEC §7.2 | 2026-12-05 | Founder chat ("Approved"; "let GitHub do it, as before") | TECH_SPEC amendment; W1.1 brief |
 
 > **Date correction (Lead, 2026-12-05):** the rows above for F-18…F-31, FD-12 and the Step 0 authorisation were first written as 2026-12-05. That date was a Lead error. GitHub timestamps show that PR #45, which recorded these decisions, was created on 2026-12-04 at 16:29 UTC. The decisions were therefore made on 2026-12-04. The same correction was applied in `reports/W1/`, PRD v1.3, TECH_SPEC v1.3 and `validation-results.md`.
 
@@ -39,7 +41,7 @@ Maintained by the Lead Orchestrator. Each entry records **what the founder decid
 
 | ID | Decision | Why now |
 |---|---|---|
-| F-02 | Binding status of PRD/TECH_SPEC v1.2 | Agents need to know what is fixed |
+| F-02 | Binding status of PRD/TECH_SPEC | **Resolved by D-4 (2026-12-05):** v1.3 is binding, v1.2 is history |
 | F-04 | Named owners beyond the founder (Android developer, recruitment) | W0-1 tasks other than device tests |
 | F-05 | Device budget / channel | Google TV only may not cover the single-process WebView case (R-02) |
 | F-07 | D-1 thresholds + differentiator rubric | Before interviews and the waitlist |
