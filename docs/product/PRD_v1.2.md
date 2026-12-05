@@ -1,5 +1,5 @@
 # PRD — Next-Gen Android TV Browser (Product)
-> Translated to English on 2026-12-03. Original wording: commit `8b55834`. Line numbers cited by older reports refer to that commit.
+> Translated to English on 2026-12-04. Original wording: commit `8b55834`. Line numbers cited by older reports refer to that commit.
 
 **Working title:** TVBrowse · **Version:** 1.2 (W0-start edition) · **Date:** 2026-11-27
 **Status:** Review fixes done → **W0 started; W1 (coding) is blocked until this document is updated with the W0 results**

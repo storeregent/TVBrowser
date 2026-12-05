@@ -1,5 +1,5 @@
 # CHANGELOG v1.1 → v1.2 (fix map for the third review)
-> Translated to English on 2026-12-03. Original wording: commit `8b55834`. Line numbers cited by older reports refer to that commit.
+> Translated to English on 2026-12-04. Original wording: commit `8b55834`. Line numbers cited by older reports refer to that commit.
 
 **Date:** 2026-11-27 · **Verdict accepted:** "The PRD is enough to start W0" (translated from Roman Urdu) · **v1.3 only from W0 results**
 **Note:** v1.0/v1.1/v1.2 are iterations from the same day — so **the date is the same, the revision ID differs**. The unrelated reference "D-02 with the FR-11/12 fix" in the v1.1 changelog **has been removed**.

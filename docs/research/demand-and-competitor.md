@@ -1,5 +1,5 @@
 # W0 — DEMAND VALIDATION & COMPETITOR TEARDOWN
-> Translated to English on 2026-12-03. Original wording: commit `8b55834`. Line numbers cited by older reports refer to that commit.
+> Translated to English on 2026-12-04. Original wording: commit `8b55834`. Line numbers cited by older reports refer to that commit.
 
 **Use with:** `validation-results.md` Section D · `../W0_Validation_Plan_v1.2.md` W0-3 · Gate **D-1**
 
