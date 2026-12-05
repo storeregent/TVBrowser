@@ -1,7 +1,8 @@
 # Engineering Standards (W1 onward)
 
-> **Status: DRAFT v0.1, for Lead review and founder approval. Not yet binding.**
-> Author: Expert Agent (Task B, `reports/W1/briefs/EXPERT_AGENT_BRIEF.md`), 2026-12-03.
+> **Status: v1.0, approved by the founder on 2026-12-05; binding from W1.1. §11 proposals P-1…P-12 approved; TECH_SPEC amendment pending (Tech agent).**
+> Decision record: `reports/project-audit/FOUNDER_DECISIONS.md` (Engineering Standards row and FD-13, 2026-12-05; added by PR #56).
+> Author: Expert Agent (Task B, `reports/W1/briefs/EXPERT_AGENT_BRIEF.md`), 2026-12-05.
 > Evidence base: `reports/expert-review/CODE_REVIEW_2026-12.md` (findings `CR-xx`), `reports/W0/W0_TECHNICAL_FINAL_REPORT.md` §3 (lessons L1–L10), `docs/technical/TECH_SPEC_v1.3.md`.
 
 ## 0. Purpose and how to use this document
@@ -11,8 +12,8 @@ This is the **checkable bar for every W1+ pull request** that adds or changes pr
 - Every rule has an ID (`ES-…`) and a **Check** column:
   - **CI**: enforced automatically; the PR cannot merge while it fails.
   - **Review**: checked by the Lead with the Definition of Done (§10).
-  - **CI (proposed)**: needs a TECH_SPEC change or an approval first; see §11. Until approved it is checked in Review.
-- **Precedence.** `AGENTS.md` and TECH_SPEC v1.3 win over this document. This document does not restate or change the architecture, the security table or the test strategy; it points to them and adds the checks that make them enforceable. Anything here that would change TECH_SPEC is listed in §11 "Proposals for TECH_SPEC" and is not in force until the Tech agent and founder accept it.
+  - **CI (proposed)**: the check comes from a §11 proposal. The proposals were approved on 2026-12-05; each check becomes a CI check when it is implemented (the W1.1 brief covers the build/CI ones) and is checked in Review until then.
+- **Precedence.** `AGENTS.md` and TECH_SPEC v1.3 win over this document. This document does not restate or change the architecture, the security table or the test strategy; it points to them and adds the checks that make them enforceable. Anything here that changes TECH_SPEC is listed in §11 "Proposals for TECH_SPEC"; the founder approved all of them on 2026-12-05, and they take effect in TECH_SPEC through the Tech agent's amendment.
 - **Exceptions.** A rule may be broken only with a written reason in the PR description and the Lead's explicit approval in the PR. Suppressions in code carry the reason next to them (for example `@Suppress("X") // reason`).
 
 ---
@@ -21,7 +22,7 @@ This is the **checkable bar for every W1+ pull request** that adds or changes pr
 
 | ID | Rule | Check |
 |---|---|---|
-| ES-1.1 | Code follows the official Kotlin style (`kotlin.code.style=official`). Formatting is enforced by **ktlint** (through detekt's `formatting` rule set or the ktlint Gradle plugin; the W1.1 PR picks one). An `.editorconfig` is committed at the repository root. | CI (proposed, P-1) |
+| ES-1.1 | Code follows the official Kotlin style (`kotlin.code.style=official`). Formatting is enforced by **ktlint** through detekt's `formatting` rule set (one plugin; no separate ktlint Gradle plugin; §13 answer 2). An `.editorconfig` is committed at the repository root. | CI (proposed, P-1) |
 | ES-1.2 | **detekt** runs on every module with a committed `config/detekt/detekt.yml`. The config starts from the default rule set with `buildUponDefaultConfig = true`; any rule turned off is turned off in the committed file with a comment. A detekt baseline is allowed only for the initial import and only shrinks. | CI (proposed, P-1) |
 | ES-1.3 | **Android Lint:** `warningsAsErrors = true`, `abortOnError = true`, `checkDependencies = true`, committed `lint.xml`. A `lint-baseline.xml` may hold only issues in third-party code or platform issues that cannot be fixed; each entry is approved by the Lead. Lint runs on `debug` and on `releaseLike` (no `checkReleaseBuilds = false`). | CI (proposed, P-1) |
 | ES-1.4 | **Kotlin compiler:** `allWarningsAsErrors = true` in every module. Deprecated APIs are replaced, not suppressed, unless no replacement exists at minSdk 26 (then `@Suppress("DEPRECATION") // reason`). | CI (proposed, P-1) |
@@ -88,8 +89,8 @@ The test layers, matrix and result rules are **TECH_SPEC v1.3 §7.1–§7.3** an
 | ID | Rule | Check |
 |---|---|---|
 | ES-6.1 | **Fail-first for every fix.** A bug-fix PR adds a test that fails on the base commit and passes with the fix. The PR description shows the failing run (CI link or pasted output), or the test commit comes before the fix commit. A triaged bug is not closed without this test (CR-10). | Review |
-| ES-6.2 | **Coverage for `:core:*` modules:** line coverage ≥ 80 % and branch coverage ≥ 70 % per module, measured with Gradle's built-in JaCoCo plugin (no new dependency). A PR may not lower a module's coverage by more than 1 percentage point without a stated reason. *(Numbers are a proposal for the Lead to confirm.)* | CI (proposed, P-2) |
-| ES-6.3 | **Instrumented acceptance per milestone.** Each §7.6 milestone has at least one `androidTest` (Compose UI test or UiAutomator) that asserts the user-visible outcome named in §7.6, run on the API 36 emulator on every PR and on API 26 at each milestone (§7.2). | CI |
+| ES-6.2 | **Coverage for `:core:*` modules:** line coverage ≥ 80 % and branch coverage ≥ 70 % per module, measured with Gradle's built-in JaCoCo plugin (no new dependency). A PR may not lower a module's coverage by more than 1 percentage point without a stated reason. *(Numbers confirmed by the Lead, §13 answer 1.)* | CI (proposed, P-2) |
+| ES-6.3 | **Instrumented acceptance per milestone.** Each §7.6 milestone has at least one `androidTest` (Compose UI test or UiAutomator) that asserts the user-visible outcome named in §7.6, run in the emulator job at each milestone acceptance and on Lead request (FD-13: PR label `run-emulator` or a manual run); API 26 at each milestone. Every push runs the fast CI job (build of both flavors, unit tests, static analysis, source/manifest checks); FD-13 replaces "API 36 emulator on every PR" in TECH_SPEC §7.2 (amendment pending). | CI (emulator job, FD-13) |
 | ES-6.4 | **No sleeps as synchronisation.** Tests do not use `Thread.sleep`, `delay` with real time, shell `sleep N` or fixed waits to wait for a condition. Use `runTest` with virtual time, `advanceUntilIdle`, Compose `waitUntil { … }` with a timeout, idling resources, or a polling wait with a ceiling. Device ceilings are generous (L8: page commit took 9–17 s on the Haier; default ceiling 30 s) (CR-41, CR-43). | Review + CI (proposed, P-9: grep for `Thread.sleep` in tests) |
 | ES-6.5 | **Outcome, not plumbing** (L6, §7.3). Acceptance tests assert what the user sees. Tests never assert on source-code text; source scanning exists only as the declared architecture/security CI checks (§2, P-9) (CR-40). | Review |
 | ES-6.6 | **No new key-counting shell scripts** (§7.1). Shell is allowed only for orchestration and for the BLOCKED (infra) classification. | Review |
@@ -127,7 +128,7 @@ The test layers, matrix and result rules are **TECH_SPEC v1.3 §7.1–§7.3** an
 |---|---|---|
 | ES-9.1 | **One task per PR, small PRs.** Guideline: at most about 400 changed lines of production code, excluding generated files, lock files and test data. Larger PRs are split, or the description says why they cannot be. | Review |
 | ES-9.2 | **English only** in code, comments, commit messages and PR text (`AGENTS.md` §7). Founder quotes are translated and marked `(translated from Roman Urdu)`. | CI (`tools/repo/check_language.py`) + Review |
-| ES-9.3 | **Conventional Commits** for commit messages and the PR title: `type(scope): summary` with `type` in `feat`, `fix`, `test`, `refactor`, `perf`, `build`, `ci`, `docs`, `chore`; imperative mood; summary ≤ 72 characters. | Review (CI optional) |
+| ES-9.3 | **Conventional Commits** for commit messages and the PR title: `type(scope): summary` with `type` in `feat`, `fix`, `test`, `refactor`, `perf`, `build`, `ci`, `docs`, `chore`; imperative mood; summary ≤ 72 characters. | Review (§13 answer 4) |
 | ES-9.4 | The PR description follows the template below and states an **evidence class** for every claimed result. | Review |
 | ES-9.5 | The author never merges their own PR and never pushes to `main` (`AGENTS.md` §7). | GitHub branch protection |
 | ES-9.6 | No secrets, keystores other than the committed non-secret debug keystore (FD-10), build outputs or unexplained binaries over 1 MB (`AGENTS.md` §7). | Review (CI planned in Task C) |
@@ -189,7 +190,7 @@ Copy into the PR and tick. An unticked item needs a reason.
 **Tests**
 - [ ] Fix PRs: fail-first evidence present.
 - [ ] New logic has JVM unit tests; `:core:*` coverage meets the target and did not drop by more than 1 point.
-- [ ] Milestone PRs: the instrumented acceptance test asserts the user-visible outcome (§7.6).
+- [ ] Milestone PRs (and PRs where the Lead requests it): the emulator job ran (FD-13: label `run-emulator` or a manual run) and the instrumented acceptance test asserts the user-visible outcome (§7.6); API 26 also ran at the milestone.
 - [ ] No sleeps as synchronisation; no source-text assertions; fixtures only in test or debug source sets.
 - [ ] Every result has an `AGENTS.md` §6 status and an evidence class; infra loss reported as BLOCKED.
 
@@ -206,18 +207,18 @@ Copy into the PR and tick. An unticked item needs a reason.
 
 ## 11. Proposals for TECH_SPEC
 
-These items would change or extend TECH_SPEC v1.3. They are **proposals only**: this PR does not edit TECH_SPEC. Each needs the Tech agent's edit and, where it touches architecture, dependencies or acceptance criteria, founder approval (`AGENTS.md` §10).
+These items change or extend TECH_SPEC v1.3. **The founder approved P-1…P-12 on 2026-12-05** (`reports/project-audit/FOUNDER_DECISIONS.md`). This document does not edit TECH_SPEC; the Tech agent records them in a TECH_SPEC amendment (pending).
 
 | ID | Proposal | TECH_SPEC section | Reason (finding) | New dependency? |
 |---|---|---|---|---|
-| P-1 | Add static analysis to the "CI checks from W1.1": detekt with a committed config, ktlint formatting, Android Lint with `warningsAsErrors`, Kotlin `allWarningsAsErrors`. Approve detekt (Apache-2.0) and ktlint (MIT) as build-only tools under §3.3 rule 7. | §3.6 CI checks; §3.3 rule 7 | CR-30, CR-21, CR-27 | Yes, build-only (detekt Gradle plugin; ktlint through detekt `formatting` or the ktlint Gradle plugin). Licences to be confirmed in the W1.1 PR. |
+| P-1 | Add static analysis to the "CI checks from W1.1": detekt with a committed config, ktlint formatting, Android Lint with `warningsAsErrors`, Kotlin `allWarningsAsErrors`. Approve detekt (Apache-2.0) and ktlint (MIT) as build-only tools under §3.3 rule 7. | §3.6 CI checks; §3.3 rule 7 | CR-30, CR-21, CR-27 | Yes, build-only (detekt Gradle plugin; ktlint through detekt `formatting`, §13 answer 2). Licences to be confirmed in the W1.1 PR. |
 | P-2 | Add a coverage gate for `:core:*` (line ≥ 80 %, branch ≥ 70 %, no drop > 1 point per PR) using Gradle's built-in JaCoCo plugin. | §3.6 CI checks; §7.1 | CR-42 | No (JaCoCo ships with Gradle) |
 | P-3 | Extend §3.3 rule 5: in `debug`, StrictMode thread policy `detectAll()` (or at least disk reads, disk writes, network, custom slow calls) and VM policy `detectLeakedClosableObjects`, `detectActivityLeaks`, `detectLeakedRegistrationObjects`, all with `penaltyLog`; instrumented CI runs fail on StrictMode violations from the app package. | §3.3 rule 5 | CR-12 (the harness detected only writes and missed every read) | No |
 | P-4 | State which configuration changes the single Activity handles itself (`android:configChanges`) and require one instrumented test per handled change (at least `keyboard`, `keyboardHidden`, `navigation`, `uiMode`, `screenSize`, `smallestScreenSize`, `screenLayout`, `density`, `fontScale`, `locale`, `layoutDirection`), asserting that fullscreen video and the WebView survive. | §3.4 / §3.6 (or FR-14) | CR-15, A-01 | No |
 | P-5 | CI hardening as a §3.6 rule: top-level `permissions: contents: read`; a `concurrency` group with `cancel-in-progress` for PRs; `timeout-minutes` on every job; third-party actions pinned to full commit SHAs; build once and reuse the artifact (already stated); every emulator suite and job timeout classified BLOCKED vs FAIL. | §3.6; §7.3 | CR-60, CR-61, CR-63 | No |
 | P-6 | Record the cleartext decision: an explicit `network_security_config.xml` (cleartext allowed for page loads so `http://` sites open with the "Not secure" indicator; the app's own code makes no network calls, NFR-11), plus a §5.1 row and a readback test. Whether WebView applies the app's cleartext setting on every API level from 26 is UNVERIFIED and should be checked in W1.2. | §5, §5.1 | CR-05 | No |
 | P-7 | Add a release-logging rule to §5.4: no URLs, page titles, search terms or identifiers in `releaseLike`/`release` logs or crash reports; logcat in release limited to warnings and errors; the debug JSONL export (§7.5) is the only log that may carry URLs. | §5.4; §7.5 | CR-06 | No |
-| P-8 | If any Python or shell tooling is kept or added for W1 (CI helpers, evidence reports): `ruff` with a committed config and `shellcheck` at default severity as CI steps. | §3.6 or §7.1 | CR-44, CR-50, CR-51, CR-53 | Yes, CI-only (ruff, MIT; shellcheck, GPL-3.0 as a CI tool, not linked or shipped; the founder may prefer to approve this explicitly) |
+| P-8 | For the remaining Python and shell tooling only (for example `tools/repo/`): `ruff` with a committed config and `shellcheck` at default severity as CI steps. | §3.6 or §7.1 | CR-44, CR-50, CR-51, CR-53 | Yes, CI-only (ruff, MIT; shellcheck, GPL-3.0 as a CI tool, not linked or shipped; approved 2026-12-05) |
 | P-9 | Extend the existing §3.3 source check (no new dependency, same Gradle/grep task) with: no `addJavascriptInterface`; no `KEYCODE_BACK` and no `onBackPressed` override; no `GlobalScope`, `runBlocking` or `Thread.sleep` in `main` sources; no `getDeclaredMethod`/`getMethod`/`getDeclaredField`/`setAccessible` in `main`; `pauseTimers`/`resumeTimers` only in `WebViewProcessOwner`; `android.util.Log` only in the logger implementation; no literal versions in `*.gradle.kts`. | §3.3 rule 1 (check); §3.6 | CR-01, CR-04, CR-11, CR-14, CR-23, CR-32; L1 | No |
 | P-10 | Add to §5: exported components never forward extras blindly and never execute test hooks; external intents are parsed into an allow-listed model. Add a §3.6 CI check that the `releaseLike` APK contains no debug hook or fixture classes (harness pattern: the `DEBUG_P1_CLOCK` absence check). | §5; §3.6 | CR-01, CR-11 | No |
 | P-11 | State in FR-43 / §3.4 that the crash-loop window (≤ 2 per 60 s) is measured with `elapsedRealtime`, not the wall clock. | §3.4 (2) / FR-43 | CR-17 | No |
@@ -240,9 +241,13 @@ These items would change or extend TECH_SPEC v1.3. They are **proposals only**: 
 | ES-9.x PR rules | — | — |
 | §11 proposals | see the table | — |
 
-## 13. Open questions for the Lead
+## 13. Lead answers (resolved)
 
-1. Coverage numbers in ES-6.2 (80 % line / 70 % branch) are a starting proposal. Confirm or change before W1.1.
-2. ktlint through detekt `formatting` versus the separate ktlint Gradle plugin: the W1.1 PR should pick one, not both.
-3. PR size guideline (about 400 lines of production code): confirm.
-4. Whether ES-9.3 (Conventional Commits) should get a CI check or stay a review item.
+Answered by the Lead on PR #55 (2026-12-05) and approved by the founder with this document (2026-12-05).
+
+| # | Question | Answer | Status |
+|---|---|---|---|
+| 1 | Coverage numbers in ES-6.2 | 80 % line / 70 % branch for `:core:*`: confirmed. | Resolved |
+| 2 | ktlint through detekt `formatting` or the separate ktlint Gradle plugin | ktlint through detekt `formatting` (one plugin, not both). ES-1.1 and P-1 apply this. | Resolved |
+| 3 | PR size guideline | About 400 lines of production code per PR: confirmed (ES-9.1). | Resolved |
+| 4 | Conventional Commits: CI check or review item | Review item, not a CI check (ES-9.3). | Resolved |

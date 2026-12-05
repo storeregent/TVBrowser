@@ -1,7 +1,7 @@
 # Code Review: W0 Harness, Tools and CI (December 2026)
 
 **Reviewer:** Expert Agent (Task B, `reports/W1/briefs/EXPERT_AGENT_BRIEF.md`)
-**Date:** 2026-12-03
+**Date:** 2026-12-05
 **Code reviewed:** `main` @ `517e836`. The review scope is byte-identical to `356c527` (`git diff --stat 356c527 517e836 -- prototype/w0-harness .github` is empty), so every `file:line` below is valid for both commits.
 **Scope:**
 - `prototype/w0-harness/harness/` (Kotlin, Gradle, unit tests, manifests, assets)
@@ -16,7 +16,7 @@
 - `reports/expert-review/CODE_REVIEW_e1467ad.md` and `LEAD_TRIAGE_e1467ad.md`: the earlier external review and its Lead triage. Where a finding here repeats one of those, it says so and states whether it is still present at `356c527`.
 - `reports/W0/W0_TECHNICAL_FINAL_REPORT.md` §3: lessons L1–L10 (checked in §5).
 - `docs/technical/TECH_SPEC_v1.3.md`: the W1 rules referenced below. It is not edited by this review.
-- `docs/technical/ENGINEERING_STANDARDS.md` (DRAFT, same PR): turns the "carry to W1" findings into checkable rules.
+- `docs/technical/ENGINEERING_STANDARDS.md` (same PR; v1.0, approved by the founder on 2026-12-05): turns the "carry to W1" findings into checkable rules.
 
 ---
 
@@ -191,7 +191,7 @@ All paths are relative to `prototype/w0-harness/` unless they start with `.githu
 
 ## 6. Test and tool runs (real results only)
 
-All runs were made in this sandbox on 2026-12-03 against `517e836` (harness identical to `356c527`). Python 3.11.2. No JDK, Android SDK or `adb` is installed in the sandbox.
+All runs were made in this sandbox on 2026-12-05 against `517e836` (harness identical to `356c527`). Python 3.11.2. No JDK, Android SDK or `adb` is installed in the sandbox.
 
 | Run | Command | Result | Status |
 |---|---|---|---|
