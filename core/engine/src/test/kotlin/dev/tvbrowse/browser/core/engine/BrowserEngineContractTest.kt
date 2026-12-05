@@ -1,11 +1,11 @@
 package dev.tvbrowse.browser.core.engine
 
 import dev.tvbrowse.browser.core.engine.testing.FakeEngine
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Test
@@ -31,16 +31,15 @@ class BrowserEngineContractTest {
     @Test
     fun eventsReachCollectorsInOrder() = runTest {
         val engine = FakeEngine()
-        val received = mutableListOf<EngineEvent>()
-        val collector = launch(UnconfinedTestDispatcher(testScheduler)) {
-            engine.events.take(4).toList(received)
-        }
+        val collected = async { engine.events.take(4).toList() }
+        // Let the collector subscribe before the engine emits (virtual time, no sleep).
+        yield()
 
         engine.emit(EngineEvent.PageStarted("https://example.com/"))
         engine.emit(EngineEvent.PageFinished("https://example.com/"))
         engine.emit(EngineEvent.HistoryChanged(canGoBack = true))
         engine.emit(EngineEvent.RendererGone)
-        collector.join()
+        val received = collected.await()
 
         assertEquals("https://example.com/", (received[0] as EngineEvent.PageStarted).url)
         assertEquals("https://example.com/", (received[1] as EngineEvent.PageFinished).url)

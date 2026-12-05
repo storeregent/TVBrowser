@@ -11,6 +11,7 @@ import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 import org.gradle.work.DisableCachingByDefault
+import java.io.File
 
 /**
  * P-10 / ES-6.9: debug-only and fixture classes must not be in a `releaseLike` APK.
@@ -32,22 +33,31 @@ abstract class DebugClassAbsenceTask : DefaultTask() {
     @TaskAction
     fun check() {
         val apks = apkDirectory.get().asFile.listFiles { file -> file.extension == "apk" }.orEmpty().sorted()
-        if (apks.isEmpty()) throw GradleException("No APK found in ${apkDirectory.get().asFile}")
+        val problems = if (apks.isEmpty()) {
+            listOf("No APK found in ${apkDirectory.get().asFile}")
+        } else {
+            apks.mapNotNull { apk -> problemIn(apk) }
+        }
+        if (problems.isNotEmpty()) throw GradleException(problems.joinToString("\n"))
+    }
+
+    /** The failure message for [apk], or null when it passes. */
+    private fun problemIn(apk: File): String? {
         val prefixes = descriptorPrefixes.get()
-        apks.forEach { apk ->
-            val found = DexMarkerScan.prefixesFoundIn(apk, prefixes)
-            if (expectPresent.get()) {
-                if (found != prefixes.toSet()) {
-                    throw GradleException(
-                        "Fail-first proof broken: ${apk.name} should contain $prefixes but the detector found $found",
-                    )
-                }
+        val found = DexMarkerScan.prefixesFoundIn(apk, prefixes)
+        return if (expectPresent.get()) {
+            if (found == prefixes.toSet()) {
                 logger.lifecycle("Fail-first proof (debug classes): the detector finds $found in ${apk.name}")
+                null
             } else {
-                if (found.isNotEmpty()) {
-                    throw GradleException("${apk.name} contains debug-only or fixture classes (P-10): $found")
-                }
+                "Fail-first proof broken: ${apk.name} should contain $prefixes but the detector found $found"
+            }
+        } else {
+            if (found.isEmpty()) {
                 logger.lifecycle("Debug-class absence (${apk.name}): none of $prefixes - OK")
+                null
+            } else {
+                "${apk.name} contains debug-only or fixture classes (P-10): $found"
             }
         }
     }

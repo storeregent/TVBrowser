@@ -12,7 +12,8 @@ jvmTarget = "17"
 
 # Build plugins
 agp = "9.5.3"
-kotlin = "2.5.0"
+# Kotlin 2.4.x: Hilt 2.61 reads Kotlin metadata up to 2.4.0 (2.5.0 fails in hiltJavaCompile).
+kotlin = "2.4.21"
 ksp = "2.3.15"
 hilt = "2.61"
 
