@@ -19,15 +19,20 @@ Maintained by the Lead Orchestrator. Each entry records **what the founder decid
 | — | **D-1 deferred** (NOT TESTED, risk accepted; re-entry triggers recorded) | 2026-12-03 | Founder chat | `reports/W0/D1_DEFERRAL_RECORD.md` |
 | F-D1…F-D4 | **D-3 GO with changes:** personal Play account; Fire OS sideload-only (no Amazon store in v1, no Vega); FR-31 kept with C-4 rules; FR-16 not in v1 | 2026-12-03 | Founder chat ("all your recommendations are fine" (translated from Roman Urdu)) | `reports/W0/D3_LEAD_MEMO.md` §6 |
 | — | **W0 closed** (D-2 closed with risks accepted; A-01 UNVERIFIED on founder-manual evidence) and a W1 start plan requested; small issues are resolved later | 2026-12-04 | Founder chat ("Close W0 and make the plan for starting W1" (translated from Roman Urdu)) | `reports/W0/W0_TECHNICAL_FINAL_REPORT.md`, `reports/W1/W1_START_PLAN.md` (awaiting approval) |
-| F-18, F-22 | **minSdk 26, targetSdk 36, compileSdk 37** | 2026-12-05 | Founder chat ("all recommendations are fine" (translated from Roman Urdu)) on the Lead's W1 decision table | `reports/W1/V1_3_CHANGE_LIST.md` FD-5 |
-| F-20 | **Safe Browsing ON by default in `gms`** (disclosed), OFF in `nogms`; WebView `MetricsOptOut=true` in both | 2026-12-05 | Same | FD-6 |
-| F-25 | **Android 16 Back: migrate** to predictive-back-compatible APIs; no opt-out | 2026-12-05 | Same | FD-7 |
-| F-30 | **FR-56 covers every `accounts.google.com` sign-in** (incl. YouTube/Gmail) | 2026-12-05 | Same | FD-8 |
-| F-13 | App name / `applicationId`: placeholder in W1; final before the first Play upload (≤W15) | 2026-12-05 | Same | FD-9 |
-| F-31 | **Play App Signing**; the founder creates the upload key with 2 backups before the first upload | 2026-12-05 | Same | FD-10 |
-| F-10 | **Closed source, private repo, no F-Droid** in v1 | 2026-12-05 | Same | FD-11 |
-| — | **Human expert review ½–1 day after W1.1** (reviewer and cost chosen by the founder) | 2026-12-05 | Same | FD-12 |
-| — | Expert review of the W1 plan accepted with the Lead's dispositions; **W1 Step 0 (documents) authorised**. W1 code waits for D-4 | 2026-12-05 | Same | `reports/W1/W1_START_PLAN.md` v2 |
+| F-18, F-22 | **minSdk 26, targetSdk 36, compileSdk 37** | 2026-12-04 | Founder chat ("all recommendations are fine" (translated from Roman Urdu)) on the Lead's W1 decision table | `reports/W1/V1_3_CHANGE_LIST.md` FD-5 |
+| F-20 | **Safe Browsing ON by default in `gms`** (disclosed), OFF in `nogms`; WebView `MetricsOptOut=true` in both | 2026-12-04 | Same | FD-6 |
+| F-25 | **Android 16 Back: migrate** to predictive-back-compatible APIs; no opt-out | 2026-12-04 | Same | FD-7 |
+| F-30 | **FR-56 covers every `accounts.google.com` sign-in** (incl. YouTube/Gmail) | 2026-12-04 | Same | FD-8 |
+| F-13 | App name / `applicationId`: placeholder in W1; final before the first Play upload (≤W15) | 2026-12-04 | Same | FD-9 |
+| F-31 | **Play App Signing**; the founder creates the upload key with 2 backups before the first upload | 2026-12-04 | Same | FD-10 |
+| F-10 | **Closed source, private repo, no F-Droid** in v1 | 2026-12-04 | Same | FD-11 |
+| — | **Human expert review ½–1 day after W1.1** (reviewer and cost chosen by the founder) | 2026-12-04 | Same | FD-12 |
+| — | Expert review of the W1 plan accepted with the Lead's dispositions; **W1 Step 0 (documents) authorised**. W1 code waits for D-4 | 2026-12-04 | Same | `reports/W1/W1_START_PLAN.md` v2 |
+| — | **English only:** every repo file in English (docs, code, comments, commits, PRs); the repo stays clean and export-ready; one Expert Agent translates the repo, reviews the code deeply and prepares export hygiene | 2026-12-04 | Founder chat | `AGENTS.md` §7 (PR #50), `reports/W1/briefs/EXPERT_AGENT_BRIEF.md` |
+| — | **One Expert Agent does Task A → B → C in one session**, one PR per task, a new branch after each merge | 2026-12-04 | Founder chat | PR #51 |
+| — | **Product agent replaced** after it stopped; the new agent took over PR #47 as PR #53 and stays the Product agent | 2026-12-04 | Founder chat | PR #53 (supersedes #47, closed) |
+
+> **Date correction (Lead, 2026-12-05):** the rows above for F-18…F-31, FD-12 and the Step 0 authorisation were first written as 2026-12-05. That date was a Lead error. GitHub timestamps show that PR #45, which recorded these decisions, was created on 2026-12-04 at 16:29 UTC. The decisions were therefore made on 2026-12-04. The same correction was applied in `reports/W1/`, PRD v1.3, TECH_SPEC v1.3 and `validation-results.md`.
 
 ## Still open, needed soon
 

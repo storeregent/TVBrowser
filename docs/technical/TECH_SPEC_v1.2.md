@@ -1,5 +1,5 @@
 # TECH SPEC — Next-Gen Android TV Browser (Engineering)
-> Translated to English on 2026-12-03. Original wording: commit `8b55834`. Line numbers cited by older reports refer to that commit.
+> Translated to English on 2026-12-04. Original wording: commit `8b55834`. Line numbers cited by older reports refer to that commit.
 
 **Version:** 1.2 (W0-start edition) · **Date:** 2026-11-27 · **Companion:** `PRD_v1.2.md`, `W0_Validation_Plan_v1.2.md`
 **Status:** W1 (coding) after the W0 gate. **Legend (canonical):** `P0 = v1 (W1–W16)` · `P1 = v1.1 (after RC)` · `P2 = v2/explore`. Every FR has a `Phase` column. **P0 = 35 FR** (there were 34 in v1.1; +FR-56 = 35; FR-33b was P1 and was deleted, so the P0 count is not affected).

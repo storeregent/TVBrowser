@@ -41,7 +41,7 @@
 4. **3 runs each** on `https://adblock.turtlecute.org`; record score + screenshot + variance log.
 5. **Per run, record the benchmark commit SHA** — the `Turtlecute33/adblocktest` commit the page is built from (currently `5be43eb`) — so each result is tied to a known, reproducible benchmark version.
 6. Note failing categories (network / cosmetic / popup / first-party / per-service) from the site's own breakdown.
-7. Raw logs + screenshots → `W0/logs/` (evidence root, F-12); path in `validation-results.md` Section B.
+7. Raw logs + screenshots → `reports/W0/logs/` (evidence root, F-12); path in `validation-results.md` Section B.
 
 **Control-score interpretation:** the plain-WebView reference is the *control* (browser-level blocking only, harness blocklist OFF). If that control scores **well above 0%**, it signals network/DNS-level filtering is already blocking ads/trackers on this device/network — i.e. the score reflects filtering *outside* the browser, not the app. Such a result **must not be compared across different Wi-Fi / networks** (Private DNS and provider DNS differ). Re-run on a neutral network if the control is unexpectedly high.
 
@@ -110,4 +110,4 @@ The Play Console FGS declaration asks for a demo video [S3b]. Script (C-9: **no 
 ### Logs index
 | Protocol | Log path | Result in `validation-results.md` |
 |---|---|---|
-| P1…P10 | `W0/logs/...` | Section B |
+| P1…P10 | `reports/W0/logs/...` | Section B |

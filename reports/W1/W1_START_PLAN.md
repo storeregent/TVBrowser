@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Author | Lead orchestrator. v1 2026-12-04 (PR #43), **v2 2026-12-05** after the expert review (PR #44) and the founder's answers |
-| Status | **Step 0 is authorised.** The founder accepted all Lead recommendations (2026-12-05: "sab recommendations theek"). W1 **code** (Step 1) starts only after D-4, when the founder approves v1.3 |
+| Author | Lead orchestrator. v1 2026-12-04 (PR #43), **v2 2026-12-04** after the expert review (PR #44) and the founder's answers |
+| Status | **Step 0 is authorised.** The founder accepted all Lead recommendations (2026-12-04: "all recommendations are fine", translated from Roman Urdu). W1 **code** (Step 1) starts only after D-4, when the founder approves v1.3 |
 | Inputs | `reports/W1/V1_3_CHANGE_LIST.md` (what v1.3 must contain), `reports/expert-review/W1_PLAN_REVIEW.md` + Lead disposition (PR #44 comment 7417281544), `reports/W0/W0_TECHNICAL_FINAL_REPORT.md` |
 | Rules | Architecture first. Every fix comes with a fail-first test. Lead reviews line by line. The founder merges only after Lead ACCEPT. No two agents edit the same file. Every agent ends with the AGENTS.md §9 report |
 

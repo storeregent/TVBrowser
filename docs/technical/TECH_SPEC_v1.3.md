@@ -1,6 +1,6 @@
 # TECH SPEC — Next-Gen Android TV Browser (Engineering)
 
-**Version:** 1.3 (W1-start edition) · **Inputs dated:** up to 2026-12-05 (`reports/W1/V1_3_CHANGE_LIST.md`) · **Companion:** `docs/product/PRD_v1.3.md` (Product, Step 0.3), `docs/validation/W0_Validation_Plan_v1.2.md`, `docs/validation/protocols.md`
+**Version:** 1.3 (W1-start edition) · **Inputs dated:** up to 2026-12-04 (`reports/W1/V1_3_CHANGE_LIST.md`) · **Companion:** `docs/product/PRD_v1.3.md` (Product, Step 0.3), `docs/validation/W0_Validation_Plan_v1.2.md`, `docs/validation/protocols.md`
 **Base:** copy of `docs/technical/TECH_SPEC_v1.2.md` (v1.2 is not edited). **Binding rule (F-02, AU-C01):** this file is a **DRAFT for founder approval D-4**. After D-4, v1.3 is the binding spec and v1.2 is history. Open questions live **only** in §9 "Open items with deadline". Everything else is written as decided.
 **Legend (canonical):** `P0 = v1 (W1–W16)` · `P1 = v1.1 (after RC)` · `P2 = v2/explore`. Every FR has a `Phase` column. **P0 = 36 FR** (v1.2 had 35; +FR-14b new in v1.3; FR-42 is "reserved" and not counted).
 
@@ -22,14 +22,14 @@
 | FD-2 (F-D2) | Fire OS **sideload-only** in v1. No Amazon Appstore case. Vega not supported (AU-C09) | D-08 | 2026-12-03 |
 | FD-3 (F-D3) | Keep FR-31 with the P-C4 rules: files only, refuse `.m3u8` / `.mpd` / `blob:` | FR-31 | 2026-12-03 |
 | FD-4 (F-D4) | FR-16 not in v1 (P1 / v1.1). No `FOREGROUND_SERVICE_MEDIA_PLAYBACK` in the v1 manifest. §4 is split into v1 / v1.1 (AU-C18) | FR-16, §4 | 2026-12-03 |
-| FD-5 (F-18, F-22) | **minSdk 26, targetSdk 36, compileSdk 37.** compileSdk ≠ targetSdk is allowed. compileSdk 36 held back Compose BOM 2026.08.00+ (Compose 1.12) and activity 1.13 in the harness (`prototype/w0-harness/README.md`, version notes 2026-11-28) | NFR-07, §3 | 2026-12-05 |
-| FD-6 (F-20) | **Safe Browsing ON by default in `gms`**, disclosed in the privacy notice and in Settings. In `nogms` it is OFF and Settings shows "not available on this device type". **`MetricsOptOut=true` in both flavors.** Mechanism: a per-WebView setting applied by one owner (`WebViewFactory` in `WebViewProcessOwner`), not a manifest-only flag | D-13, NFR-11, §5, §5.1 | 2026-12-05 |
-| FD-7 (F-25) | **Android 16 Back: migrate** to the predictive-back-compatible AndroidX API (`OnBackPressedDispatcher` / `OnBackPressedCallback`). No temporary opt-out (`android:enableOnBackInvokedCallback="false"` is not used). CI tests Back on API 36 on every PR (AU-C10) | FR-05, FR-06, NFR-07, §3.5, §7 | 2026-12-05 |
-| FD-8 (F-30) | **FR-56 covers every `accounts.google.com` sign-in**, including YouTube and Gmail, not only third-party OAuth (AU-C26) | FR-56, D-12 | 2026-12-05 |
-| FD-9 (F-13) | Brand name / `applicationId`: **placeholder `dev.tvbrowse.browser` in W1**. The final name and ID are decided **before the first Play upload (≤W15)** | §3.6 | 2026-12-05 |
-| FD-10 (F-31) | **Play App Signing.** The founder creates the upload key and keeps 2 backups before the first upload. Debug and release-like builds use a **committed, non-secret debug keystore** | §3.6, §5 | 2026-12-05 |
-| FD-11 (F-10) | **Closed source, private repo, no F-Droid** in v1 (AU-C13). Revisit before the repo is made public | §5 | 2026-12-05 |
-| FD-12 | **Human expert review, ½–1 day, after W1.1 and before W1.2 merges.** It covers §3 Architecture of this file plus the W1.1 skeleton PR. The founder picks the reviewer and the cost | §3 (review target), §7.5 | 2026-12-05 |
+| FD-5 (F-18, F-22) | **minSdk 26, targetSdk 36, compileSdk 37.** compileSdk ≠ targetSdk is allowed. compileSdk 36 held back Compose BOM 2026.08.00+ (Compose 1.12) and activity 1.13 in the harness (`prototype/w0-harness/README.md`, version notes 2026-11-28) | NFR-07, §3 | 2026-12-04 |
+| FD-6 (F-20) | **Safe Browsing ON by default in `gms`**, disclosed in the privacy notice and in Settings. In `nogms` it is OFF and Settings shows "not available on this device type". **`MetricsOptOut=true` in both flavors.** Mechanism: a per-WebView setting applied by one owner (`WebViewFactory` in `WebViewProcessOwner`), not a manifest-only flag | D-13, NFR-11, §5, §5.1 | 2026-12-04 |
+| FD-7 (F-25) | **Android 16 Back: migrate** to the predictive-back-compatible AndroidX API (`OnBackPressedDispatcher` / `OnBackPressedCallback`). No temporary opt-out (`android:enableOnBackInvokedCallback="false"` is not used). CI tests Back on API 36 on every PR (AU-C10) | FR-05, FR-06, NFR-07, §3.5, §7 | 2026-12-04 |
+| FD-8 (F-30) | **FR-56 covers every `accounts.google.com` sign-in**, including YouTube and Gmail, not only third-party OAuth (AU-C26) | FR-56, D-12 | 2026-12-04 |
+| FD-9 (F-13) | Brand name / `applicationId`: **placeholder `dev.tvbrowse.browser` in W1**. The final name and ID are decided **before the first Play upload (≤W15)** | §3.6 | 2026-12-04 |
+| FD-10 (F-31) | **Play App Signing.** The founder creates the upload key and keeps 2 backups before the first upload. Debug and release-like builds use a **committed, non-secret debug keystore** | §3.6, §5 | 2026-12-04 |
+| FD-11 (F-10) | **Closed source, private repo, no F-Droid** in v1 (AU-C13). Revisit before the repo is made public | §5 | 2026-12-04 |
+| FD-12 | **Human expert review, ½–1 day, after W1.1 and before W1.2 merges.** It covers §3 Architecture of this file plus the W1.1 skeleton PR. The founder picks the reviewer and the cost | §3 (review target), §7.5 | 2026-12-04 |
 
 ---
 
