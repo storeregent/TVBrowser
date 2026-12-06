@@ -6,7 +6,9 @@
 #   fail-first proof. Then the two compiler/Lint probes must fail. The APKs and their SHA-256 sums are uploaded
 #   as `tvbrowse-<shortSHA>` (the founder installs from there).
 # Job 2 `emulator` (only on workflow_dispatch or when the `run-emulator` label is added to a PR): Android TV
-#   emulator on API 36 (plus API 26 for a milestone run): HomeSmokeTest, upgrade install, 5 cold starts, Back.
+#   emulator on API 36 (plus API 26 for a milestone run), config/ci/emulator_smoke.sh: WebView version, the test
+#   page server on the host (10.0.2.2), every instrumented test (HomeSmokeTest, W1.2 T-1…T-7), StrictMode gate,
+#   debug JSONL pull, upgrade install, 5 cold starts, T-8 on releaseLike, Back.
 #   Emulator evidence only, never a physical-device result.
 #
 # Signing: debug and releaseLike use the committed non-secret debug keystore (FD-10), so every build installs
