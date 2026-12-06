@@ -4,8 +4,11 @@ TVBrowse is a web browser for Android TV and Google TV, built for the remote con
 the system WebView. This repository holds the production app (W1 onwards), its specs and the frozen W0
 prototype.
 
-**Status: W1.1 production skeleton.** The app opens an empty Home (the "TVBrowse" wordmark and a placeholder line)
-and Back exits. There is no WebView, no network access, no URL bar and no HUD yet; they arrive in W1.2 and W1.3.
+**Status: W1.2 engine.** Home shows the "TVBrowse" wordmark and a **temporary address field**. Type an `http` or
+`https` address (`example.com` becomes `https://example.com`) and press OK on the keyboard's Go key: the page opens
+full screen. Back goes back in the page history, then to Home, then leaves the app (TECH_SPEC §3.5 cases 1, 2, 4).
+A crashed web page reloads by itself. There is no search, no first-run screen, no URL bar and no HUD yet; they
+arrive in W1.3. Plain words are refused with a message until the search engine choice exists (FD-15).
 "TVBrowse" and the package name `dev.tvbrowse.browser` are placeholders until FD-9.
 
 ## Module map
@@ -15,10 +18,10 @@ TECH_SPEC §3.2 and §3.3 define the modules and their dependency rules.
 | Module | What it holds | May depend on |
 |---|---|---|
 | `:app` | `@HiltAndroidApp` application, the single `MainActivity` (Compose), DI wiring, manifest, signing | all modules |
-| `:feature:browser` | `BrowserViewModel` (MVI), `BrowserScreen` with Home, `InputController` (the Back callback stack) | `:core:engine`, `:core:ui` (**never** `:engine:webview`) |
+| `:feature:browser` | `BrowserViewModel` and `BrowserReducer` (MVI), `BrowserScreen` with Home (address field) and the page, `InputController` (the Back callback stack) | `:core:engine`, `:core:ui` (**never** `:engine:webview`) |
 | `:core:ui` | TV theme (type scale, colour tokens), overscan safe area, `EngineSurface`, strings | Compose |
-| `:core:engine` | Pure Kotlin/JVM: `BrowserEngine`, `EngineCommand`, `EngineEvent`, `TabManager`; `FakeEngine` in `testFixtures` | coroutines only |
-| `:engine:webview` | `SystemWebViewEngine` (no-op in W1.1). The **only** module allowed to use `android.webkit` / `androidx.webkit` | `:core:engine` |
+| `:core:engine` | Pure Kotlin/JVM: `BrowserEngine`, `EngineCommand`, `EngineEvent`, `TabManager`, `NavMirror`, `UrlPolicy`, `CrashLoopGuard`, `WebViewVersionPolicy`, `SecurityDefaults`, the `Logger` interface; `FakeEngine` in `testFixtures` | coroutines only |
+| `:engine:webview` | `SystemWebViewEngine`, `WebViewFactory` (the only WebView constructor), `WebViewProcessOwner` (timers, renderer recovery, version guard), `WebViewEngineSurface`; debug-only `WebViewTestHooks`. The **only** module allowed to use `android.webkit` / `androidx.webkit` | `:core:engine`, `:core:ui` |
 
 The shared build settings live in the `build-logic/` convention plugins (`tvbrowse.android.application`,
 `tvbrowse.android.library`, `tvbrowse.android.compose`, `tvbrowse.jvm.library`, `tvbrowse.hilt`, `tvbrowse.root`).
@@ -34,7 +37,7 @@ downloads Gradle 9.9.3 and checks its SHA-256.
 
 | Variant | Command | Notes |
 |---|---|---|
-| `gmsDebug` / `nogmsDebug` | `./gradlew :app:assembleGmsDebug` / `:app:assembleNogmsDebug` | StrictMode on, pseudolocales `en-XA` and `ar-XB` |
+| `gmsDebug` / `nogmsDebug` | `./gradlew :app:assembleGmsDebug` / `:app:assembleNogmsDebug` | StrictMode on, pseudolocales `en-XA` and `ar-XB`, diagnostics strip, `chrome://crash` allowed |
 | `gmsReleaseLike` / `nogmsReleaseLike` | `./gradlew :app:assembleGmsReleaseLike` / `:app:assembleNogmsReleaseLike` | R8 and resource shrinking, not debuggable, signed with the debug keystore |
 | `gmsRelease` / `nogmsRelease` | `./gradlew :app:assembleGmsRelease` | Unsigned: Play App Signing signs it (FD-10) |
 
@@ -43,8 +46,8 @@ APKs land in `app/build/outputs/apk/<flavor>/<buildType>/`.
 Checks:
 
 - `./gradlew ciFast` runs everything the fast CI job runs: the four APKs, all unit tests, detekt with ktlint, Lint,
-  the source policy, the permission allow-list, the releaseLike debug-class check and the coverage gate, each
-  with its fail-first proof.
+  the source policy, the permission allow-list, the WebView metrics opt-out on the merged manifests, the
+  releaseLike debug-class check and the coverage gate, each with its fail-first proof.
 - `config/ci/fail_first_probes.sh` runs the two probes that must fail: Lint `HardcodedText` and Kotlin
   `allWarningsAsErrors`.
 - Single checks: `./gradlew detekt`, `./gradlew :app:lintGmsDebug`, `./gradlew sourcePolicyCheck`,
@@ -62,7 +65,7 @@ No other key and no secret may be committed.
 | Job | When | What |
 |---|---|---|
 | **Fast job** (`build`) | every push | `./gradlew ciFast`, the fail-first probes and the tests of the emulator-job scripts (`config/ci/tests/`). Uploads the four APKs and `SHA256SUMS.txt` as the artifact `tvbrowse-<shortSHA>` |
-| **Emulator job** (`emulator`) | only on a manual run (**Actions → android → Run workflow**) or when the label **`run-emulator`** is added to a PR | Downloads the fast job's APKs (no rebuild) and tests them on an Android TV emulator, API 36. A manual run with `milestone` checked also runs API 26. It runs the instrumented Home smoke test, the StrictMode gate (no violation from `dev.tvbrowse` in the debug run), an install over the previous build with a version-name check, 5 cold starts of `gmsReleaseLike` (median) and a Back-exits check. Each result is a run annotation titled `emulator API <level>`, plus one outcome: PASS, FAIL, or BLOCKED (infra) when the emulator did not boot or `adb` was lost |
+| **Emulator job** (`emulator`) | only on a manual run (**Actions → android → Run workflow**) or when the label **`run-emulator`** is added to a PR | Downloads the fast job's APKs (no rebuild) and tests them on an Android TV emulator, API 36. A manual run with `milestone` checked also runs API 26. It records the emulator's WebView version, serves `config/ci/test-pages/` from the CI host (`config/ci/test_page_server.py`, reached at `10.0.2.2`), runs every instrumented test (Home smoke test, T-1…T-7, the WebView version guard), the StrictMode gate (no violation from `dev.tvbrowse` in the debug run), pulls the debug JSONL journal, installs `gmsReleaseLike` over the debug build with a version-name check, measures 5 cold starts of `gmsReleaseLike` (median), runs T-8 (`chrome://crash` is refused in `releaseLike`) and a Back-exits check. Each result is a run annotation titled `emulator API <level>`, plus one outcome: PASS, FAIL, or BLOCKED (infra) when the emulator did not boot or `adb` was lost |
 
 Emulator results are emulator evidence only. They never replace a test on a real TV.
 
@@ -75,10 +78,25 @@ Emulator results are emulator evidence only. They never replace a test on a real
    **Do not uninstall the old build first.** Every W1 build has the same package name, the same signing key
    and a version code that never goes down, so Android installs it as an update.
 5. With adb, the same thing is `adb install -r tvbrowse-<shortSHA>-gms-releaseLike.apk`.
-6. To see which build is installed: TV **Settings → Apps → TVBrowse**. The version is `0.1.0-w1.1+<shortSHA>`,
-   the same short SHA as in the artifact name.
+6. To see which build is installed: TV **Settings → Apps → TVBrowse**. The version is `0.1.0-w1.2+<shortSHA>`,
+   the same short SHA as in the artifact name. A W1.2 build installs over a W1.1 build.
 
 `gms` and `nogms` share one package name in W1, so only one of them can be on a device at a time.
+
+## Debug diagnostics (debug builds only)
+
+A strip at the bottom left of every debug screen shows
+`Build <sha> · <flavor> · WebView <version> · Renderer crashes recovered: N · App restarts: N`. It never takes focus.
+To test renderer recovery, type `chrome://crash` in the address field of a **debug** build: the last real page
+reloads, the app stays open and the counter goes up. The third crash inside 60 seconds shows a message; OK closes it.
+`releaseLike` refuses `chrome://` addresses.
+
+The same counters and the key events (with URLs: this is the only log that may contain them) go to a JSONL file in
+app-private storage. Pull it from a debug build with:
+
+```
+adb exec-out run-as dev.tvbrowse.browser cat files/diagnostics/events.jsonl > events.jsonl
+```
 
 ## Evidence
 
