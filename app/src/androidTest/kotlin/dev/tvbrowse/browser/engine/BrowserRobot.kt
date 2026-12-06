@@ -1,6 +1,8 @@
 package dev.tvbrowse.browser.engine
 
 import android.os.ParcelFileDescriptor
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.ComposeTestRule
@@ -49,10 +51,23 @@ internal class BrowserRobot(private val compose: ComposeTestRule) {
         instrumentation.runOnMainSync { hooks.webViewTestHooks().resetRecoveryState() }
     }
 
+    /**
+     * A fast way to enter an address for the engine tests (T-1…T-7): a semantics text replacement plus the IME
+     * action. The key path a user takes is covered by `AddressKeyInputTest` and T-8 (Lead review R-1).
+     */
     fun typeAddress(text: String) {
         waitForHome()
         compose.onNodeWithTag(BrowserTestTags.ADDRESS_FIELD).performTextReplacement(text)
         compose.onNodeWithTag(BrowserTestTags.ADDRESS_FIELD).performImeAction()
+    }
+
+    /** The text in the address field (its editable text), as the field shows it. */
+    fun addressText(): String = compose.onNodeWithTag(BrowserTestTags.ADDRESS_FIELD).fetchSemanticsNode()
+        .config.getOrNull(SemanticsProperties.EditableText)?.text.orEmpty()
+
+    /** Waits until the address field shows [text]; the caller asserts afterwards, so a timeout names the text. */
+    fun waitForAddressText(text: String) {
+        runCatching { compose.waitUntil(PAGE_TIMEOUT_MS) { addressText() == text } }
     }
 
     fun waitForHome() {

@@ -1,5 +1,6 @@
 """Fail-first proof for config/ci/emulator_smoke.sh (R1 BLOCKED vs FAIL, R2 polling, R3 StrictMode gate, and the
-W1.2 steps: test page server, diagnostics JSONL pull, T-8, versionName from gradle.properties).
+W1.2 steps: test page server, diagnostics JSONL pull, T-8, versionName from gradle.properties). Lead review R-1 of
+#62: like CI, the fake `adb` writes no XML for `uiautomator dump /dev/tty`, so T-8 must read a dump file.
 
 Runs the real script against a fake `adb` (config/test-fixtures/emulator/fake_adb.py): no emulator needed.
 """
@@ -129,6 +130,39 @@ class EmulatorSmokeScriptTest(unittest.TestCase):
 
         self.assertEqual(1, code, summary)
         self.assertIn("**FAIL** T-8 gmsReleaseLike: no refusal message after 2 s; see t8-window.xml", summary)
+
+    def test_t8_reads_the_window_from_a_device_file_and_types_only_into_a_focused_field(self) -> None:
+        code, summary = self.run_smoke()
+
+        self.assertEqual(0, code, summary)
+        calls = (self.state / "calls.txt").read_text().splitlines()
+        self.assertNotIn("/dev/tty", "\n".join(calls))
+        dump_call = "shell uiautomator dump /data/local/tmp/tvbrowse-window.xml"
+        dumps = [i for i, call in enumerate(calls) if call == dump_call]
+        typed = calls.index("shell input text chrome://crash")
+        self.assertTrue(dumps and dumps[0] < typed, calls)
+        self.assertEqual("shell input keyevent KEYCODE_ENTER", calls[typed + 1])
+
+    def test_t8_fails_when_the_address_field_is_not_focused(self) -> None:
+        code, summary = self.run_smoke(FAKE_ADB_FIELD_FOCUSED="0")
+
+        self.assertEqual(1, code, summary)
+        self.assertIn(
+            "**FAIL** T-8 gmsReleaseLike: the address field is not focused 2 s after launch; see t8-window.xml", summary
+        )
+        self.assertNotIn("input text", (self.state / "calls.txt").read_text())
+        self.assertIn('focused="false"', (self.out / "t8-window.xml").read_text())
+
+    def test_a_fatal_exception_fails_and_names_every_crashed_process(self) -> None:
+        logcat = ROOT / "config" / "test-fixtures" / "emulator" / "logcat-fatal.txt"
+        code, summary = self.run_smoke(FAKE_ADB_LOGCAT=str(logcat))
+
+        self.assertEqual(1, code, summary)
+        self.assertIn(
+            "**FAIL** logcat contains 2 FATAL EXCEPTION(s); process(es): com.google.android.tvlauncher, "
+            "dev.tvbrowse.browser",
+            summary,
+        )
 
 
 if __name__ == "__main__":

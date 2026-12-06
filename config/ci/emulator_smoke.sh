@@ -11,7 +11,7 @@
 #   6. Install gmsReleaseLike OVER gmsDebug with `adb install -r` (no uninstall): same package and FD-10 key.
 #      The installed versionName must be <tvbrowse.versionName in gradle.properties>+<short SHA of the APK>.
 #   7. Cold start of gmsReleaseLike: 5 x `am start -S -W`, median of TotalTime.
-#   8. T-8: on gmsReleaseLike, typing chrome://crash in the address field shows the refusal message.
+#   8. T-8: on gmsReleaseLike, the focused address field takes typed keys + Enter; chrome://crash is refused.
 #   9. Screenshot of Home, then Back: the app must leave the foreground (Back exits on Home).
 #
 # Every result is one line in OUT_DIR/SUMMARY.md: PASS, FAIL, or BLOCKED (infra) when the device is gone
@@ -92,8 +92,19 @@ resumed_activity() {
 app_resumed() { [[ "$(resumed_activity)" == *"$activity"* ]]; }
 app_not_resumed() { ! app_resumed; }
 server_ready() { [ -s "$out/test-page-server.port" ]; }
-ui_dump() { { adb shell uiautomator dump /dev/tty 2>/dev/null || true; } | tr -d '\r'; }
+# The window as uiautomator sees it. Lead review R-1 of #62: the dump goes to a file on the device and is read
+# back. `uiautomator dump /dev/tty` printed no XML on CI, because `adb shell` without a terminal has no
+# controlling tty, so T-8 could never see the refusal text. The old file is removed first, so a failed dump is
+# empty, never stale (W0 harness lesson).
+device_dump="/data/local/tmp/tvbrowse-window.xml"
+ui_dump() {
+  adb shell rm -f "$device_dump" >/dev/null 2>&1 || true
+  timeout 30 adb shell uiautomator dump "$device_dump" >/dev/null 2>&1 || true
+  { adb exec-out "cat $device_dump 2>/dev/null" || true; } | tr -d '\r'
+}
 refusal_shown() { ui_dump | grep -qF "$refusal_text"; }
+# uiautomator writes the attributes in a fixed order: class before focused.
+address_field_focused() { ui_dump | grep -qE 'class="android.widget.EditText"[^>]*focused="true"'; }
 # A string from feature/browser strings.xml, so the script cannot drift from the app text (FR-53).
 app_string() {
   python3 -B -c 'import sys, xml.etree.ElementTree as ET
@@ -200,15 +211,23 @@ else
 fi
 
 begin_step "T-8 releaseLike refuses chrome://crash"
-# Home opens with the address field focused; Enter is the field's Go action (single-line text field).
+# The key path a user takes (W0 L6): Home opens with the address field focused, the typed keys go to the field,
+# and Enter is the field's Go action (single-line text field). Every key goes through the input dispatcher.
 if wait_for "$wait_ceiling_s" app_resumed; then
-  adb shell input text "chrome://crash"
-  adb shell input keyevent KEYCODE_ENTER
-  if wait_for "$wait_ceiling_s" refusal_shown; then
-    pass "T-8 gmsReleaseLike: chrome://crash shows \"$refusal_text\""
+  if wait_for "$wait_ceiling_s" address_field_focused; then
+    ui_dump >"$out/t8-before.xml"
+    adb shell input text "chrome://crash"
+    adb shell input keyevent KEYCODE_ENTER
+    if wait_for "$wait_ceiling_s" refusal_shown; then
+      pass "T-8 gmsReleaseLike: chrome://crash shows \"$refusal_text\""
+    else
+      ui_dump >"$out/t8-window.xml"
+      fail "T-8 gmsReleaseLike: no refusal message after ${wait_ceiling_s} s; see t8-window.xml"
+    fi
   else
+    ui_dump >"$out/t8-before.xml"
     ui_dump >"$out/t8-window.xml"
-    fail "T-8 gmsReleaseLike: no refusal message after ${wait_ceiling_s} s; see t8-window.xml"
+    fail "T-8 gmsReleaseLike: the address field is not focused ${wait_ceiling_s} s after launch; see t8-window.xml"
   fi
 else
   fail "T-8: Home is not the resumed activity after ${wait_ceiling_s} s: '$(resumed_activity)'"
@@ -231,7 +250,11 @@ fi
 begin_step "logcat"
 adb logcat -d >"$out/logcat.txt" 2>&1
 if grep -q "FATAL EXCEPTION" "$out/logcat.txt"; then
-  fail "logcat contains a FATAL EXCEPTION"
+  # Every process, not only the app: the process names show whose crash it is (details in the FAIL annotation).
+  crashes="$(grep -c "FATAL EXCEPTION" "$out/logcat.txt" || true)"
+  processes="$(grep -oE 'AndroidRuntime: Process: [^,]+' "$out/logcat.txt" | sed 's/.*Process: //' | sort -u \
+    | paste -sd ',' - | sed 's/,/, /g' || true)"
+  fail "logcat contains ${crashes} FATAL EXCEPTION(s); process(es): ${processes:-unknown}"
 fi
 
 # The last line marks a script that ran to the end (annotate_emulator_results.sh relies on it).

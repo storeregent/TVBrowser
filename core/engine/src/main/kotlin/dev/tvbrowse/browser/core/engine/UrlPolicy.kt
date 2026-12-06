@@ -105,6 +105,10 @@ class UrlPolicy(private val allowChromeTestUrls: Boolean) {
  * Page-initiated navigations (TECH_SPEC §5.1 row "Page-initiated non-web schemes"). W1.2 staging, approved by
  * the Lead: every other scheme (`intent:`, `market:`, `file:`, app schemes, ...) is blocked and never launched;
  * the confirmation dialog arrives in W1.3.
+ *
+ * `data:`, `blob:` and `about:` stay with the WebView because pages use them for their own frames and downloads
+ * (`about:blank` iframes, `blob:` media); Chromium already blocks top-frame `data:` navigations that a page starts
+ * itself, so allowing `data:` here cannot open a page-made document in the main frame.
  */
 object PageNavigationPolicy {
     private val webSchemes = setOf("http", "https", "about", "data", "blob")

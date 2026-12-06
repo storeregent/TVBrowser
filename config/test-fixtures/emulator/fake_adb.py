@@ -9,7 +9,10 @@ State lives in $FAKE_ADB_DIR. Behaviour:
 - `am instrument` fetches <testPageBase>/a.html from the host (10.0.2.2 is the host's loopback here) and
   passes only if the test page server answered with test page A.
 - FAKE_ADB_JSONL=0: `run-as ... cat` of the diagnostics JSONL prints nothing (the file is missing).
-- FAKE_ADB_REFUSAL: the text that `uiautomator dump` shows after `input text` (T-8); empty = no message.
+- FAKE_ADB_REFUSAL: the text that the window shows after `input text` + Enter (T-8); empty = no message.
+- FAKE_ADB_FIELD_FOCUSED=0: the address field is not focused (T-8).
+- `uiautomator dump /dev/tty` writes no XML, as on CI (`adb shell` without a terminal has no tty);
+  `uiautomator dump FILE` writes the window to FILE, and `adb exec-out "cat FILE ..."` reads it.
 """
 
 from __future__ import annotations
@@ -50,6 +53,21 @@ def _instrument(args: list[str]) -> str:
     return "INSTRUMENTATION_STATUS_CODE: 0\nINSTRUMENTATION_STATUS_CODE: -4\nOK (2 tests)"
 
 
+def _window() -> str:
+    """The uiautomator XML of the app window: the address field, and the refusal once keys + Enter arrived."""
+    focused = "true" if os.environ.get("FAKE_ADB_FIELD_FOCUSED", "1") == "1" else "false"
+    typed = (STATE / "typed").read_text() if (STATE / "typed").exists() else ""
+    refusal = os.environ.get("FAKE_ADB_REFUSAL", "") if focused == "true" and (STATE / "entered").exists() else ""
+    field_text = typed if focused == "true" else ""
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?><hierarchy rotation="0">'
+        f'<node index="0" text="{field_text}" resource-id="" class="android.widget.EditText" '
+        f'package="dev.tvbrowse.browser" focusable="true" focused="{focused}" />'
+        f'<node index="1" text="{refusal}" class="android.widget.TextView" package="dev.tvbrowse.browser" />'
+        "</hierarchy>"
+    )
+
+
 def main(args: list[str]) -> int:
     (STATE / "calls.txt").open("a").write(" ".join(args) + "\n")
     if args[:1] == ["get-state"]:
@@ -81,10 +99,19 @@ def main(args: list[str]) -> int:
             print('{"event":"AppStart"}\n{"event":"PageFinished"}')
     elif "input text" in joined:
         (STATE / "typed").write_text(args[-1])
+    elif "KEYCODE_ENTER" in joined:
+        (STATE / "entered").touch()
     elif "uiautomator dump" in joined:
-        typed = STATE / "typed"
-        text = os.environ.get("FAKE_ADB_REFUSAL", "") if typed.exists() else ""
-        print(f'<hierarchy><node text="{text}" /></hierarchy>')
+        target = args[-1]
+        if target != "/dev/tty":
+            (STATE / "device-dump.xml").write_text(_window())
+        print(f"UI hierchary dumped to: {target}")
+    elif args[:2] == ["shell", "rm"]:
+        (STATE / "device-dump.xml").unlink(missing_ok=True)
+    elif args[:1] == ["exec-out"] and joined.startswith("exec-out cat "):
+        dump = STATE / "device-dump.xml"
+        if dump.exists():
+            sys.stdout.write(dump.read_text())
     elif "dumpsys package" in joined:
         print(f"    versionCode=1 minSdk=26 targetSdk=36\n    versionName={os.environ['FAKE_ADB_VERSION_NAME']}")
     elif "am start -S -W" in joined:
