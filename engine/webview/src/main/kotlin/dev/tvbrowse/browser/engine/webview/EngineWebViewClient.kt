@@ -1,0 +1,61 @@
+package dev.tvbrowse.browser.engine.webview
+
+import android.graphics.Bitmap
+import android.net.http.SslError
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.SslErrorHandler
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import dev.tvbrowse.browser.core.engine.EngineEvent
+import dev.tvbrowse.browser.core.engine.PageNavigationPolicy
+import dev.tvbrowse.browser.core.engine.TabManager
+
+/**
+ * The only WebViewClient. Every callback below runs on the main thread (M-4); `shouldInterceptRequest`, which
+ * runs on a WebView worker thread, is deliberately not overridden (ad-block comes in W8–9). Overridden:
+ * `onPageStarted`, `onPageFinished`, `doUpdateVisitedHistory`, `shouldOverrideUrlLoading(WebView,
+ * WebResourceRequest)`, `onReceivedSslError` and `onRenderProcessGone`. Callbacks from a WebView that is no
+ * longer the live one (for example during a teardown) are ignored.
+ */
+internal class EngineWebViewClient(
+    private val owner: WebViewProcessOwner,
+    private val tabManager: TabManager,
+    private val bus: EngineEventBus,
+) : WebViewClient() {
+    override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+        if (url != null && view === owner.liveWebView) bus.emit(EngineEvent.PageStarted(url))
+    }
+
+    override fun onPageFinished(view: WebView, url: String?) {
+        if (url != null && view === owner.liveWebView) bus.emit(EngineEvent.PageFinished(url))
+    }
+
+    /** FR-13 W1–2: mirror the back/forward list. The mirror is restore-only; the WebView list stays the truth. */
+    override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+        if (view !== owner.liveWebView) return
+        val list = view.copyBackForwardList()
+        val entries = (0 until list.size).map { index -> list.getItemAtIndex(index).url }
+        tabManager.onHistoryChanged(entries, list.currentIndex)
+        bus.emit(EngineEvent.HistoryChanged(canGoBack = view.canGoBack(), currentUrl = url))
+    }
+
+    /**
+     * Web schemes stay in the WebView. Every other scheme a page opens (`intent:`, `market:`, `tel:`, ...) is
+     * blocked and never launched (W1.2 staging, Lead-approved; the §5.1 confirmation dialog comes in W1.3).
+     */
+    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+        if (PageNavigationPolicy.isWebScheme(request.url.scheme)) return false
+        if (view === owner.liveWebView) bus.emit(EngineEvent.NonWebSchemeBlocked)
+        return true
+    }
+
+    /** §5.1: a certificate error always cancels the load. There is no "proceed anyway". */
+    override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
+        handler.cancel()
+        if (view === owner.liveWebView) bus.emit(EngineEvent.SslErrorCancelled)
+    }
+
+    override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean =
+        owner.onRenderProcessGone(view, detail.didCrash())
+}

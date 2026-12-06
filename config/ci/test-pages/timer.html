@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Timer test page</title>
+<!-- W1.2 T-5 (W0 L1): window.ticks advances every 100 ms while JavaScript timers run. -->
+<script>
+window.ticks = 0;
+setInterval(function () {
+  window.ticks += 1;
+  var label = document.getElementById("ticks");
+  if (label) label.textContent = String(window.ticks);
+}, 100);
+</script>
+</head>
+<body>
+<h1>TVBrowse timer test page</h1>
+<p>Ticks: <span id="ticks">0</span></p>
+</body>
+</html>

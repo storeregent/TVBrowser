@@ -1,17 +1,67 @@
 package dev.tvbrowse.browser.feature.browser
 
-/** Screens of the browser feature. W1.1 has only Home. */
+import dev.tvbrowse.browser.core.engine.EngineCommand
+import dev.tvbrowse.browser.core.engine.EngineEvent
+import dev.tvbrowse.browser.core.engine.RefusalReason
+import dev.tvbrowse.browser.core.engine.UrlDecision
+
+/** Screens of the browser feature. */
 enum class Screen {
+    /** The wordmark and the temporary address field (W1.2; W1.3 replaces the field with the HUD). */
     Home,
+
+    /** The engine surface, full screen. */
+    Page,
+}
+
+/** A short plain message. The designed error screens come in W1.3. */
+sealed interface UserMessage {
+    /** The address field input was refused by `UrlPolicy`. */
+    data class Refused(val reason: RefusalReason) : UserMessage
+
+    /** A page tried to open another app (`intent:`, `market:`, ...); it was blocked (W1.2 staging). */
+    data object NonWebSchemeBlocked : UserMessage
+
+    /** A TLS certificate error cancelled the load (§5.1). */
+    data object SslError : UserMessage
+
+    /** NFR-12: no WebView package is installed or enabled. */
+    data object WebViewMissing : UserMessage
+
+    /** NFR-12: the WebView is older than the supported minimum. */
+    data object WebViewTooOld : UserMessage
 }
 
 /** Immutable UI state (TECH_SPEC §3.4 MVI). */
-data class UiState(val screen: Screen, val openTabs: Int)
+data class UiState(
+    val screen: Screen,
+    val openTabs: Int,
+    /** The engine's `canGoBack` (§3.5 case 1). */
+    val canGoBack: Boolean = false,
+    /** The URL of the current page, or null before the first page. */
+    val pageUrl: String? = null,
+    val message: UserMessage? = null,
+    /** FR-43: the renderer crashed too often; the message stays until OK or Back dismisses it. */
+    val recoveryLimitShown: Boolean = false,
+) {
+    /** The "Not secure" label on `http://` pages (the real security chip comes with the HUD in W1.3). */
+    val notSecure: Boolean get() = screen == Screen.Page && pageUrl?.startsWith("http://", ignoreCase = true) == true
+}
 
-/** User intents. W1.1 knows only Back. */
+/** User intents and engine events, the only inputs of the reducer. */
 sealed interface BrowserIntent {
     data object Back : BrowserIntent
+
+    /** The address field was submitted; `UrlPolicy` already decided. */
+    data class SubmitAddress(val decision: UrlDecision) : BrowserIntent
+
+    data object DismissRecoveryLimit : BrowserIntent
+
+    data class Engine(val event: EngineEvent) : BrowserIntent
 }
+
+/** The next state and, at most, one engine command to run. */
+data class Reduction(val state: UiState, val command: EngineCommand? = null)
 
 /** Who handles a Back press (TECH_SPEC §3.5 Back callback stack). */
 enum class BackDecision {

@@ -1,0 +1,1 @@
+# Fail-first fixture for debugOnlyKeepRulesFailFirstProof: stands in for build/outputs/mapping/<variant>/mapping.txt.

@@ -1,0 +1,128 @@
+package dev.tvbrowse.browser.engine
+
+import android.os.ParcelFileDescriptor
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performTextReplacement
+import androidx.test.platform.app.InstrumentationRegistry
+import dev.tvbrowse.browser.core.engine.WebViewStatus
+import dev.tvbrowse.browser.core.engine.WebViewVersionPolicy
+import dev.tvbrowse.browser.debug.DebugHooks
+import dev.tvbrowse.browser.feature.browser.BrowserTestTags
+import org.junit.Assume.assumeTrue
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+
+/** Page loads on the emulator can be slow (W0 L8); every wait is for a condition, never a fixed time (M-6). */
+internal const val PAGE_TIMEOUT_MS = 30_000L
+private const val SCRIPT_TIMEOUT_S = 10L
+
+/**
+ * What a user does with the remote, for the instrumented engine tests (T-1…T-7). The test pages come from the
+ * CI host's test-page server; the base URL is the `testPageBase` instrumentation argument
+ * (config/ci/emulator_smoke.sh). Hooks are reached through [DebugHooks], never through an intent (M-1).
+ */
+internal class BrowserRobot(private val compose: ComposeTestRule) {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    val hooks: DebugHooks = DebugHooks.from(instrumentation.targetContext)
+
+    val webViewVersion: String? get() = hooks.processOwner().currentWebViewVersion()
+
+    /** The page tests need a supported WebView; on an older one the guard test covers the device instead. */
+    fun assumeSupportedWebView() {
+        val status = WebViewVersionPolicy.decide(webViewVersion)
+        assumeTrue("WebView '$webViewVersion' is not supported here: $status", status is WebViewStatus.Supported)
+    }
+
+    fun pageUrl(name: String): String {
+        val base = InstrumentationRegistry.getArguments().getString(TEST_PAGE_BASE)
+        return "${checkNotNull(base) { "instrumentation argument '$TEST_PAGE_BASE' is missing" }}/$name"
+    }
+
+    /** A fresh crash-loop window and counter, and D-pad (non-touch) mode as on a TV. */
+    fun resetEngine() {
+        instrumentation.setInTouchMode(false)
+        instrumentation.runOnMainSync { hooks.webViewTestHooks().resetRecoveryState() }
+    }
+
+    /**
+     * A fast way to enter an address for the engine tests (T-1…T-7): a semantics text replacement plus the IME
+     * action. The key path a user takes is covered by `AddressKeyInputTest` and T-8 (Lead review R-1).
+     */
+    fun typeAddress(text: String) {
+        waitForHome()
+        compose.onNodeWithTag(BrowserTestTags.ADDRESS_FIELD).performTextReplacement(text)
+        compose.onNodeWithTag(BrowserTestTags.ADDRESS_FIELD).performImeAction()
+    }
+
+    /** The text in the address field (its editable text), as the field shows it. */
+    fun addressText(): String = compose.onNodeWithTag(BrowserTestTags.ADDRESS_FIELD).fetchSemanticsNode()
+        .config.getOrNull(SemanticsProperties.EditableText)?.text.orEmpty()
+
+    /** Waits until the address field shows [text]; the caller asserts afterwards, so a timeout names the text. */
+    fun waitForAddressText(text: String) {
+        runCatching { compose.waitUntil(PAGE_TIMEOUT_MS) { addressText() == text } }
+    }
+
+    fun waitForHome() {
+        compose.waitUntil(PAGE_TIMEOUT_MS) { exists(BrowserTestTags.ADDRESS_FIELD) }
+    }
+
+    fun exists(tag: String): Boolean = compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
+
+    fun waitUntilFocused(tag: String) {
+        compose.waitUntil(PAGE_TIMEOUT_MS) {
+            runCatching { compose.onNodeWithTag(tag).assertIsFocused() }.isSuccess
+        }
+    }
+
+    /** A real key event through the input pipeline, as from the remote ("BACK", "DPAD_CENTER", ...). */
+    fun pressKey(name: String) {
+        shell("input keyevent $name")
+    }
+
+    fun shell(command: String): String {
+        val output = instrumentation.uiAutomation.executeShellCommand(command)
+        return ParcelFileDescriptor.AutoCloseInputStream(output).use { it.readBytes().decodeToString() }
+    }
+
+    /** Runs [script] in the live page and returns its JSON result (null without a live WebView). */
+    fun evaluate(script: String): String? {
+        val done = CountDownLatch(1)
+        val result = AtomicReference<String?>()
+        instrumentation.runOnMainSync {
+            hooks.webViewTestHooks().evaluate(script) { value ->
+                result.set(value)
+                done.countDown()
+            }
+        }
+        check(done.await(SCRIPT_TIMEOUT_S, TimeUnit.SECONDS)) { "evaluateJavascript did not answer: $script" }
+        return result.get()
+    }
+
+    /** Waits until the live page's text contains [text]: the page is really displayed, not only loaded. */
+    fun waitForPageText(text: String) {
+        compose.waitUntil(PAGE_TIMEOUT_MS) { evaluate(BODY_TEXT)?.contains(text) == true }
+    }
+
+    fun liveWebViewId(): Int? {
+        val id = AtomicReference<Int?>()
+        instrumentation.runOnMainSync { id.set(hooks.webViewTestHooks().liveWebViewId()) }
+        return id.get()
+    }
+
+    fun recoveredCount(): Int = hooks.processOwner().diagnostics.value.rendererCrashesRecovered
+
+    companion object {
+        const val TEST_PAGE_BASE = "testPageBase"
+        const val BODY_TEXT = "document.body ? document.body.innerText : ''"
+        const val PAGE_A_TEXT = "TVBrowse test page A"
+        const val PAGE_B_TEXT = "TVBrowse test page B"
+    }
+}

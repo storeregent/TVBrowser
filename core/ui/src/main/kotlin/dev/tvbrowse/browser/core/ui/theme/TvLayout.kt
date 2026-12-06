@@ -17,6 +17,12 @@ object TvLayout {
     /** Vertical gap between a title and its text. */
     val Gap: Dp = 16.dp
 
+    /** Smallest size of anything the D-pad can focus. */
+    val MinFocusable: Dp = 56.dp
+
+    /** Inner padding of a surface (field, label, message). */
+    val SurfacePadding: Dp = 12.dp
+
     /** Safe-area inset for one edge of a screen that is [extent] wide (or high). */
     fun safeAreaInset(extent: Dp): Dp = maxOf(extent * SAFE_AREA_FRACTION, SafeAreaMinimum)
 }

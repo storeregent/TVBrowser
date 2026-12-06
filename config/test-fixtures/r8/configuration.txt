@@ -1,0 +1,5 @@
+# Fail-first fixture for debugOnlyKeepRulesFailFirstProof: a merged R8 configuration with only the W1.1
+# hand-written rule. The check must report the two generated rules that are missing.
+# The proguard configuration file for the following section is proguard-rules.pro
+-keep class dev.tvbrowse.browser.debug.** { *; }
+# End of content from proguard-rules.pro

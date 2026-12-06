@@ -1,26 +1,103 @@
 package dev.tvbrowse.browser.feature.browser
 
+import dev.tvbrowse.browser.core.engine.EngineCommand
+import dev.tvbrowse.browser.core.engine.EngineEvent
+import dev.tvbrowse.browser.core.engine.RefusalReason
 import dev.tvbrowse.browser.core.engine.TabManager
-import kotlinx.coroutines.flow.first
+import dev.tvbrowse.browser.core.engine.UrlPolicy
+import dev.tvbrowse.browser.core.engine.testing.FakeEngine
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
+// Dispatchers.setMain / resetMain are experimental in kotlinx-coroutines-test.
+@OptIn(ExperimentalCoroutinesApi::class)
 class BrowserViewModelTest {
-    @Test
-    fun startsOnHomeWithTheSingleTab() = runTest {
-        val viewModel = BrowserViewModel(TabManager())
+    private val dispatcher = StandardTestDispatcher()
+    private val engine = FakeEngine()
 
-        assertEquals(UiState(screen = Screen.Home, openTabs = 1), viewModel.state.first())
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(dispatcher)
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    private fun TestScope.viewModel(): BrowserViewModel =
+        BrowserViewModel(TabManager(), engine, UrlPolicy(allowChromeTestUrls = false)).also { advanceUntilIdle() }
+
+    @Test
+    fun startsOnHomeWithTheSingleTab() = runTest(dispatcher) {
+        assertEquals(UiState(screen = Screen.Home, openTabs = 1), viewModel().state.value)
     }
 
     @Test
-    fun backOnHomeLeavesStateUnchanged() = runTest {
-        val viewModel = BrowserViewModel(TabManager())
-        val before = viewModel.state.first()
+    fun anAddressIsNormalizedAndLoaded() = runTest(dispatcher) {
+        val viewModel = viewModel()
 
+        viewModel.onAddressSubmitted("  example.com ")
+
+        assertEquals(listOf(EngineCommand.LoadUrl("https://example.com")), engine.commands)
+        assertEquals(Screen.Page, viewModel.state.value.screen)
+    }
+
+    @Test
+    fun bareWordsAreRefusedAndNothingLoads() = runTest(dispatcher) {
+        val viewModel = viewModel()
+
+        viewModel.onAddressSubmitted("weather")
+
+        assertTrue(engine.commands.isEmpty())
+        assertEquals(UserMessage.Refused(RefusalReason.NeedsAddress), viewModel.state.value.message)
+    }
+
+    @Test
+    fun chromeCrashIsRefusedWhenTestUrlsAreOff() = runTest(dispatcher) {
+        val viewModel = viewModel()
+
+        viewModel.onAddressSubmitted("chrome://crash")
+
+        assertTrue(engine.commands.isEmpty())
+        assertEquals(UserMessage.Refused(RefusalReason.UnsupportedScheme), viewModel.state.value.message)
+    }
+
+    @Test
+    fun engineEventsReachTheStateAndBackRunsGoBack() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        viewModel.onAddressSubmitted("https://a.example/")
+
+        engine.emit(EngineEvent.HistoryChanged(canGoBack = true, currentUrl = "https://a.example/b"))
+        advanceUntilIdle()
         viewModel.onIntent(BrowserIntent.Back)
 
-        assertEquals(before, viewModel.state.first())
+        assertEquals(EngineCommand.GoBack, engine.commands.last())
+        assertEquals("https://a.example/b", viewModel.state.value.pageUrl)
+    }
+
+    @Test
+    fun aRecoveryEventKeepsThePageAndBackThenShowsHome() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        viewModel.onAddressSubmitted("https://a.example/")
+        engine.emit(EngineEvent.HistoryChanged(canGoBack = true, currentUrl = "https://a.example/b"))
+
+        engine.emit(EngineEvent.RendererRecovered(count = 1, reloading = true))
+        advanceUntilIdle()
+        viewModel.onIntent(BrowserIntent.Back)
+
+        assertEquals(Screen.Home, viewModel.state.value.screen)
+        assertEquals(EngineCommand.LoadUrl("https://a.example/"), engine.commands.single())
     }
 }

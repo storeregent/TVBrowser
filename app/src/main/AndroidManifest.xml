@@ -32,9 +32,16 @@
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:supportsRtl="true"
         android:theme="@style/Theme.TVBrowse"
         tools:targetApi="31">
+
+        <!-- FD-6 / TECH_SPEC §5.1: WebView metrics opt-out in both flavors. CI checks the merged manifest of
+             every variant for it (checkManifestRequirements). -->
+        <meta-data
+            android:name="android.webkit.WebView.MetricsOptOut"
+            android:value="true" />
 
         <!-- The only exported component. It reads no extras and runs no hooks (P-10, CR-01).
              configChanges: the P-4 list (TECH_SPEC §3.4); the Activity is never recreated for these. -->

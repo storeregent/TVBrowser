@@ -13,7 +13,8 @@ plugins {
 // Each variant is assembled once; the checks consume the same outputs.
 tasks.register("ciFast") {
     group = "verification"
-    description = "Fast CI job: four APKs, unit tests, static analysis and every W1.1 check with its fail-first proof."
+    description = "Fast CI job: four APKs, unit tests, static analysis and every W1.1/W1.2 check " +
+        "with its fail-first proof."
     dependsOn(
         // APKs (founder artifact) and the instrumented-test APK for the emulator job
         ":app:assembleGmsDebug",
@@ -40,10 +41,17 @@ tasks.register("ciFast") {
         // NFR-10 permission allow-list on the merged manifest of all six variants
         ":app:checkPermissionAllowlist",
         ":app:permissionAllowlistFailFirstProof",
+        // FD-6 WebView metrics opt-out on the merged manifest of all six variants (W1.2)
+        ":app:checkManifestRequirements",
+        ":app:manifestRequirementsFailFirstProof",
         // P-10: releaseLike contains no debug-only classes
         ":app:checkGmsReleaseLikeNoDebugClasses",
         ":app:checkNogmsReleaseLikeNoDebugClasses",
         ":app:debugClassDetectorFailFirstProof",
+        // P-10: R8 received the keep rules generated from DEBUG_ONLY_PREFIXES (Lead review R-3)
+        ":app:checkGmsReleaseLikeDebugOnlyKeepRules",
+        ":app:checkNogmsReleaseLikeDebugOnlyKeepRules",
+        ":app:debugOnlyKeepRulesFailFirstProof",
         // P-2 coverage gate (:core:engine) and report-only coverage (:core:ui, W1.1 exception)
         ":core:engine:coverageGate",
         ":core:engine:coverageGateFailFirstProof",
