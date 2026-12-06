@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- P-6 (TECH_SPEC §5): cleartext stays permitted so that http:// sites still open and show the "Not secure"
      label. The app's own code makes no network calls (NFR-11); this setting exists only for page loads.
-     T-6 reads NetworkSecurityPolicy.isCleartextTrafficPermitted() and loads an http:// test page. -->
-<network-security-config>
-    <base-config cleartextTrafficPermitted="true" />
+     T-6 reads NetworkSecurityPolicy.isCleartextTrafficPermitted() and loads an http:// test page.
+     Lint InsecureBaseConfiguration is ignored on this one element only, because permitting cleartext is the
+     specified behaviour of a general-purpose browser (TECH_SPEC §5.1 row "cleartext"); named in the W1.2 PR. -->
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
+    <base-config
+        cleartextTrafficPermitted="true"
+        tools:ignore="InsecureBaseConfiguration" />
 </network-security-config>

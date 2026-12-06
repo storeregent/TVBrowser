@@ -2,7 +2,9 @@ package dev.tvbrowse.browser.engine.webview.debug
 
 import android.content.Context
 import android.webkit.CookieManager
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebSettings
+import android.webkit.WebView
 import android.webkit.WebViewClient
 import dev.tvbrowse.browser.engine.webview.WebViewFactory
 import dev.tvbrowse.browser.engine.webview.WebViewProcessOwner
@@ -52,7 +54,7 @@ class WebViewTestHooks @Inject constructor(
     // The file-URL getters are deprecated since API 30 but still report the value.
     @Suppress("DEPRECATION")
     fun readBackSecuritySettings(context: Context): SecurityReadback {
-        val view = checkNotNull(factory.create(context, WebViewClient())) { "no WebView package" }
+        val view = checkNotNull(factory.create(context, ReadbackClient())) { "no WebView package" }
         val settings = view.settings
         val readback = SecurityReadback(
             javaScriptEnabled = settings.javaScriptEnabled,
@@ -70,5 +72,16 @@ class WebViewTestHooks @Inject constructor(
         view.stopLoading()
         view.destroy()
         return readback
+    }
+}
+
+/**
+ * The client of the readback WebView. It loads nothing, but if its renderer still goes away, it is destroyed
+ * and the app stays alive (returning false would kill the app process).
+ */
+private class ReadbackClient : WebViewClient() {
+    override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+        view.destroy()
+        return true
     }
 }
