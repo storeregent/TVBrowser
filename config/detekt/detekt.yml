@@ -1,0 +1,39 @@
+# detekt 1.23.8 configuration (P-1, ES-1.1/1.2/1.5/1.7).
+# It builds upon the detekt default configuration (--build-upon-default-config): only deviations are listed here.
+# The ktlint rules run through the detekt `formatting` rule set. Indent and line length match .editorconfig.
+
+config:
+  validation: true
+  warningsAsErrors: false
+
+build:
+  # Any finding fails the build.
+  maxIssues: 0
+
+naming:
+  FunctionNaming:
+    # Composable functions are nouns in PascalCase (Compose API guidelines).
+    ignoreAnnotated:
+      - 'Composable'
+
+style:
+  MagicNumber:
+    # Design tokens (TV_UI_BASELINE colours, sp and dp values) are declared as named properties.
+    ignorePropertyDeclaration: true
+    ignoreCompanionObjectPropertyDeclaration: true
+  MaxLineLength:
+    maxLineLength: 120
+
+formatting:
+  android: false
+  autoCorrect: false
+  Indentation:
+    indentSize: 4
+  MaximumLineLength:
+    maxLineLength: 120
+  ParameterListWrapping:
+    maxLineLength: 120
+  Wrapping:
+    maxLineLength: 120
+  ImportOrdering:
+    layout: '*,java.**,javax.**,kotlin.**,^'
