@@ -15,3 +15,7 @@ reports/W1/*               # Lead-owned W1 plan and briefs (W1_START_PLAN.md L6 
 
 # --- The checker itself ---
 tools/repo/check_language.py            # holds the Roman Urdu word lists it searches for
+
+# --- External deliverables kept byte-exact (founder-commissioned, December 2026) ---
+reports/design/ui-mockups-2026-12/*.html     # minified single-file React bundle; the checker flags code tokens. Visible text of all 23 screens checked by the Lead: English (LEAD_REVIEW.md)
+reports/expert-review/external-2026-12/*.html  # minified dossier bundle; its Strategy page holds a Roman Urdu summary. English re-export requested (LEAD_REVIEW.md §5 item 4); remove this line when it arrives
