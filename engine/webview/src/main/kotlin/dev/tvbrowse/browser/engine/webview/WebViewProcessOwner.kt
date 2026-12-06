@@ -1,14 +1,12 @@
 package dev.tvbrowse.browser.engine.webview
 
 import android.app.Activity
-import android.content.Context
 import android.view.View
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
-import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.tvbrowse.browser.core.engine.CrashDecision
 import dev.tvbrowse.browser.core.engine.CrashLoopGuard
 import dev.tvbrowse.browser.core.engine.EngineDiagnostics
@@ -41,7 +39,6 @@ import javax.inject.Singleton
  */
 @Singleton
 class WebViewProcessOwner @Inject constructor(
-    @param:ApplicationContext private val appContext: Context,
     private val host: WebViewHost,
     private val factory: WebViewFactory,
     private val crashLoopGuard: CrashLoopGuard,
@@ -110,7 +107,7 @@ class WebViewProcessOwner @Inject constructor(
     }
 
     /** The installed WebView version name, or null when none is installed or enabled. Any thread. */
-    fun currentWebViewVersion(): String? = factory.currentVersionName(appContext)
+    fun currentWebViewVersion(): String? = factory.currentVersionName()
 
     /**
      * A fresh crash-loop window and counter for each instrumented test (T-3, T-4). Called only by the debug

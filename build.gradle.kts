@@ -13,7 +13,8 @@ plugins {
 // Each variant is assembled once; the checks consume the same outputs.
 tasks.register("ciFast") {
     group = "verification"
-    description = "Fast CI job: four APKs, unit tests, static analysis and every W1.1/W1.2 check with its fail-first proof."
+    description = "Fast CI job: four APKs, unit tests, static analysis and every W1.1/W1.2 check " +
+        "with its fail-first proof."
     dependsOn(
         // APKs (founder artifact) and the instrumented-test APK for the emulator job
         ":app:assembleGmsDebug",

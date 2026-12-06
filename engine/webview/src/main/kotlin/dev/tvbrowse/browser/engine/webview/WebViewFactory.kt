@@ -10,6 +10,7 @@ import android.webkit.WebViewClient
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.tvbrowse.browser.core.engine.LogLevel
 import dev.tvbrowse.browser.core.engine.Logger
 import dev.tvbrowse.browser.core.engine.MixedContentMode
@@ -24,11 +25,15 @@ import javax.inject.Singleton
  */
 @Singleton
 class WebViewFactory @Inject constructor(
+    @param:ApplicationContext private val appContext: Context,
     private val defaults: SecurityDefaults,
     private val logger: Logger,
 ) {
-    /** The version name of the current WebView package, or null when none is installed or enabled (NFR-12). */
-    fun currentVersionName(context: Context): String? = WebViewCompat.getCurrentWebViewPackage(context)?.versionName
+    /**
+     * The version name of the current WebView package, or null when none is installed or enabled (NFR-12).
+     * Any thread (`WebViewCompat.getCurrentWebViewPackage` is `@AnyThread`).
+     */
+    fun currentVersionName(): String? = WebViewCompat.getCurrentWebViewPackage(appContext)?.versionName
 
     /** A new WebView with the §5.1 defaults and [client], or null when the WebView package is missing. */
     fun create(context: Context, client: WebViewClient): WebView? {

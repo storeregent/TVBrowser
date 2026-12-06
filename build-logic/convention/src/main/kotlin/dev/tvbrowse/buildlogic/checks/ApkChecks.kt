@@ -29,6 +29,12 @@ private const val PROOF_VARIANT = "gmsDebug"
  * - P-10 debug-class absence on every `releaseLike` APK, plus its fail-first proof on `gmsDebug`.
  */
 internal fun Project.registerApkChecks(components: ApplicationAndroidComponentsExtension) {
+    registerPermissionChecks(components)
+    registerManifestRequirementChecks(components)
+    registerDebugClassChecks(components)
+}
+
+private fun Project.registerPermissionChecks(components: ApplicationAndroidComponentsExtension) {
     val allowlistFile = repoFile("config/permissions/allowlist.txt")
     val allPermissionChecks = tasks.register("checkPermissionAllowlist") {
         group = "verification"
@@ -42,7 +48,22 @@ internal fun Project.registerApkChecks(components: ApplicationAndroidComponentsE
         variantName.set("fixture")
         expectedExtras.set(listOf("android.permission.CAMERA", "declares:dev.tvbrowse.fixture.EXTRA"))
     }
+    components.onVariants { variant ->
+        val variantTask = tasks.register(
+            "check${variant.name.capitalized()}PermissionAllowlist",
+            PermissionAllowlistTask::class.java,
+        ) {
+            group = "verification"
+            mergedManifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
+            allowlist.set(allowlistFile)
+            variantName.set(variant.name)
+            expectedExtras.set(emptySet<String>())
+        }
+        allPermissionChecks.configure { dependsOn(variantTask) }
+    }
+}
 
+private fun Project.registerManifestRequirementChecks(components: ApplicationAndroidComponentsExtension) {
     val requirementsFile = repoFile("config/manifest/required-meta-data.txt")
     val allRequirementChecks = tasks.register("checkManifestRequirements") {
         group = "verification"
@@ -56,7 +77,6 @@ internal fun Project.registerApkChecks(components: ApplicationAndroidComponentsE
         variantName.set("fixture")
         expectedMissing.set(listOf("android.webkit.WebView.MetricsOptOut=true"))
     }
-
     components.onVariants { variant ->
         val requirementsTask = tasks.register(
             "check${variant.name.capitalized()}ManifestRequirements",
@@ -69,19 +89,11 @@ internal fun Project.registerApkChecks(components: ApplicationAndroidComponentsE
             expectedMissing.set(emptySet<String>())
         }
         allRequirementChecks.configure { dependsOn(requirementsTask) }
+    }
+}
 
-        val variantTask = tasks.register(
-            "check${variant.name.capitalized()}PermissionAllowlist",
-            PermissionAllowlistTask::class.java,
-        ) {
-            group = "verification"
-            mergedManifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
-            allowlist.set(allowlistFile)
-            variantName.set(variant.name)
-            expectedExtras.set(emptySet<String>())
-        }
-        allPermissionChecks.configure { dependsOn(variantTask) }
-
+private fun Project.registerDebugClassChecks(components: ApplicationAndroidComponentsExtension) {
+    components.onVariants { variant ->
         if (variant.buildType == RELEASE_LIKE) {
             tasks.register("check${variant.name.capitalized()}NoDebugClasses", DebugClassAbsenceTask::class.java) {
                 group = "verification"

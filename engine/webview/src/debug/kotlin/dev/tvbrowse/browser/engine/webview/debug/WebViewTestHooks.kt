@@ -49,10 +49,11 @@ class WebViewTestHooks @Inject constructor(
      * Creates a WebView through the factory, reads every §5.1 value that has a getter, and destroys it.
      * Geolocation and web-contents debugging have no getter; `SecurityDefaultsTest` covers them on the JVM.
      */
+    // The file-URL getters are deprecated since API 30 but still report the value.
+    @Suppress("DEPRECATION")
     fun readBackSecuritySettings(context: Context): SecurityReadback {
         val view = checkNotNull(factory.create(context, WebViewClient())) { "no WebView package" }
         val settings = view.settings
-        @Suppress("DEPRECATION") // The file-URL getters are deprecated since API 30 but still report the value.
         val readback = SecurityReadback(
             javaScriptEnabled = settings.javaScriptEnabled,
             allowFileAccess = settings.allowFileAccess,
