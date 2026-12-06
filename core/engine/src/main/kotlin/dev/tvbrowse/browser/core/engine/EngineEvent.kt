@@ -1,6 +1,12 @@
 package dev.tvbrowse.browser.core.engine
 
-/** Events that a [BrowserEngine] reports. */
+/** Why the engine cannot show web pages (NFR-12). */
+enum class EngineUnavailableReason {
+    WebViewMissing,
+    WebViewTooOld,
+}
+
+/** Events that a [BrowserEngine] reports, always on the main thread. */
 sealed interface EngineEvent {
     /** A page load for [url] started. */
     data class PageStarted(val url: String) : EngineEvent
@@ -8,9 +14,27 @@ sealed interface EngineEvent {
     /** The page load for [url] finished. */
     data class PageFinished(val url: String) : EngineEvent
 
-    /** The engine's back/forward list changed; [canGoBack] is the engine's truth (TECH_SPEC §3.5). */
-    data class HistoryChanged(val canGoBack: Boolean) : EngineEvent
+    /**
+     * The engine's back/forward list changed. [canGoBack] is the engine's truth (TECH_SPEC §3.5); [currentUrl]
+     * is the URL of the current entry.
+     */
+    data class HistoryChanged(val canGoBack: Boolean, val currentUrl: String?) : EngineEvent
 
-    /** The renderer process is gone (FR-43); recovery arrives in W1.2. */
-    data object RendererGone : EngineEvent
+    /**
+     * The renderer died and the engine recovered with a new WebView; [count] recoveries so far (FR-43). [reloading]
+     * is true when the last real page is loading again (§3.5 case 4); false when there was no real page to reload.
+     */
+    data class RendererRecovered(val count: Int, val reloading: Boolean) : EngineEvent
+
+    /** The renderer died again inside the crash-loop window: no recovery, the user sees a message (FR-43). */
+    data object RecoveryLimitReached : EngineEvent
+
+    /** No WebView can be created; nothing was loaded (NFR-12). */
+    data class EngineUnavailable(val reason: EngineUnavailableReason) : EngineEvent
+
+    /** The page tried to open a non-web scheme (`intent:`, `market:`, ...); it was blocked (§5.1, W1.2 staging). */
+    data object NonWebSchemeBlocked : EngineEvent
+
+    /** A TLS certificate error; the load was cancelled, never proceeded (§5.1). */
+    data object SslErrorCancelled : EngineEvent
 }

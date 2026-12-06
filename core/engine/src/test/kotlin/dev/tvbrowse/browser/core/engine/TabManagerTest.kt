@@ -26,14 +26,40 @@ class TabManagerTest {
         val manager = TabManager()
 
         assertSame(manager.tabs.value.single(), manager.activeTab)
-        assertEquals(Tab(id = 1L, url = null), manager.activeTab)
+        assertEquals(Tab(id = 1L), manager.activeTab)
     }
 
     @Test
-    fun tabWithUrlIsNotEmpty() {
-        val tab = Tab(id = 2L, url = "https://example.com/")
+    fun historyChangesAreMirroredIntoTheActiveTab() {
+        val manager = TabManager()
 
-        assertFalse(tab.isEmpty)
-        assertEquals(2L, tab.id)
+        manager.onHistoryChanged(listOf("https://a.example/", "https://b.example/"), 1)
+
+        assertEquals("https://b.example/", manager.activeTab.url)
+        assertEquals("https://b.example/", manager.activeTab.nav.lastRealUrl)
+        assertFalse(manager.activeTab.isEmpty)
+        assertEquals(TabManager.MAX_TABS, manager.tabs.value.size)
+    }
+
+    @Test
+    fun aCrashUrlKeepsThePreviousLastRealUrl() {
+        val manager = TabManager()
+        manager.onHistoryChanged(listOf("https://a.example/"), 0)
+
+        manager.onHistoryChanged(listOf("https://a.example/", "chrome://crash"), 1)
+
+        assertEquals("https://a.example/", manager.activeTab.nav.lastRealUrl)
+    }
+
+    @Test
+    fun clearForgetsTheNavigationButKeepsTheTab() {
+        val manager = TabManager()
+        manager.onHistoryChanged(listOf("https://a.example/"), 0)
+
+        manager.clear()
+
+        assertTrue(manager.activeTab.isEmpty)
+        assertNull(manager.activeTab.nav.lastRealUrl)
+        assertEquals(TabManager.MAX_TABS, manager.tabs.value.size)
     }
 }

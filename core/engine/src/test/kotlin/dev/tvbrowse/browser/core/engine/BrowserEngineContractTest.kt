@@ -29,15 +29,20 @@ class BrowserEngineContractTest {
     @Test
     fun eventsReachCollectorsInOrder() = runTest {
         val engine = FakeEngine()
-        val collected = async { engine.events.take(4).toList() }
+        val collected = async { engine.events.take(9).toList() }
         // Let the collector subscribe before the engine emits (virtual time, no sleep).
         yield()
 
         val sent = listOf(
             EngineEvent.PageStarted("https://example.com/"),
             EngineEvent.PageFinished("https://example.com/"),
-            EngineEvent.HistoryChanged(canGoBack = true),
-            EngineEvent.RendererGone,
+            EngineEvent.HistoryChanged(canGoBack = true, currentUrl = "https://example.com/"),
+            EngineEvent.RendererRecovered(count = 1, reloading = true),
+            EngineEvent.RecoveryLimitReached,
+            EngineEvent.EngineUnavailable(EngineUnavailableReason.WebViewTooOld),
+            EngineEvent.NonWebSchemeBlocked,
+            EngineEvent.SslErrorCancelled,
+            EngineEvent.EngineUnavailable(EngineUnavailableReason.WebViewMissing),
         )
         sent.forEach { engine.emit(it) }
 
