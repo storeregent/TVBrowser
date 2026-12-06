@@ -26,8 +26,12 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
                         parameters.gitDir.set(layout.settingsDirectory.dir(".git"))
                     },
                 )
+            // R6: the installed build is visible in TV Settings → Apps; versionCode stays as it is.
+            val versionName = providers.gradleProperty("tvbrowse.versionName")
+                .zip(gitSha) { base, sha -> BuildVersion.versionName(base, sha) }
             val components = extensions.getByType(ApplicationAndroidComponentsExtension::class.java)
             components.onVariants { variant ->
+                variant.outputs.forEach { output -> output.versionName.set(versionName) }
                 variant.buildConfigFields?.put(
                     "GIT_SHA",
                     gitSha.map { sha -> BuildConfigField("String", "\"$sha\"", "Commit this APK was built from") },

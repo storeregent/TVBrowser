@@ -26,6 +26,7 @@ class TabManagerTest {
         val manager = TabManager()
 
         assertSame(manager.tabs.value.single(), manager.activeTab)
+        assertEquals(Tab(id = 1L, url = null), manager.activeTab)
     }
 
     @Test

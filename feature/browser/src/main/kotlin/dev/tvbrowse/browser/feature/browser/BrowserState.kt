@@ -10,7 +10,7 @@ data class UiState(val screen: Screen, val openTabs: Int)
 
 /** User intents. W1.1 knows only Back. */
 sealed interface BrowserIntent {
-    object Back : BrowserIntent
+    data object Back : BrowserIntent
 }
 
 /** Who handles a Back press (TECH_SPEC §3.5 Back callback stack). */

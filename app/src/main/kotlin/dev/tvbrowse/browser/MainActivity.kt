@@ -4,7 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.lifecycle.ViewModelProvider
+import androidx.activity.viewModels
 import dagger.hilt.android.AndroidEntryPoint
 import dev.tvbrowse.browser.core.ui.theme.TvBrowseTheme
 import dev.tvbrowse.browser.feature.browser.BrowserScreen
@@ -16,11 +16,12 @@ import dev.tvbrowse.browser.feature.browser.BrowserViewModel
  */
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    // Hilt's default factory of this @AndroidEntryPoint Activity creates the @HiltViewModel.
+    private val viewModel: BrowserViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        // Hilt's default factory of this @AndroidEntryPoint Activity creates the @HiltViewModel.
-        val viewModel = ViewModelProvider(this)[BrowserViewModel::class.java]
         setContent {
             TvBrowseTheme {
                 BrowserScreen(viewModel = viewModel)

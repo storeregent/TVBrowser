@@ -1,0 +1,17 @@
+--------- beginning of main
+12-05 14:22:01.100  1830  1830 I ActivityManager: Start proc 4120:dev.tvbrowse.browser/u0a123 for activity
+12-05 14:22:01.523  4120  4120 D StrictMode: StrictMode policy violation; ~duration=32 ms: android.os.strictmode.DiskReadViolation
+12-05 14:22:01.523  4120  4120 D StrictMode: 	at android.os.StrictMode$AndroidBlockGuardPolicy.onReadFromDisk(StrictMode.java:1659)
+12-05 14:22:01.524  4120  4120 I Choreographer: Skipped 31 frames!
+12-05 14:22:01.524  4120  4120 D StrictMode: 	at java.io.FileInputStream.<init>(FileInputStream.java:160)
+12-05 14:22:01.524  4120  4120 D StrictMode: 	at dev.tvbrowse.browser.MainActivity.onCreate(MainActivity.kt:24)
+12-05 14:22:01.524  4120  4120 D StrictMode: 	at android.app.Activity.performCreate(Activity.java:8595)
+12-05 14:22:02.010  2210  2210 D StrictMode: StrictMode policy violation; ~duration=5 ms: android.os.strictmode.DiskWriteViolation
+12-05 14:22:02.010  2210  2210 D StrictMode: 	at com.android.launcher3.Workspace.save(Workspace.java:88)
+12-05 14:22:03.200  4120  4135 E StrictMode: A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-05 14:22:03.200  4120  4135 E StrictMode: java.lang.Throwable: Explicit termination method 'close' not called
+12-05 14:22:03.200  4120  4135 E StrictMode: 	at dalvik.system.CloseGuard.open(CloseGuard.java:180)
+12-05 14:22:03.200  4120  4135 E StrictMode: 	at dev.tvbrowse.browser.core.engine.TabManager.<init>(TabManager.kt:12)
+D/StrictMode( 4120): StrictMode policy violation; ~duration=12 ms: android.os.StrictMode$StrictModeNetworkViolation: policy=65599 violation=4
+D/StrictMode( 4120): 	at android.os.StrictMode$AndroidBlockGuardPolicy.onNetwork(StrictMode.java:1460)
+D/StrictMode( 4120): 	at dev.tvbrowse.browser.engine.webview.SystemWebViewEngine.execute(SystemWebViewEngine.kt:30)

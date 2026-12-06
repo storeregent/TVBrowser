@@ -134,9 +134,35 @@ fail-first probe kotlin-warning: PASS - :probe-kotlin-warning:compileKotlin fail
 Runs 3 and 4 also show the settings stopping real code: `-Werror` failed `:core:engine:compileTestKotlin`
 and `:app:compileGmsDebugAndroidTestKotlin`, and Lint failed `:app:lint{Gms,Nogms}ReleaseLike` on `DataExtractionRules`.
 
-## 4. Not in this file
+## 4. Emulator milestone run
 
-- Emulator milestone run (API 36 and API 26), `releaseLike` 5× cold-start median, Back exits, install over
-  debug: pending the `run-emulator` label or a manual run with `milestone=true`.
+| Run | Commit | API 36 (x86_64 TV) | API 26 (x86 TV) | Evidence class |
+|---|---|---|---|---|
+| [47648793558](https://github.com/storeregent/TVBrowser/actions/runs/47648793558) (Lead, label `run-emulator`) | `3e1fed3` | PASS (job level, 2 min 35 s in the smoke step) | PASS (job level, 2 min 29 s) | emulator |
+
+The smoke script exits non-zero on any failing check, so a green job means: HomeSmokeTest OK, `releaseLike`
+installs over `debug`, 5/5 cold starts reported, Back leaves the app, and no FATAL EXCEPTION.
+The cold-start numbers and screenshots of this run are **UNVERIFIED** here: the artifacts cannot be downloaded
+from the agent sandbox, and this version of the script did not annotate its results.
+
+From the review follow-up on, every `SUMMARY.md` line is a notice titled `emulator API <n>`, with one outcome
+annotation (PASS / FAIL / BLOCKED (infra)). The API 36 and API 26 results, with the 5 cold-start times and the
+median, will be copied here from the Lead's re-run.
+
+## 5. Review follow-up (Lead review R1–R6): proofs
+
+| Item | Proof | Evidence class |
+|---|---|---|
+| R1 BLOCKED vs FAIL, R2 polling instead of sleeps, R3 StrictMode gate, R6 version name on the device | `config/ci/tests/test_emulator_smoke.py`: the real `emulator_smoke.sh` against a fake `adb`: healthy device (all PASS), device lost at step 4 (`BLOCKED (infra) adb lost at step 4`, exit 3, no FAIL), app StrictMode violations (FAIL), Back that does not leave the app (FAIL at the polling ceiling), wrong versionName (FAIL) | static/CI |
+| Fail-first for the test above | Against the previous `emulator_smoke.sh` (`3e1fed3`), all 5 tests fail (local run, 102 s because of the fixed sleeps). With the new script, they pass in about 5 s. | static (local) |
+| R3 StrictMode parser | `config/ci/tests/test_strictmode_scan.py` over `config/test-fixtures/strictmode/`: 3 app violations found in the API 28+ and API 26 formats (thread and VM), interleaved lines do not split a stack, other-app violations are ignored | static/CI |
+| R1 + R4 annotations | `config/ci/tests/test_annotate_emulator_results.py`: no `SUMMARY.md` gives BLOCKED (infra); FAIL lines give FAIL; BLOCKED wins over FAIL; a script cut off without its `Result:` line gives BLOCKED (infra); every line becomes a notice | static/CI |
+| R5 value semantics | `BrowserEngineContractTest` compares whole command and event lists; `TabManagerTest` compares a whole `Tab` | CI |
+| R6 version name | `BuildVersionTest` (build-logic) and the installed-versionName check in the emulator script | CI, emulator |
+
+The fast job runs `python3 -B -m unittest discover -s config/ci/tests` on every push (step "CI script tests").
+
+## 6. Not in this file
+
 - Founder install-over-previous on the TV (physical device): founder step.
 - Haier cold start: NOT TESTED in W1.1 (brief §6).

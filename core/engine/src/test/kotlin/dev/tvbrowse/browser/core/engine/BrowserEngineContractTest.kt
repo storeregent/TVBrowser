@@ -7,7 +7,6 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertSame
 import org.junit.Test
 
 /** The engine contract, exercised through [FakeEngine] (TECH_SPEC §3.3 rule 3). */
@@ -21,11 +20,10 @@ class BrowserEngineContractTest {
         engine.execute(EngineCommand.GoBack)
         engine.execute(EngineCommand.Reload)
 
-        val commands = fake.commands
-        assertEquals(3, commands.size)
-        assertEquals("https://example.com/", (commands[0] as EngineCommand.LoadUrl).url)
-        assertSame(EngineCommand.GoBack, commands[1])
-        assertSame(EngineCommand.Reload, commands[2])
+        assertEquals(
+            listOf(EngineCommand.LoadUrl("https://example.com/"), EngineCommand.GoBack, EngineCommand.Reload),
+            fake.commands,
+        )
     }
 
     @Test
@@ -35,15 +33,14 @@ class BrowserEngineContractTest {
         // Let the collector subscribe before the engine emits (virtual time, no sleep).
         yield()
 
-        engine.emit(EngineEvent.PageStarted("https://example.com/"))
-        engine.emit(EngineEvent.PageFinished("https://example.com/"))
-        engine.emit(EngineEvent.HistoryChanged(canGoBack = true))
-        engine.emit(EngineEvent.RendererGone)
-        val received = collected.await()
+        val sent = listOf(
+            EngineEvent.PageStarted("https://example.com/"),
+            EngineEvent.PageFinished("https://example.com/"),
+            EngineEvent.HistoryChanged(canGoBack = true),
+            EngineEvent.RendererGone,
+        )
+        sent.forEach { engine.emit(it) }
 
-        assertEquals("https://example.com/", (received[0] as EngineEvent.PageStarted).url)
-        assertEquals("https://example.com/", (received[1] as EngineEvent.PageFinished).url)
-        assertEquals(true, (received[2] as EngineEvent.HistoryChanged).canGoBack)
-        assertSame(EngineEvent.RendererGone, received[3])
+        assertEquals(sent, collected.await())
     }
 }

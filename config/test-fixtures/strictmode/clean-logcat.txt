@@ -1,0 +1,7 @@
+--------- beginning of main
+12-05 14:22:01.100  1830  1830 I ActivityManager: Start proc 4120:dev.tvbrowse.browser/u0a123 for activity
+12-05 14:22:02.010  2210  2210 D StrictMode: StrictMode policy violation; ~duration=5 ms: android.os.strictmode.DiskWriteViolation
+12-05 14:22:02.010  2210  2210 D StrictMode: 	at com.android.launcher3.Workspace.save(Workspace.java:88)
+12-05 14:22:02.011  2210  2210 D StrictMode: 	at android.os.Handler.dispatchMessage(Handler.java:106)
+12-05 14:22:02.300  4120  4120 I TestRunner: finished: wordmarkIsDisplayed(dev.tvbrowse.browser.HomeSmokeTest)
+12-05 14:22:02.400  4120  4120 D OtherTag: at dev.tvbrowse.browser.MainActivity.onCreate(MainActivity.kt:24)

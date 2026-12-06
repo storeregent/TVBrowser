@@ -99,6 +99,20 @@ jobs:
           config/ci/fail_first_probes.sh
           echo "PROBES_SECONDS=$(( $(date +%s) - start ))" >> "$GITHUB_ENV"
 
+      - name: CI script tests (StrictMode scanner, emulator smoke script, emulator annotations)
+        # Fail-first proofs for the emulator-job scripts: they run against sample logs and a fake adb, no emulator.
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p build/ci-logs
+          log=build/ci-logs/ci-script-tests.log
+          if python3 -B -m unittest discover -s config/ci/tests -v >"$log" 2>&1; then
+            echo "::notice title=CI script tests::$(grep -E '^Ran ' "$log") - OK"
+          else
+            cat "$log"
+            grep -E '^(FAIL|ERROR): ' "$log" | while IFS= read -r line; do echo "::error title=CI script tests::$line"; done
+            exit 1
+          fi
+
       - name: Collect APKs and SHA-256 sums
         run: |
           mkdir -p dist
@@ -199,6 +213,7 @@ jobs:
           ls -la /dev/kvm
 
       - name: Emulator smoke test
+        id: smoke
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ matrix.api-level }}
@@ -210,6 +225,12 @@ jobs:
           emulator-options: -no-window -no-snapshot-save -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           emulator-boot-timeout: 1200
           script: bash config/ci/emulator_smoke.sh apks emulator-out/api-${{ matrix.api-level }}
+
+      - name: Publish the emulator results
+        # Every SUMMARY.md line as a notice, plus one PASS / FAIL / BLOCKED (infra) outcome. No SUMMARY.md
+        # (the emulator did not boot or the script never ran) is BLOCKED (infra), not FAIL (TECH_SPEC §7.3).
+        if: always()
+        run: config/ci/annotate_emulator_results.sh ${{ matrix.api-level }} emulator-out/api-${{ matrix.api-level }} ${{ steps.smoke.outcome }}
 
       - name: Upload emulator evidence
         if: always()

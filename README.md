@@ -61,8 +61,8 @@ No other key and no secret may be committed.
 
 | Job | When | What |
 |---|---|---|
-| **Fast job** (`build`) | every push | `./gradlew ciFast` plus the fail-first probes. Uploads the four APKs and `SHA256SUMS.txt` as the artifact `tvbrowse-<shortSHA>` |
-| **Emulator job** (`emulator`) | only on a manual run (**Actions → android → Run workflow**) or when the label **`run-emulator`** is added to a PR | Downloads the fast job's APKs (no rebuild) and tests them on an Android TV emulator, API 36. A manual run with `milestone` checked also runs API 26. It runs the instrumented Home smoke test, an install over the previous build, 5 cold starts of `gmsReleaseLike` (median) and a Back-exits check |
+| **Fast job** (`build`) | every push | `./gradlew ciFast`, the fail-first probes and the tests of the emulator-job scripts (`config/ci/tests/`). Uploads the four APKs and `SHA256SUMS.txt` as the artifact `tvbrowse-<shortSHA>` |
+| **Emulator job** (`emulator`) | only on a manual run (**Actions → android → Run workflow**) or when the label **`run-emulator`** is added to a PR | Downloads the fast job's APKs (no rebuild) and tests them on an Android TV emulator, API 36. A manual run with `milestone` checked also runs API 26. It runs the instrumented Home smoke test, the StrictMode gate (no violation from `dev.tvbrowse` in the debug run), an install over the previous build with a version-name check, 5 cold starts of `gmsReleaseLike` (median) and a Back-exits check. Each result is a run annotation titled `emulator API <level>`, plus one outcome: PASS, FAIL, or BLOCKED (infra) when the emulator did not boot or `adb` was lost |
 
 Emulator results are emulator evidence only. They never replace a test on a real TV.
 
@@ -75,6 +75,8 @@ Emulator results are emulator evidence only. They never replace a test on a real
    **Do not uninstall the old build first.** Every W1 build has the same package name, the same signing key
    and a version code that never goes down, so Android installs it as an update.
 5. With adb, the same thing is `adb install -r tvbrowse-<shortSHA>-gms-releaseLike.apk`.
+6. To see which build is installed: TV **Settings → Apps → TVBrowse**. The version is `0.1.0-w1.1+<shortSHA>`,
+   the same short SHA as in the artifact name.
 
 `gms` and `nogms` share one package name in W1, so only one of them can be on a device at a time.
 

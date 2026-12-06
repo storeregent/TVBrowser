@@ -18,7 +18,12 @@ abstract class GitHeadShaValueSource : ValueSource<String, GitHeadShaValueSource
     override fun obtain(): String = GitHead.resolve(parameters.gitDir.get().asFile) ?: GitHead.UNKNOWN
 }
 
-/** Resolves the commit that `.git/HEAD` points to, from loose refs or `packed-refs`. */
+/**
+ * Resolves the commit that `.git/HEAD` points to, from loose refs or `packed-refs`.
+ *
+ * In a git worktree or a submodule, `.git` is a file (`gitdir: ...`), not a directory, so this returns null
+ * and the build uses [UNKNOWN]. CI is not affected: it passes TVBROWSE_GIT_SHA.
+ */
 object GitHead {
     const val UNKNOWN = "unknown"
     private const val REF_PREFIX = "ref: "
