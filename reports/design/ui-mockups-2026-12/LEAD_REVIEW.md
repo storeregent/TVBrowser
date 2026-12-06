@@ -5,7 +5,7 @@
 | Reviewed | `TVBrowse-Prototype.html` (23 screens, interactive). Also the "Design system" page of the external dossier (`reports/expert-review/external-2026-12/`), which defines the tokens the prototype uses |
 | Against | `docs/product/TV_UI_BASELINE.md`, PRD v1.3, TECH_SPEC v1.3.1 (FR-08, FR-23, FR-33, FR-56, NFR-05, NFR-11, FD-6) |
 | Method | Every screen rendered in headless Chromium. The prototype draws the TV on a 960 × 540 dp stage, so CSS px = dp/sp. Text sizes and the distance of all chrome text from the screen edges were measured on that stage. Evidence class: **static** (no TV, no device) |
-| Verdict | **Adopt as the design direction from W1.3 on, after the required changes U-1…U-5 below** |
+| Verdict | **Adopt as the design direction from W1.3 on, after the required changes below.** Update 2026-12-06: U-1 closed by founder decision FD-14 (focus style without a ring, with a device check); U-3 decided by FD-15 (the user chooses the engine on first launch) and FD-16 (suggestions ON, disclosed on first run). U-2, U-4 and U-5 stay open |
 
 ## 1. What is strong
 
@@ -61,7 +61,7 @@ The screens that come later: tabs, bookmarks, history, downloads, cursor, contex
 1. The icon set as **SVG source files** (the 65 "TVB Glyphs"). The Builder converts them to VectorDrawables.
 2. The **tokens as a JSON file**: colour, type, spacing, radius, motion.
 3. The **Figtree** font files and their licence (SIL OFL). Bundling a font is a new asset and needs Lead approval in the W1.3 PR.
-4. An **English-only export** of the dossier. Its Strategy page contains a Roman Urdu summary, and the repo rule (`AGENTS.md` §7) is English only.
+4. An **English-only export** of the dossier. Its Overview page contains a Roman Urdu summary, and the repo rule (`AGENTS.md` §7) is English only.
 5. The changes U-1, U-4 and U-5 applied in the prototype, so the reference matches what we build.
 
 The prototype is a React web simulation. It is a visual and behaviour reference, not code to copy. The production UI is Compose for TV, built from the tokens.
