@@ -21,14 +21,65 @@ class SourcePolicyTest {
 
     @Test
     fun productionOnlyRulesIgnoreTestSources() {
-        val text = "fun f() { runBlocking { }; Thread.sleep(1); GlobalScope }\n"
+        val text = "fun f() { runBlocking { }; GlobalScope }\n"
         val test = SourceFile("core/engine/src/test/kotlin/a/T.kt", text)
         val main = SourceFile("core/engine/src/main/kotlin/a/M.kt", text)
         assertTrue(keys(test).isEmpty())
-        assertEquals(
-            setOf("run-blocking@${main.path}", "thread-sleep@${main.path}", "global-scope@${main.path}"),
-            keys(main),
+        assertEquals(setOf("run-blocking@${main.path}", "global-scope@${main.path}"), keys(main))
+    }
+
+    @Test
+    fun sleepsAreReportedInEverySourceSet() {
+        val paths = listOf(
+            "core/engine/src/main/kotlin/a/M.kt",
+            "core/engine/src/test/kotlin/a/T.kt",
+            "app/src/androidTest/kotlin/a/I.kt",
+            "core/engine/src/testFixtures/kotlin/a/F.kt",
+            "app/src/debug/kotlin/a/D.kt",
         )
+        paths.forEach { path ->
+            assertEquals(setOf("thread-sleep@$path"), keys(SourceFile(path, "Thread.sleep(1)\n")))
+            assertEquals(setOf("thread-sleep@$path"), keys(SourceFile(path, "SystemClock.sleep(1)\n")))
+        }
+    }
+
+    @Test
+    fun intentExtrasAreReportedOnlyInMainSources() {
+        val reads = listOf(
+            "intent.getStringExtra(\"u\")",
+            "intent.getIntExtra(\"n\", 0)",
+            "intent.getBooleanExtra(\"b\", false)",
+            "intent.getExtras()",
+            "val e = intent.extras",
+        )
+        reads.forEach { read ->
+            val main = SourceFile("app/src/main/kotlin/a/A.kt", "$read\n")
+            val androidTest = SourceFile("app/src/androidTest/kotlin/a/A.kt", "$read\n")
+            assertEquals(read, setOf("intent-extras-in-main@${main.path}"), keys(main, androidTest))
+        }
+    }
+
+    @Test
+    fun externalStorageIsReportedOnlyInMainSources() {
+        val calls = listOf(
+            "getExternalFilesDir(null)",
+            "context.getExternalCacheDir()",
+            "Environment.getExternalStorageDirectory()",
+            "Environment.getExternalStoragePublicDirectory(x)",
+            "val d = context.externalCacheDir",
+            "val f = context.externalFilesDirs",
+        )
+        calls.forEach { call ->
+            val main = SourceFile("core/ui/src/main/kotlin/a/S.kt", "$call\n")
+            val test = SourceFile("core/ui/src/test/kotlin/a/S.kt", "$call\n")
+            assertEquals(call, setOf("external-storage-in-main@${main.path}"), keys(main, test))
+        }
+    }
+
+    @Test
+    fun privateStorageIsAllowed() {
+        val file = SourceFile("app/src/main/kotlin/a/P.kt", "val d = context.filesDir\nnoBackupFilesDir\n")
+        assertTrue(keys(file).isEmpty())
     }
 
     @Test

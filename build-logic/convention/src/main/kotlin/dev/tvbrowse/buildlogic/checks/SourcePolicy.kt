@@ -46,6 +46,8 @@ object SourcePolicy {
 
     private fun isProductionSource(path: String) = isSource(path) && testSourceSets.none { it in path }
 
+    private fun isMainSource(path: String) = isSource(path) && "/src/main/" in path
+
     private fun isBuildScript(path: String) = path.endsWith(".gradle.kts")
 
     private fun inEngineWebView(path: String) = path.startsWith("engine/webview/")
@@ -101,9 +103,24 @@ object SourcePolicy {
         ),
         SourceRule(
             id = "thread-sleep",
-            description = "No Thread.sleep in production code (P-9)",
-            pattern = Regex("""\bThread\.sleep\s*\("""),
-            appliesTo = ::isProductionSource,
+            description = "No Thread.sleep / SystemClock.sleep in any source set, tests included (P-9, W1.2 M-6)",
+            pattern = Regex("""\b(Thread|SystemClock)\.sleep\s*\("""),
+            appliesTo = ::isSource,
+        ),
+        SourceRule(
+            id = "intent-extras-in-main",
+            description = "No intent extras in main sources: the exported launcher reads none (W1.2 M-1, CR-01)",
+            pattern = Regex("""\b(getStringExtra|getIntExtra|getBooleanExtra|getExtras)\b|\bintent\.extras\b"""),
+            appliesTo = ::isMainSource,
+        ),
+        SourceRule(
+            id = "external-storage-in-main",
+            description = "App-private storage only: no external storage in main sources (W1.2 M-8)",
+            pattern = Regex(
+                """\b(getExternalFilesDirs?|getExternalCacheDirs?|getExternalStorageDirectory|""" +
+                    """getExternalStoragePublicDirectory|externalFilesDirs?|externalCacheDirs?)\b""",
+            ),
+            appliesTo = ::isMainSource,
         ),
         SourceRule(
             id = "hidden-api-reflection",

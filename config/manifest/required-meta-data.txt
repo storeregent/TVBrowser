@@ -1,0 +1,5 @@
+# Application meta-data that the merged manifest of every flavor x build type must carry
+# (checkManifestRequirements). Format: one `name=value` per line.
+
+# FD-6 / TECH_SPEC §5.1: no WebView usage and crash metrics upload, in both flavors.
+android.webkit.WebView.MetricsOptOut=true

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- P-6 (TECH_SPEC §5): cleartext stays permitted so that http:// sites still open and show the "Not secure"
+     label. The app's own code makes no network calls (NFR-11); this setting exists only for page loads.
+     T-6 reads NetworkSecurityPolicy.isCleartextTrafficPermitted() and loads an http:// test page. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
