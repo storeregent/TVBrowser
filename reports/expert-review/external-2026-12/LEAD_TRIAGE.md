@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Source | `TVBrowse-*.html` in this folder: one dossier bundle ("Product Dossier · Rev 01") with six pages (Overview, Code audit, Market, Strategy, Design system, Prototype). The four files are the same bundle, each opening on a different page |
+| Source | `TVBrowse-Design-system.html` in this folder: one dossier bundle ("Product Dossier · Rev 01") with six pages (Overview, Code audit, Market, Strategy, Design system, Prototype), reached through its navigation. The founder uploaded four copies of the same bundle; three were deleted on 2026-12-06 with founder approval (§5) |
 | Snapshot reviewed by the dossier | `main` @ `2fcc715` (5 Dec 2026). That is **before W1.1 merged** (#59, `cc7ba2f`), so statements such as "0 lines of production code", "README is 1 byte" and "app/ is empty" are out of date |
 | Method | All pages rendered and read in full. Code findings re-checked against the harness source where marked. Evidence class: static |
 | Design system and prototype | Reviewed separately: `reports/design/ui-mockups-2026-12/LEAD_REVIEW.md` |
@@ -68,6 +68,7 @@ All of them are about the frozen W0 harness, which never ships. What matters is 
 
 ## 5. Repository hygiene
 
-- The four HTML files are **the same 2.5 MB bundle**, each with a different start page (`window.__TVBROWSE_EXPORT_PAGE__`), so 7.7 MB of them is duplicate. Recommendation: keep one file (`TVBrowse-Code-audit.html` opens all pages through its navigation) and delete the other three. **Founder approval needed** (`AGENTS.md` §7).
+- The four uploaded HTML files were **the same 2.5 MB bundle**: byte-identical apart from the `<title>` and the start page (`window.__TVBROWSE_EXPORT_PAGE__`), checked by hash after normalising those two values. **Done 2026-12-06 (founder approval):** `TVBrowse-Code-audit.html`, `TVBrowse-Market.html` and `TVBrowse-Strategy.html` were deleted (7.7 MB). `TVBrowse-Design-system.html` is kept: it opens on the Design system page and reaches all six pages through its navigation (checked by rendering).
+- **Design assets:** the Design system page holds the 65 "TVB Glyphs" icons as inline SVG. They were extracted unchanged (only `xmlns` added, display size set to the 24 dp grid) into `reports/design/ui-mockups-2026-12/glyphs/`, one file per glyph, so that W1.3 can convert them into vector drawables. `back10` and `fwd10` contain a `<text>` element that must become a path during that conversion.
 - The bundle contains a Roman Urdu summary in a box on its Overview page, so it is listed in `tools/repo/language_exceptions.txt` until an English-only export arrives (`LEAD_REVIEW.md` §5 item 4).
 - `/reports` is export-ignored, so none of these files reach the product export.

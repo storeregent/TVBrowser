@@ -10,7 +10,7 @@
 | Reference only | `prototype/w0-harness/` (frozen). It shows what goes wrong (`WebViewPool.kt`, `UrlNormalizer.kt`, `TabPersistence.kt`). Learn from it; never copy it (L9, ES-2.4) |
 | Budget | About 1 day and 6–8 CI runs. If you need more, stop and report why. Do not cut a test to stay inside the budget |
 | Output | **One PR from your branch. Do not merge.** The PR description cites this brief (`reports/W1/briefs/W1-2_ENGINE_BRIEF.md`) and uses the `ENGINEERING_STANDARDS.md` §9.1 template. Finish with the `AGENTS.md` §9 completion report |
-| Merge condition | **FD-12:** the founder's human expert review of TECH_SPEC §3 and the W1.1 PR happens **before W1.2 merges**. You can build and open the PR now; the founder merges only after FD-12 is done or explicitly waived |
+| Merge condition | **FD-12:** the founder's human expert review of TECH_SPEC §3 and the W1.1 PR happens **before W1.2 merges**. You can build and open the PR now; the founder merges only after FD-12 is done or explicitly waived **Update 2026-12-06:** met through FD-17 (`reports/W1/evidence/W1.1/FD12_REVIEW.md`) |
 
 ---
 
