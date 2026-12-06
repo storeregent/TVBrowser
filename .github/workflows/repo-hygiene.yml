@@ -6,7 +6,8 @@
 #               keystores (except the FD-10 debug keystore) and binaries over 1 MiB, unless the path
 #               is listed in tools/repo/file_allowlist.txt (ES-9.6). Pull requests check only the
 #               files they add or change; pushes to main check the pushed range.
-#   tooling   - P-8 (TECH_SPEC v1.3 §3.6/§7.1, ES-8.7): ruff + shellcheck for tools/repo/ ONLY,
+#   tooling   - P-8 (TECH_SPEC v1.3 §3.6/§7.1, ES-8.7): ruff for tools/repo/, shellcheck for
+#               tools/repo/*.sh and config/ci/*.sh (W1 CI scripts, when the folder exists),
 #               plus the unit tests of check_files.py. The frozen W0 harness tools are not linted.
 #
 # Hardening (ES-8.4 / P-5): read-only token, concurrency group, job timeouts, actions pinned to SHAs.
@@ -70,7 +71,7 @@ jobs:
           fi
 
   tooling:
-    name: P-8 ruff + shellcheck (tools/repo/ only)
+    name: P-8 ruff + shellcheck (tools/repo/, config/ci/)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -92,11 +93,14 @@ jobs:
           ruff --version
           ruff check --no-cache tools/repo/
 
-      - name: shellcheck (default severity)
+      - name: shellcheck (default severity; tools/repo/ and config/ci/)
         run: |
           set -euo pipefail
           shellcheck --version
-          find tools/repo -name '*.sh' -print0 | xargs -0 -r shellcheck
+          dirs=(tools/repo)
+          if [ -d config/ci ]; then dirs+=(config/ci); fi
+          echo "shellcheck scope: ${dirs[*]}"
+          find "${dirs[@]}" -name '*.sh' -print0 | xargs -0 -r shellcheck
 
       - name: Unit tests for check_files.py
         run: python3 -m unittest tools/repo/test_check_files.py -v

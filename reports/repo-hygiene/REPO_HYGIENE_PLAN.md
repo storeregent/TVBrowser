@@ -15,7 +15,7 @@
 - `tools/repo/export.sh`: writes the export zip outside the repository and prints its file list.
 - `tools/repo/check_files.py` + `tools/repo/file_allowlist.txt` + `tools/repo/test_check_files.py`: the guard against build outputs, keystores and binaries over 1 MiB.
 - `tools/repo/ruff.toml` + `tools/repo/lint-requirements.txt`: the P-8 lint config and the pinned, hash-checked lint tools.
-- `.github/workflows/repo-hygiene.yml` (new): runs the language check, the file guard and P-8 on every PR and on pushes to `main`.
+- `.github/workflows/repo-hygiene.yml` (new): runs the language check, the file guard and P-8 (ruff for `tools/repo/`; shellcheck for `tools/repo/` and, when it exists, `config/ci/`) on every PR and on pushes to `main`.
 
 This PR does not touch the Android Builder's W1.1 files (root `README.md`, `.gitignore`, Gradle files, `app/`, `core/`, `engine/`, `feature/`, `config/`, `build-logic/`, `.github/workflows/android.yml`). Changes they might need are proposals in §4 and §5.
 
@@ -216,7 +216,7 @@ Folder prefixes: `M1`, `M2` and `M3` mean `reports/W0/logs/M1/`, `…/M2/` and `
 | P-C2 | `README.md` (Builder, W1.1 §4.9) | Add one line: "Export the product files with `tools/repo/export.sh` (see `reports/repo-hygiene/REPO_HYGIENE_PLAN.md`)". Optional | W1.1 or later |
 | P-C3 | `AGENTS.md` (Lead) | §7 hygiene: mention that `repo-hygiene.yml` enforces the no-output / no-keystore / 1 MiB rule, and that `file_allowlist.txt` entries need Lead approval. L22: drop `tests/` if H-06 is accepted. (`AGENTS.md` §4 "currently in W0" is stale, as reported in Task B) | Lead's next pass |
 | P-C4 | `docs/technical/ENGINEERING_STANDARDS.md` (Tech) | ES-9.6 "Enforced by": "CI (`repo-hygiene.yml`)" instead of "Review (CI planned in Task C)". ES-8.7 / P-8: point to `tools/repo/ruff.toml` as the committed config. TECH_SPEC §3.6/§7.1 place P-8 in the "fast job"; this PR runs it in the separate fast workflow `repo-hygiene.yml` (as instructed for Task C), so the Tech owner may want to name that workflow there | After this PR merges |
-| P-C5 | `.github/workflows/android.yml` (Builder) | Nothing needed. The hygiene checks run in their own workflow, so W1.1 does not have to duplicate them | — |
+| P-C5 | `.github/workflows/android.yml` and `config/ci/*.sh` (Builder) | Nothing needed in `android.yml`. The hygiene checks run in their own workflow, so W1.1 does not have to duplicate them. **P-8 for the W1 shell scripts:** #59 adds `config/ci/*.sh` and does not run shellcheck in CI (Builder decision 9). The `tooling` job of `repo-hygiene.yml` now shellchecks `config/ci/*.sh` whenever that folder exists (Lead review of #58). Checked locally: the 4 scripts at #59 head `3e1fed3` (`annotate_check_results.sh`, `annotate_gradle_log.sh`, `emulator_smoke.sh`, `fail_first_probes.sh`) pass ShellCheck 0.11.0 at default severity, so #59 stays green once this merges. New Builder scripts in `config/ci/` must keep passing it | Done in this PR |
 
 ---
 
@@ -271,7 +271,7 @@ tools/repo/export.sh --out /tmp/tvbrowse-export.zip           # export list (PR 
 |---|---|---|
 | `language` | `python3 tools/repo/check_language.py` | non-English text outside `language_exceptions.txt` |
 | `files` | `python3 tools/repo/check_files.py --base <PR base>`. On a push to `main` it checks the pushed range; on `workflow_dispatch` it checks all files | a changed or added file is a build output (`*.apk`, `*.aab`, `*.apks`, `*.dex`, `*.class`, `*.pyc`, `*.hprof`, `*.iml`, `local.properties`, anything under `build/`, `.gradle/`, `.kotlin/`, `.cxx/`, `captures/`, `__pycache__/`, `.venv/` …), a keystore (`*.jks`, `*.keystore`, `*.p12`, `*.pfx`, `*.pepk`, `keystore.properties`), or a binary over 1 MiB (1,048,576 bytes; NUL byte in the first 8,000 bytes). Allow-listed paths are exempt |
-| `tooling` (P-8) | `ruff check tools/repo/` (config `tools/repo/ruff.toml`), `shellcheck` on `tools/repo/*.sh` at default severity, and the 15 unit tests of `check_files.py` | a lint error or a test failure |
+| `tooling` (P-8) | `ruff check tools/repo/` (config `tools/repo/ruff.toml`); `shellcheck` at default severity on `tools/repo/*.sh` and on `config/ci/*.sh` (the W1 CI scripts from W1.1, only when `config/ci/` exists); and the 15 unit tests of `check_files.py` | a lint error or a test failure |
 
 Design notes:
 - **Only new or changed files are checked in a PR**, so files already on `main` (H-01, H-02) never block unrelated PRs. Large **text** files only produce a notice: raw logs are text and must stay byte-exact.
@@ -282,5 +282,5 @@ Design notes:
   - `timeout-minutes` on every job;
   - `actions/checkout` pinned to the full SHA of v7.0.1 (`3d3c42e…`).
 - **P-8 tools:** ruff 0.17.6 (MIT) and shellcheck-py 0.11.0.1 (MIT wrapper around ShellCheck 0.11.0, GPL-3.0, used as a CI tool only). Both are installed in a venv with `pip --require-hashes` from `tools/repo/lint-requirements.txt`. They are approved as CI-only tools in TECH_SPEC v1.3 §3.3 rule 7 and do not ship in the APK.
-- **Scope of P-8:** `tools/repo/` only, as the TECH_SPEC says ("remaining scripts only"). The frozen W0 harness scripts under `prototype/w0-harness/tools/` are not linted.
+- **Scope of P-8:** the remaining Python and shell tooling, as the TECH_SPEC says ("remaining scripts only"): ruff for `tools/repo/`, and shellcheck for `tools/repo/` plus `config/ci/` (W1 CI scripts, added by the Lead review of #58). The `config/ci/` step is skipped while the folder does not exist, so the job works both before and after W1.1 merges. The frozen W0 harness scripts under `prototype/w0-harness/tools/` are not linted.
 - `w0-harness.yml` is unchanged.
