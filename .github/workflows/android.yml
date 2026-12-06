@@ -229,7 +229,8 @@ jobs:
           script: bash config/ci/emulator_smoke.sh apks emulator-out/api-${{ matrix.api-level }}
 
       - name: Publish the emulator results
-        # Every SUMMARY.md line as a notice, plus one PASS / FAIL / BLOCKED (infra) outcome. No SUMMARY.md
+        # SUMMARY.md and every instrumented test result as chunked notices, plus one PASS / FAIL / BLOCKED (infra)
+        # outcome; a FAIL lists every FAIL line with its details (Lead review R-2 of #62). No SUMMARY.md
         # (the emulator did not boot or the script never ran) is BLOCKED (infra), not FAIL (TECH_SPEC §7.3).
         if: always()
         run: config/ci/annotate_emulator_results.sh ${{ matrix.api-level }} emulator-out/api-${{ matrix.api-level }} ${{ steps.smoke.outcome }}

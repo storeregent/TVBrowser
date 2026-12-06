@@ -1,0 +1,67 @@
+INSTRUMENTATION_STATUS: class=dev.tvbrowse.browser.HomeSmokeTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=
+dev.tvbrowse.browser.HomeSmokeTest:
+INSTRUMENTATION_STATUS: test=homeShowsTheWordmark
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=dev.tvbrowse.browser.HomeSmokeTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=homeShowsTheWordmark
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=dev.tvbrowse.browser.engine.ConfigurationChangeTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=t7UiModeChangeKeepsTheWebView
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=dev.tvbrowse.browser.engine.ConfigurationChangeTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: the WebView was recreated expected:<12345> but was:<67890>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:120)
+	at dev.tvbrowse.browser.engine.ConfigurationChangeTest.keepsWebViewAndPage(ConfigurationChangeTest.kt:70)
+	at dev.tvbrowse.browser.engine.ConfigurationChangeTest.t7UiModeChangeKeepsTheWebView(ConfigurationChangeTest.kt:84)
+
+INSTRUMENTATION_STATUS: stream=
+Error in t7UiModeChangeKeepsTheWebView(dev.tvbrowse.browser.engine.ConfigurationChangeTest):
+java.lang.AssertionError: the WebView was recreated expected:<12345> but was:<67890>
+	at org.junit.Assert.fail(Assert.java:89)
+
+INSTRUMENTATION_STATUS: test=t7UiModeChangeKeepsTheWebView
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: class=dev.tvbrowse.browser.engine.PageNavigationTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=t1TypedAddressDisplaysThePage
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=dev.tvbrowse.browser.engine.PageNavigationTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stack=org.junit.AssumptionViolatedException: WebView '58.0.3029.125' is not supported here
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=t1TypedAddressDisplaysThePage
+INSTRUMENTATION_STATUS_CODE: -4
+INSTRUMENTATION_RESULT: stream=
+
+Time: 41.2
+There was 1 failure:
+1) t7UiModeChangeKeepsTheWebView(dev.tvbrowse.browser.engine.ConfigurationChangeTest)
+java.lang.AssertionError: the WebView was recreated expected:<12345> but was:<67890>
+
+FAILURES!!!
+Tests run: 3,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1
