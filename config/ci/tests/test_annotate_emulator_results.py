@@ -60,7 +60,8 @@ class AnnotateEmulatorResultsTest(unittest.TestCase):
         line = self.outcome_line(self.annotate(summary, "failure"))
 
         self.assertEqual(
-            "::error title=emulator API 36 - FAIL::1 failing check(s); first: FAIL Back on Home: still resumed after 15 s",
+            "::error title=emulator API 36 - FAIL::1 failing check(s); "
+            "first: FAIL Back on Home: still resumed after 15 s",
             line,
         )
 

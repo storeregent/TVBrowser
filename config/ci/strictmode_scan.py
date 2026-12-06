@@ -9,10 +9,10 @@ Usage:
 
 Exit code: 0 = no app violations, 1 = app violations found, 2 = usage error.
 
-How it works: logcat lines with the tag `StrictMode` are grouped into one block per process. A block starts
-at a line that is not a stack line (`at ...`, `Caused by: ...`, `... N more`, `Suppressed: ...`, a throwable class line) and holds
-the stack lines that follow from the same process. A block is an app violation if any of its lines contains
-the package. This covers the API 28+ format ("StrictMode policy violation ...: android.os.strictmode.*")
+How it works: logcat lines with the tag `StrictMode` are grouped into one block per process. A block starts at a
+line that is not a stack line (`at ...`, `Caused by: ...`, `... N more`, `Suppressed: ...`, a throwable class line)
+and holds the stack lines that follow from the same process. A block is an app violation if any of its lines
+contains the package. This covers the API 28+ format ("StrictMode policy violation ...: android.os.strictmode.*")
 and the API 26 format (thread violations, and VM violations logged as "A resource was acquired ...").
 This runs in the emulator job, which has no Gradle build (it uses the fast job's APKs).
 """

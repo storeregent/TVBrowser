@@ -6,12 +6,17 @@ State lives in $FAKE_ADB_DIR. Behaviour:
 - FAKE_ADB_LOGCAT=PATH: the output of `adb logcat -d`.
 - FAKE_ADB_BACK_EXITS=0: Back does not leave the app.
 - FAKE_ADB_VERSION_NAME: the versionName that `dumpsys package` reports.
+- `am instrument` fetches <testPageBase>/a.html from the host (10.0.2.2 is the host's loopback here) and
+  passes only if the test page server answered with test page A.
+- FAKE_ADB_JSONL=0: `run-as ... cat` of the diagnostics JSONL prints nothing (the file is missing).
+- FAKE_ADB_REFUSAL: the text that `uiautomator dump` shows after `input text` (T-8); empty = no message.
 """
 
 from __future__ import annotations
 
 import os
 import sys
+import urllib.request
 from pathlib import Path
 
 STATE = Path(os.environ["FAKE_ADB_DIR"])
@@ -30,6 +35,19 @@ def _device_gone() -> bool:
     lose_after = int(os.environ.get("FAKE_ADB_LOSE_AFTER", "0"))
     gone = STATE / "gone"
     return lose_after > 0 and gone.exists()
+
+
+def _instrument(args: list[str]) -> str:
+    base = args[args.index("testPageBase") + 1] if "testPageBase" in args else ""
+    url = base.replace("10.0.2.2", "127.0.0.1") + "/a.html"
+    try:
+        with urllib.request.urlopen(url, timeout=5) as response:
+            page = response.read().decode()
+    except (OSError, ValueError) as error:
+        return f"INSTRUMENTATION_STATUS: stack=could not load {url}: {error}\nFAILURES!!!\nTests run: 1,  Failures: 1"
+    if "TVBrowse test page A" not in page:
+        return "FAILURES!!!\nTests run: 1,  Failures: 1"
+    return "INSTRUMENTATION_STATUS_CODE: 0\nINSTRUMENTATION_STATUS_CODE: -4\nOK (2 tests)"
 
 
 def main(args: list[str]) -> int:
@@ -55,7 +73,18 @@ def main(args: list[str]) -> int:
     elif "getprop ro.build.version.sdk" in joined:
         print("36")
     elif "am instrument" in joined:
-        print("INSTRUMENTATION_STATUS_CODE: 0\nOK (1 test)")
+        print(_instrument(args[1:] if args[:1] == ["shell"] else args))
+    elif "dumpsys webviewupdate" in joined:
+        print("Current WebView package (name, version): (com.google.android.webview, 138.0.7204.63)")
+    elif args[:1] == ["exec-out"] and "run-as" in joined:
+        if os.environ.get("FAKE_ADB_JSONL", "1") == "1":
+            print('{"event":"AppStart"}\n{"event":"PageFinished"}')
+    elif "input text" in joined:
+        (STATE / "typed").write_text(args[-1])
+    elif "uiautomator dump" in joined:
+        typed = STATE / "typed"
+        text = os.environ.get("FAKE_ADB_REFUSAL", "") if typed.exists() else ""
+        print(f'<hierarchy><node text="{text}" /></hierarchy>')
     elif "dumpsys package" in joined:
         print(f"    versionCode=1 minSdk=26 targetSdk=36\n    versionName={os.environ['FAKE_ADB_VERSION_NAME']}")
     elif "am start -S -W" in joined:

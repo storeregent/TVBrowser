@@ -1,4 +1,5 @@
-"""Fail-first proof for config/ci/emulator_smoke.sh (R1 BLOCKED vs FAIL, R2 polling, R3 StrictMode gate).
+"""Fail-first proof for config/ci/emulator_smoke.sh (R1 BLOCKED vs FAIL, R2 polling, R3 StrictMode gate, and the
+W1.2 steps: test page server, diagnostics JSONL pull, T-8, versionName from gradle.properties).
 
 Runs the real script against a fake `adb` (config/test-fixtures/emulator/fake_adb.py): no emulator needed.
 """
@@ -6,6 +7,7 @@ Runs the real script against a fake `adb` (config/test-fixtures/emulator/fake_ad
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import tempfile
 import unittest
@@ -16,6 +18,8 @@ SCRIPT = ROOT / "config" / "ci" / "emulator_smoke.sh"
 FAKE_ADB = ROOT / "config" / "test-fixtures" / "emulator" / "fake_adb.py"
 FIXTURES = ROOT / "config" / "test-fixtures" / "strictmode"
 SHORT_SHA = "abc1234"
+VERSION_BASE = re.search(r"^tvbrowse\.versionName=(\S+)$", (ROOT / "gradle.properties").read_text(), re.M).group(1)
+REFUSAL = "Only web addresses that start with http or https can be opened"
 
 
 class EmulatorSmokeScriptTest(unittest.TestCase):
@@ -45,7 +49,8 @@ class EmulatorSmokeScriptTest(unittest.TestCase):
             PATH=f"{self.bin}{os.pathsep}{env['PATH']}",
             FAKE_ADB_DIR=str(self.state),
             FAKE_ADB_LOGCAT=str(FIXTURES / "clean-logcat.txt"),
-            FAKE_ADB_VERSION_NAME=f"0.1.0-w1.1+{SHORT_SHA}",
+            FAKE_ADB_VERSION_NAME=f"{VERSION_BASE}+{SHORT_SHA}",
+            FAKE_ADB_REFUSAL=REFUSAL,
             TVBROWSE_WAIT_CEILING_S="2",
             TVBROWSE_COLD_START_SPACING_S="0",
         )
@@ -66,19 +71,22 @@ class EmulatorSmokeScriptTest(unittest.TestCase):
         self.assertEqual(0, code, summary)
         self.assertNotIn("FAIL", summary)
         self.assertNotIn("BLOCKED", summary)
-        self.assertIn("PASS HomeSmokeTest: OK (1 test)", summary)
+        self.assertIn("- WebView on this emulator: Current WebView package (name, version): (com.google", summary)
+        self.assertIn("PASS instrumented tests (gmsDebug): OK (2 tests), 1 skipped", summary)
         self.assertIn("PASS StrictMode: 0 violations from dev.tvbrowse", summary)
-        self.assertIn(f"PASS installed versionName 0.1.0-w1.1+{SHORT_SHA}", summary)
+        self.assertIn("PASS diagnostics JSONL pulled: 2 line(s) in diagnostics-events.jsonl", summary)
+        self.assertIn(f"PASS installed versionName {VERSION_BASE}+{SHORT_SHA}", summary)
+        self.assertIn(f'PASS T-8 gmsReleaseLike: chrome://crash shows "{REFUSAL}"', summary)
         self.assertIn("TotalTime, ms): 812 812 812 812 812; median 812", summary)
         self.assertIn("PASS Back on Home leaves the app", summary)
         self.assertTrue(summary.endswith("Result: 0 failure(s)\n"), summary)
 
     def test_a_lost_device_is_blocked_not_fail(self) -> None:
-        code, summary = self.run_smoke(FAKE_ADB_LOSE_AFTER="4")
+        code, summary = self.run_smoke(FAKE_ADB_LOSE_AFTER="6")
 
         self.assertEqual(3, code, summary)
         self.assertIn(
-            "**BLOCKED (infra)** adb lost at step 4 (install gmsReleaseLike over gmsDebug): "
+            "**BLOCKED (infra)** adb lost at step 6 (install gmsReleaseLike over gmsDebug): "
             "adb get-state is 'no device'",
             summary,
         )
@@ -101,7 +109,26 @@ class EmulatorSmokeScriptTest(unittest.TestCase):
         code, summary = self.run_smoke(FAKE_ADB_VERSION_NAME="0.1.0-w1.1")
 
         self.assertEqual(1, code, summary)
-        self.assertIn(f"**FAIL** installed versionName '0.1.0-w1.1', expected '0.1.0-w1.1+{SHORT_SHA}'", summary)
+        self.assertIn(f"**FAIL** installed versionName '0.1.0-w1.1', expected '{VERSION_BASE}+{SHORT_SHA}'", summary)
+
+    def test_instrumentation_gets_the_address_of_a_running_test_page_server(self) -> None:
+        code, summary = self.run_smoke()
+
+        self.assertEqual(0, code, summary)
+        calls = (self.state / "calls.txt").read_text()
+        self.assertRegex(calls, r"am instrument -w -r -e testPageBase http://10\.0\.2\.2:\d+ ")
+
+    def test_a_missing_diagnostics_jsonl_fails(self) -> None:
+        code, summary = self.run_smoke(FAKE_ADB_JSONL="0")
+
+        self.assertEqual(1, code, summary)
+        self.assertIn("**FAIL** diagnostics JSONL: files/diagnostics/events.jsonl is missing or empty", summary)
+
+    def test_t8_fails_when_release_like_shows_no_refusal(self) -> None:
+        code, summary = self.run_smoke(FAKE_ADB_REFUSAL="")
+
+        self.assertEqual(1, code, summary)
+        self.assertIn("**FAIL** T-8 gmsReleaseLike: no refusal message after 2 s; see t8-window.xml", summary)
 
 
 if __name__ == "__main__":

@@ -1,13 +1,18 @@
 #!/usr/bin/env bash
-# W1.1 emulator smoke test (brief §4.8), run inside reactivecircus/android-emulator-runner.
-# Emulator evidence only: it never counts as a physical-device result.
+# W1.1/W1.2 emulator smoke test (W1.1 brief §4.8, W1.2 brief §4.6–§4.7), run inside
+# reactivecircus/android-emulator-runner. Emulator evidence only: it never counts as a physical-device result.
 #
-#   1. Install gmsDebug + its androidTest APK and run HomeSmokeTest (the wordmark is displayed).
-#   2. StrictMode gate (P-3): no StrictMode violation from dev.tvbrowse in the logcat of the debug run.
-#   3. Install gmsReleaseLike OVER gmsDebug with `adb install -r` (no uninstall): same package and FD-10 key.
-#      The installed versionName must be 0.1.0-w1.1+<short SHA of the APK> (R6).
-#   4. Cold start of gmsReleaseLike: 5 x `am start -S -W`, median of TotalTime.
-#   5. Screenshot of Home, then Back: the app must leave the foreground (Back exits on Home).
+#   1. Device info, including the installed Android System WebView version (NFR-12, recorded in the PR).
+#   2. Start config/ci/test_page_server.py on the CI host; the emulator reaches it at 10.0.2.2.
+#   3. Install gmsDebug + its androidTest APK and run every instrumented test (HomeSmokeTest, T-1…T-7 and the
+#      WebView version guard) with the instrumentation argument testPageBase=http://10.0.2.2:<port>.
+#   4. StrictMode gate (P-3): no StrictMode violation from dev.tvbrowse in the logcat of the debug run.
+#   5. Pull the debug diagnostics JSONL (brief §4.5) with `adb exec-out run-as`, before the debug build is gone.
+#   6. Install gmsReleaseLike OVER gmsDebug with `adb install -r` (no uninstall): same package and FD-10 key.
+#      The installed versionName must be <tvbrowse.versionName in gradle.properties>+<short SHA of the APK>.
+#   7. Cold start of gmsReleaseLike: 5 x `am start -S -W`, median of TotalTime.
+#   8. T-8: on gmsReleaseLike, typing chrome://crash in the address field shows the refusal message.
+#   9. Screenshot of Home, then Back: the app must leave the foreground (Back exits on Home).
 #
 # Every result is one line in OUT_DIR/SUMMARY.md: PASS, FAIL, or BLOCKED (infra) when the device is gone
 # (TECH_SPEC §7.3, ES-8.6). annotate_emulator_results.sh turns these lines into annotations.
@@ -21,6 +26,7 @@ out="$2"
 pkg="dev.tvbrowse.browser"
 activity="$pkg/.MainActivity"
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+repo_root="$(cd "$script_dir/../.." && pwd)"
 mkdir -p "$out"
 summary="$out/SUMMARY.md"
 : >"$summary"
@@ -65,6 +71,9 @@ on_error() {
   exit "$code"
 }
 trap on_error ERR
+server_pid=""
+stop_server() { if [ -n "$server_pid" ]; then kill "$server_pid" 2>/dev/null || true; fi; }
+trap stop_server EXIT
 
 # R2: wait for a condition, never for a fixed time. Polls every 0.5 s; returns 1 at the ceiling.
 wait_for() {
@@ -82,6 +91,16 @@ resumed_activity() {
 }
 app_resumed() { [[ "$(resumed_activity)" == *"$activity"* ]]; }
 app_not_resumed() { ! app_resumed; }
+server_ready() { [ -s "$out/test-page-server.port" ]; }
+ui_dump() { { adb shell uiautomator dump /dev/tty 2>/dev/null || true; } | tr -d '\r'; }
+refusal_shown() { ui_dump | grep -qF "$refusal_text"; }
+# A string from feature/browser strings.xml, so the script cannot drift from the app text (FR-53).
+app_string() {
+  python3 -B -c 'import sys, xml.etree.ElementTree as ET
+text = next(n.text for n in ET.parse(sys.argv[1]).getroot().iter("string") if n.get("name") == sys.argv[2])
+print(text.replace(chr(92) + chr(39), chr(39)))  # undo the Android backslash escape of an apostrophe
+' "$repo_root/feature/browser/src/main/res/values/strings.xml" "$1"
+}
 
 find_apk() { find "$apk_dir" -name "$1" -print -quit; }
 debug_apk="$(find_apk '*-gms-debug.apk')"
@@ -96,20 +115,38 @@ for apk in "$debug_apk" "$test_apk" "$release_like_apk"; do
 done
 # tvbrowse-<short SHA>-gms-releaseLike.apk
 short_sha="$(basename "$release_like_apk" | sed -E 's/^tvbrowse-([0-9a-f]+)-.*/\1/')"
+version_base="$(sed -n 's/^tvbrowse\.versionName=//p' "$repo_root/gradle.properties")"
+refusal_text="$(app_string message_refused_unsupported_scheme)"
 
 begin_step "device info"
 sdk="$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
 note "## Emulator smoke, API $sdk (emulator evidence)"
+webview="$({ adb shell dumpsys webviewupdate || true; } | tr -d '\r' | grep -m 1 'Current WebView package' || true)"
+note "- WebView on this emulator: ${webview:-not reported by dumpsys webviewupdate}"
 
-begin_step "HomeSmokeTest on gmsDebug"
+begin_step "test page server"
+python3 -B "$script_dir/test_page_server.py" "$out/test-page-server.port" 2>"$out/test-page-server.log" &
+server_pid=$!
+if ! wait_for "$wait_ceiling_s" server_ready; then
+  fail "test page server did not start in ${wait_ceiling_s} s; see test-page-server.log"
+  publish_summary
+  exit 1
+fi
+test_page_base="http://10.0.2.2:$(tr -d '[:space:]' <"$out/test-page-server.port")"
+
+begin_step "instrumented tests on gmsDebug"
 adb install -r "$debug_apk" >"$out/install-debug.txt" 2>&1
 adb install -r "$test_apk" >"$out/install-test.txt" 2>&1
 adb logcat -c || true
-adb shell am instrument -w -r "$pkg.test/androidx.test.runner.AndroidJUnitRunner" >"$out/instrumentation.txt" 2>&1 || true
+adb shell am instrument -w -r -e testPageBase "$test_page_base" \
+  "$pkg.test/androidx.test.runner.AndroidJUnitRunner" >"$out/instrumentation.txt" 2>&1 || true
+# INSTRUMENTATION_STATUS_CODE -4 = a JUnit assumption failed (a test that does not apply here, e.g. page tests
+# on a WebView below the supported minimum). Reported, never hidden: those tests did not run on this device.
+skipped="$(grep -c '^INSTRUMENTATION_STATUS_CODE: -4' "$out/instrumentation.txt" || true)"
 if grep -q "^OK (" "$out/instrumentation.txt" && ! grep -q "FAILURES!!!" "$out/instrumentation.txt"; then
-  pass "HomeSmokeTest: $(grep '^OK (' "$out/instrumentation.txt" | tr -d '\r')"
+  pass "instrumented tests (gmsDebug): $(grep '^OK (' "$out/instrumentation.txt" | tr -d '\r'), ${skipped} skipped"
 else
-  fail "HomeSmokeTest; see instrumentation.txt"
+  fail "instrumented tests (gmsDebug); see instrumentation.txt"
 fi
 
 begin_step "StrictMode gate"
@@ -122,6 +159,15 @@ else
 fi
 adb uninstall "$pkg.test" >/dev/null 2>&1 || true
 
+begin_step "diagnostics JSONL"
+# Debug builds only (run-as needs a debuggable app). The only log that may contain URLs (P-7).
+adb exec-out run-as "$pkg" cat files/diagnostics/events.jsonl >"$out/diagnostics-events.jsonl" 2>/dev/null || true
+if [ -s "$out/diagnostics-events.jsonl" ]; then
+  pass "diagnostics JSONL pulled: $(wc -l <"$out/diagnostics-events.jsonl" | tr -d ' ') line(s) in diagnostics-events.jsonl"
+else
+  fail "diagnostics JSONL: files/diagnostics/events.jsonl is missing or empty"
+fi
+
 begin_step "install gmsReleaseLike over gmsDebug"
 if adb install -r "$release_like_apk" >"$out/install-releaselike-over-debug.txt" 2>&1 \
   && grep -q "Success" "$out/install-releaselike-over-debug.txt"; then
@@ -130,10 +176,10 @@ else
   fail "upgrade install; see install-releaselike-over-debug.txt"
 fi
 version_name="$({ adb shell dumpsys package "$pkg" || true; } | tr -d '\r' | grep -m 1 -oE 'versionName=[^ ]+' | cut -d= -f2 || true)"
-if [ "$version_name" = "0.1.0-w1.1+$short_sha" ]; then
+if [ "$version_name" = "$version_base+$short_sha" ]; then
   pass "installed versionName $version_name (shown in TV Settings → Apps)"
 else
-  fail "installed versionName '${version_name}', expected '0.1.0-w1.1+$short_sha'"
+  fail "installed versionName '${version_name}', expected '$version_base+$short_sha'"
 fi
 
 begin_step "cold start x5"
@@ -151,6 +197,21 @@ if [ "${#times[@]}" -eq 5 ]; then
   pass "cold start gmsReleaseLike (am start -S -W TotalTime, ms): ${times[*]}; median $median"
 else
   fail "cold start: only ${#times[@]} of 5 runs reported TotalTime"
+fi
+
+begin_step "T-8 releaseLike refuses chrome://crash"
+# Home opens with the address field focused; Enter is the field's Go action (single-line text field).
+if wait_for "$wait_ceiling_s" app_resumed; then
+  adb shell input text "chrome://crash"
+  adb shell input keyevent KEYCODE_ENTER
+  if wait_for "$wait_ceiling_s" refusal_shown; then
+    pass "T-8 gmsReleaseLike: chrome://crash shows \"$refusal_text\""
+  else
+    ui_dump >"$out/t8-window.xml"
+    fail "T-8 gmsReleaseLike: no refusal message after ${wait_ceiling_s} s; see t8-window.xml"
+  fi
+else
+  fail "T-8: Home is not the resumed activity after ${wait_ceiling_s} s: '$(resumed_activity)'"
 fi
 
 begin_step "Home screenshot and Back exits"
