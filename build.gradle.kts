@@ -48,6 +48,10 @@ tasks.register("ciFast") {
         ":app:checkGmsReleaseLikeNoDebugClasses",
         ":app:checkNogmsReleaseLikeNoDebugClasses",
         ":app:debugClassDetectorFailFirstProof",
+        // P-10: R8 received the keep rules generated from DEBUG_ONLY_PREFIXES (Lead review R-3)
+        ":app:checkGmsReleaseLikeDebugOnlyKeepRules",
+        ":app:checkNogmsReleaseLikeDebugOnlyKeepRules",
+        ":app:debugOnlyKeepRulesFailFirstProof",
         // P-2 coverage gate (:core:engine) and report-only coverage (:core:ui, W1.1 exception)
         ":core:engine:coverageGate",
         ":core:engine:coverageGateFailFirstProof",

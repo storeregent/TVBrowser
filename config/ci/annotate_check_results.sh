@@ -11,7 +11,7 @@ log="$1"
 
 # A result header line, plus the indented detail lines the task prints right after it.
 results="$(awk '
-  /^(Fail-first proof|detekt: |Source policy: |Permission allow-list |Manifest requirements |Debug-class absence |Coverage)/ { keep = 1; print; next }
+  /^(Fail-first proof|detekt: |Source policy: |Permission allow-list |Manifest requirements |Debug-class absence |R8 keep rules |Coverage)/ { keep = 1; print; next }
   keep && /^  / { print; next }
   { keep = 0 }
 ' "$log" | sed -E 's#/home/runner/work/[^/]+/[^/]+/##g')"
