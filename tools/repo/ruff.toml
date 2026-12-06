@@ -1,0 +1,10 @@
+# ruff config for tools/repo/ (Engineering Standards ES-8.7 / TECH_SPEC v1.3 P-8).
+# Used by .github/workflows/repo-hygiene.yml: `ruff check tools/repo/`.
+# ruff finds this file because it sits next to the scripts it checks.
+target-version = "py310"
+line-length = 120
+
+[lint]
+# E/W pycodestyle, F pyflakes, I isort, B bugbear, UP pyupgrade,
+# S101 = no bare `assert` (ES-8.7: never use assert for gate logic).
+select = ["E", "F", "W", "I", "B", "UP", "S101"]

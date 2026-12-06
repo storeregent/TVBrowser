@@ -1,0 +1,106 @@
+# Repository hygiene CI (Expert Agent brief, Task C; plan: reports/repo-hygiene/REPO_HYGIENE_PLAN.md).
+#
+# Runs on every pull request and on pushes to main. Three fast jobs, no Android build:
+#   language  - tools/repo/check_language.py: English-only text (AGENTS.md §7, ES-9.2).
+#   files     - tools/repo/check_files.py: blocks build outputs (*.apk, *.aab, build/, .gradle/, ...),
+#               keystores (except the FD-10 debug keystore) and binaries over 1 MiB, unless the path
+#               is listed in tools/repo/file_allowlist.txt (ES-9.6). Pull requests check only the
+#               files they add or change; pushes to main check the pushed range.
+#   tooling   - P-8 (TECH_SPEC v1.3 §3.6/§7.1, ES-8.7): ruff for tools/repo/, shellcheck for
+#               tools/repo/*.sh and config/ci/*.sh (W1 CI scripts, when the folder exists),
+#               plus the unit tests of check_files.py. The frozen W0 harness tools are not linted.
+#
+# Hardening (ES-8.4 / P-5): read-only token, concurrency group, job timeouts, actions pinned to SHAs.
+# This workflow never builds, signs, uploads or publishes anything.
+
+name: repo-hygiene
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: repo-hygiene-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  language:
+    name: English-only check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: check_language.py
+        run: python3 tools/repo/check_language.py
+
+  files:
+    name: Build outputs, keystores, binaries > 1 MiB
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout (full history for the diff base)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: check_files.py
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = "pull_request" ]; then
+            python3 tools/repo/check_files.py --base "$PR_BASE"
+          elif [ "$EVENT" = "push" ] && [ -n "$PUSH_BEFORE" ] \
+               && [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ] \
+               && git cat-file -e "${PUSH_BEFORE}^{commit}" 2>/dev/null; then
+            python3 tools/repo/check_files.py --base "$PUSH_BEFORE"
+          else
+            python3 tools/repo/check_files.py --all
+          fi
+
+  tooling:
+    name: P-8 ruff + shellcheck (tools/repo/, config/ci/)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pinned lint tools (hash-checked)
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/lint"
+          "$RUNNER_TEMP/lint/bin/pip" install --quiet --require-hashes --only-binary=:all: \
+            -r tools/repo/lint-requirements.txt
+          echo "$RUNNER_TEMP/lint/bin" >> "$GITHUB_PATH"
+
+      - name: ruff (config tools/repo/ruff.toml)
+        run: |
+          ruff --version
+          ruff check --no-cache tools/repo/
+
+      - name: shellcheck (default severity; tools/repo/ and config/ci/)
+        run: |
+          set -euo pipefail
+          shellcheck --version
+          dirs=(tools/repo)
+          if [ -d config/ci ]; then dirs+=(config/ci); fi
+          echo "shellcheck scope: ${dirs[*]}"
+          find "${dirs[@]}" -name '*.sh' -print0 | xargs -0 -r shellcheck
+
+      - name: Unit tests for check_files.py
+        run: python3 -m unittest tools/repo/test_check_files.py -v
