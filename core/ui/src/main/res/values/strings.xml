@@ -2,5 +2,4 @@
 <resources>
     <!-- The product wordmark; the name is a placeholder until FD-9. -->
     <string name="home_wordmark" translatable="false">TVBrowse</string>
-    <string name="home_placeholder">Your TV browser is almost ready. Browsing arrives in the next build.</string>
 </resources>

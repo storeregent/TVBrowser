@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- W1.2 temporary address field on Home (W1.3 replaces it with the HUD URL/search bar). -->
+    <string name="address_label">Web address</string>
+    <string name="address_hint" translatable="false">example.com</string>
+
+    <!-- UrlPolicy refusals. Bare words are never searched before the search engine choice (FD-15, W1.3). -->
+    <string name="message_refused_empty">Type a web address first</string>
+    <string name="message_refused_needs_address">Type a full web address, like example.com</string>
+    <string name="message_refused_unsupported_scheme">Only web addresses that start with http or https can be opened</string>
+    <string name="message_refused_malformed">That web address is not valid. Check it and try again</string>
+
+    <!-- Page messages (the designed error screens come in W1.3). -->
+    <string name="message_non_web_scheme_blocked">This page tried to open another app. It was blocked.</string>
+    <string name="message_ssl_error">This site\'s security certificate is not valid, so the page was not opened</string>
+    <string name="label_not_secure">Not secure</string>
+
+    <!-- NFR-12 -->
+    <string name="message_webview_missing">Android System WebView is missing or turned off</string>
+    <string name="message_webview_too_old">Please update Android System WebView</string>
+
+    <!-- FR-43: the third renderer crash inside 60 seconds. -->
+    <string name="recovery_limit_title">This page keeps crashing</string>
+    <string name="recovery_limit_body">It stopped working several times in a row, so it was not opened again.</string>
+    <string name="recovery_limit_dismiss">OK</string>
+</resources>

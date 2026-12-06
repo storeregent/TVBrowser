@@ -19,4 +19,6 @@ dependencies {
     implementation(libs.tv.material)
     implementation(libs.kotlinx.coroutines.core)
     testImplementation(libs.kotlinx.coroutines.test)
+    // FakeEngine (testFixtures only; never in an APK, P-10).
+    testImplementation(testFixtures(project(":core:engine")))
 }

@@ -58,6 +58,8 @@ dependencies {
     implementation(project(":engine:webview"))
     implementation(project(":feature:browser"))
     implementation(libs.androidx.activity.compose)
+    implementation(libs.compose.foundation)
+    implementation(libs.tv.material)
 
     androidTestImplementation(libs.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.ext.junit)

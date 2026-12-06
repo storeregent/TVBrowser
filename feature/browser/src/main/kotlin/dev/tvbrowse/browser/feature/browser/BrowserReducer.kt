@@ -1,16 +1,76 @@
 package dev.tvbrowse.browser.feature.browser
 
-/** Pure reducer and Back policy of the browser feature. */
+import dev.tvbrowse.browser.core.engine.EngineCommand
+import dev.tvbrowse.browser.core.engine.EngineEvent
+import dev.tvbrowse.browser.core.engine.EngineUnavailableReason
+import dev.tvbrowse.browser.core.engine.UrlDecision
+
+/** Pure reducer and Back policy of the browser feature (TECH_SPEC §3.4, §3.5 cases 1, 2 and 4). */
 object BrowserReducer {
     fun initialState(openTabs: Int): UiState = UiState(screen = Screen.Home, openTabs = openTabs)
 
-    fun reduce(state: UiState, intent: BrowserIntent): UiState = when (intent) {
-        // Home is the bottom of the stack: Back is not handled by the app, so the state does not change.
-        BrowserIntent.Back -> state
+    fun reduce(state: UiState, intent: BrowserIntent): Reduction = when (intent) {
+        BrowserIntent.Back -> back(state)
+        is BrowserIntent.SubmitAddress -> submit(state, intent.decision)
+        BrowserIntent.DismissRecoveryLimit -> Reduction(state.copy(recoveryLimitShown = false))
+        is BrowserIntent.Engine -> Reduction(onEngineEvent(state, intent.event))
     }
 
-    /** Back stack step (5) of TECH_SPEC §3.5: on Home the callback is disabled and the system finishes. */
-    fun backDecision(state: UiState): BackDecision = when (state.screen) {
-        Screen.Home -> BackDecision.SystemFinishes
+    /**
+     * The §3.5 Back stack for W1.2: the recovery-limit message first, then the page history (case 1), then Home
+     * (case 2). On Home the callback is disabled and the system finishes the Activity.
+     */
+    fun backDecision(state: UiState): BackDecision = if (state.recoveryLimitShown || state.screen == Screen.Page) {
+        BackDecision.AppHandles
+    } else {
+        BackDecision.SystemFinishes
+    }
+
+    private fun back(state: UiState): Reduction = when {
+        state.recoveryLimitShown -> Reduction(state.copy(recoveryLimitShown = false))
+        state.screen == Screen.Page && state.canGoBack -> Reduction(state, EngineCommand.GoBack)
+        state.screen == Screen.Page -> Reduction(state.copy(screen = Screen.Home, message = null))
+        else -> Reduction(state)
+    }
+
+    private fun submit(state: UiState, decision: UrlDecision): Reduction = when (decision) {
+        is UrlDecision.Allowed -> Reduction(
+            state.copy(screen = Screen.Page, pageUrl = decision.url, message = null),
+            EngineCommand.LoadUrl(decision.url),
+        )
+        is UrlDecision.Refused -> Reduction(state.copy(message = UserMessage.Refused(decision.reason)))
+    }
+
+    private fun onEngineEvent(state: UiState, event: EngineEvent): UiState = when (event) {
+        is EngineEvent.PageStarted -> state.copy(pageUrl = event.url, message = pageMessageCleared(state.message))
+        is EngineEvent.PageFinished -> state.copy(pageUrl = event.url)
+        is EngineEvent.HistoryChanged -> state.copy(
+            canGoBack = event.canGoBack,
+            pageUrl = event.currentUrl ?: state.pageUrl,
+        )
+        // §3.5 case 4: the reloaded page is the first page of a new WebView, so Back shows Home.
+        is EngineEvent.RendererRecovered -> state.copy(
+            canGoBack = false,
+            screen = if (event.reloading) state.screen else Screen.Home,
+        )
+        EngineEvent.RecoveryLimitReached -> state.copy(
+            screen = Screen.Home,
+            canGoBack = false,
+            recoveryLimitShown = true,
+        )
+        is EngineEvent.EngineUnavailable -> state.copy(screen = Screen.Home, message = unavailable(event.reason))
+        EngineEvent.NonWebSchemeBlocked -> state.copy(message = UserMessage.NonWebSchemeBlocked)
+        EngineEvent.SslErrorCancelled -> state.copy(message = UserMessage.SslError)
+    }
+
+    /** A new page load clears the messages about the previous page, but not the address field message. */
+    private fun pageMessageCleared(message: UserMessage?): UserMessage? = when (message) {
+        UserMessage.NonWebSchemeBlocked, UserMessage.SslError -> null
+        else -> message
+    }
+
+    private fun unavailable(reason: EngineUnavailableReason): UserMessage = when (reason) {
+        EngineUnavailableReason.WebViewMissing -> UserMessage.WebViewMissing
+        EngineUnavailableReason.WebViewTooOld -> UserMessage.WebViewTooOld
     }
 }
