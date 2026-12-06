@@ -5,11 +5,15 @@ import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dev.tvbrowse.browser.core.engine.BrowserEngine
+import dev.tvbrowse.browser.core.ui.EngineSurface
 
-/** Binds [BrowserEngine] to the system WebView engine for the whole process. */
+/** Binds [BrowserEngine] and [EngineSurface] to the system WebView engine for the whole process. */
 @Module
 @InstallIn(SingletonComponent::class)
 interface WebViewEngineModule {
     @Binds
     fun bindBrowserEngine(engine: SystemWebViewEngine): BrowserEngine
+
+    @Binds
+    fun bindEngineSurface(surface: WebViewEngineSurface): EngineSurface
 }
