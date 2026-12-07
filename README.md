@@ -4,9 +4,9 @@ TVBrowse is a web browser for Android TV and Google TV, built for the remote con
 the system WebView. This repository holds the production app (W1 onwards), its specs and the frozen W0
 prototype.
 
-**Status: W1.2 engine.** Home shows the "TVBrowse" wordmark and a **temporary address field**. Type an `http` or
-`https` address (`example.com` becomes `https://example.com`) and press OK on the keyboard's Go key: the page opens
-full screen. Back goes back in the page history, then to Home, then leaves the app (TECH_SPEC §3.5 cases 1, 2, 4).
+**Status: W1.2 engine.** Home shows the "TVBrowse" wordmark and a **temporary address field**. Press OK on the
+remote to open the TV keyboard, type an `http` or `https` address (`example.com` becomes `https://example.com`) and
+press the keyboard's Go key (or Enter on a phone or Bluetooth keyboard): the page opens full screen. Back goes back in the page history, then to Home, then leaves the app (TECH_SPEC §3.5 cases 1, 2, 4).
 A crashed web page reloads by itself. There is no search, no first-run screen, no URL bar and no HUD yet; they
 arrive in W1.3. Plain words are refused with a message until the search engine choice exists (FD-15).
 "TVBrowse" and the package name `dev.tvbrowse.browser` are placeholders until FD-9.
@@ -37,7 +37,7 @@ downloads Gradle 9.9.3 and checks its SHA-256.
 
 | Variant | Command | Notes |
 |---|---|---|
-| `gmsDebug` / `nogmsDebug` | `./gradlew :app:assembleGmsDebug` / `:app:assembleNogmsDebug` | StrictMode on, pseudolocales `en-XA` and `ar-XB`, diagnostics strip, `chrome://crash` allowed |
+| `gmsDebug` / `nogmsDebug` | `./gradlew :app:assembleGmsDebug` / `:app:assembleNogmsDebug` | StrictMode on, pseudolocales `en-XA` and `ar-XB`, diagnostics strip (with the last key: code, source, keyboard type, device), `chrome://crash` allowed |
 | `gmsReleaseLike` / `nogmsReleaseLike` | `./gradlew :app:assembleGmsReleaseLike` / `:app:assembleNogmsReleaseLike` | R8 and resource shrinking, not debuggable, signed with the debug keystore |
 | `gmsRelease` / `nogmsRelease` | `./gradlew :app:assembleGmsRelease` | Unsigned: Play App Signing signs it (FD-10) |
 
@@ -65,7 +65,7 @@ No other key and no secret may be committed.
 | Job | When | What |
 |---|---|---|
 | **Fast job** (`build`) | every push | `./gradlew ciFast`, the fail-first probes and the tests of the emulator-job scripts (`config/ci/tests/`). Uploads the four APKs and `SHA256SUMS.txt` as the artifact `tvbrowse-<shortSHA>` |
-| **Emulator job** (`emulator`) | only on a manual run (**Actions → android → Run workflow**) or when the label **`run-emulator`** is added to a PR | Downloads the fast job's APKs (no rebuild) and tests them on an Android TV emulator, API 36. A manual run with `milestone` checked also runs API 26. It records the emulator's WebView version, serves `config/ci/test-pages/` from the CI host (`config/ci/test_page_server.py`, reached at `10.0.2.2`), runs every instrumented test (Home smoke test, T-1…T-7, the WebView version guard, the key-only address entry, the record of Chromium's history intervention for script clicks; T-2 opens links with the D-pad and OK as a user does), the StrictMode gate (no violation from `dev.tvbrowse` in the debug run), pulls the debug JSONL journal (the summary quotes `can_go_back` of each page-B history event), installs `gmsReleaseLike` over the debug build with a version-name check, measures 5 cold starts of `gmsReleaseLike` (median), runs T-8 (typed keys + Enter into the focused address field; `chrome://crash` is refused in `releaseLike`) and a Back-exits check. The whole summary and every instrumented test result are run annotations titled `emulator API <level> (summary part N)`, plus one outcome: PASS, FAIL (listing every failing check, the failing tests with their first assertion line, each FATAL EXCEPTION with its process and stack, and the T-8 window), or BLOCKED (infra) when the emulator did not boot or `adb` was lost |
+| **Emulator job** (`emulator`) | only on a manual run (**Actions → android → Run workflow**) or when the label **`run-emulator`** is added to a PR | Downloads the fast job's APKs (no rebuild) and tests them on an Android TV emulator, API 36. A manual run with `milestone` checked also runs API 26. It records the emulator's WebView version, serves `config/ci/test-pages/` from the CI host (`config/ci/test_page_server.py`, reached at `10.0.2.2`), runs every instrumented test (Home smoke test, T-1…T-7, the WebView version guard, the key-only address entry, OK on the address field opens the on-screen keyboard (API 30+), the record of Chromium's history intervention for script clicks; T-2 opens links with the D-pad and OK as a user does), the StrictMode gate (no violation from `dev.tvbrowse` in the debug run), pulls the debug JSONL journal (the summary quotes `can_go_back` of each page-B history event), installs `gmsReleaseLike` over the debug build with a version-name check, measures 5 cold starts of `gmsReleaseLike` (median), runs T-8 (typed keys + Enter into the focused address field; `chrome://crash` is refused in `releaseLike`) and a Back-exits check. The whole summary and every instrumented test result are run annotations titled `emulator API <level> (summary part N)`, plus one outcome: PASS, FAIL (listing every failing check, the failing tests with their first assertion line, each FATAL EXCEPTION with its process and stack, and the T-8 window), or BLOCKED (infra) when the emulator did not boot or `adb` was lost |
 
 Emulator results are emulator evidence only. They never replace a test on a real TV.
 
