@@ -43,9 +43,15 @@ data class TestHistorySnapshot(
 class WebViewTestHooks @Inject constructor(
     private val owner: WebViewProcessOwner,
     private val factory: WebViewFactory,
+    private val trace: NavigationTrace,
 ) {
     /** A fresh crash-loop window and recovery counter (T-3, T-4). */
     fun resetRecoveryState() = owner.resetRecoveryState()
+
+    /** Clear and read I-1 callback diagnostics. Both run on the main thread. */
+    fun clearNavigationTrace() = trace.clear()
+
+    fun navigationTrace(): List<NavigationTraceEvent> = trace.snapshot()
 
     /** The identity of the live WebView (T-7: the same instance after a configuration change), or null. */
     fun liveWebViewId(): Int? = owner.liveWebView?.let(System::identityHashCode)

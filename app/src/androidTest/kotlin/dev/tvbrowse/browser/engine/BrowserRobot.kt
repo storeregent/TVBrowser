@@ -7,10 +7,12 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.core.net.toUri
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.tvbrowse.browser.core.engine.WebViewStatus
 import dev.tvbrowse.browser.core.engine.WebViewVersionPolicy
 import dev.tvbrowse.browser.debug.DebugHooks
+import dev.tvbrowse.browser.engine.webview.debug.NavigationTraceEvent
 import dev.tvbrowse.browser.engine.webview.debug.TestHistorySnapshot
 import dev.tvbrowse.browser.feature.browser.BrowserTestTags
 import org.junit.Assume.assumeTrue
@@ -154,6 +156,24 @@ internal class BrowserRobot(private val compose: ComposeTestRule) {
         val value = AtomicReference<TestHistorySnapshot?>()
         instrumentation.runOnMainSync { value.set(hooks.webViewTestHooks().historySnapshot()) }
         return value.get()
+    }
+
+    fun clearNavigationTrace() {
+        instrumentation.runOnMainSync { hooks.webViewTestHooks().clearNavigationTrace() }
+    }
+
+    fun navigationTrace(): List<NavigationTraceEvent> {
+        val value = AtomicReference<List<NavigationTraceEvent>>()
+        instrumentation.runOnMainSync { value.set(hooks.webViewTestHooks().navigationTrace()) }
+        return value.get()
+    }
+
+    /** Only test-page paths and callback fields go to the CI annotations. */
+    fun describeNavigationTrace(): String = navigationTrace().joinToString("; ") { event ->
+        val uri = event.url?.toUri()
+        val query = uri?.query?.let { "?$it" }.orEmpty()
+        "${event.kind}:${uri?.path ?: "?"}$query[${event.index + 1}/${event.size}," +
+            "main=${event.isMainFrame},gesture=${event.hasGesture},redirect=${event.isRedirect}]"
     }
 
     fun liveWebViewId(): Int? {

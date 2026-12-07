@@ -49,7 +49,12 @@ class BackCandidatesTest {
     fun scriptHrefRedirectOnReturn() = observe("href") {
         openLink("href")
         robot.waitForPageText("I-1 redirect destination")
-        walkBack()
+        robot.clearNavigationTrace()
+        try {
+            walkBack()
+        } finally {
+            reportTrace("hrefSignals")
+        }
     }
 
     @Test
@@ -137,6 +142,44 @@ class BackCandidatesTest {
         } finally {
             serverGet("i1-release")
         }
+    }
+
+    /** Observe a real user-started navigation back to the page just left, not an automatic redirect. */
+    @Test
+    fun userForwardAfterBackRemainsOnTheChosenPage() {
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use {
+                robot.typeAddress(robot.pageUrl("i1-user-start.html"))
+                robot.waitForPageText("I-1 user start")
+                openFocusedLink()
+                robot.waitForPageText("I-1 user intermediate")
+                openFocusedLink()
+                robot.waitForPageText("I-1 redirect destination")
+                robot.clearNavigationTrace()
+                robot.pressKey("BACK")
+                robot.waitForPageText("I-1 user intermediate")
+                openFocusedLink()
+                robot.waitForPageText("I-1 redirect destination")
+                waitForSettledState()
+                assertTrue(
+                    "user navigation was undone: ${currentState()}",
+                    robot.historySnapshot()?.url?.endsWith("i1-final.html?via=user") == true,
+                )
+            }
+        } finally {
+            reportTrace("userSignals")
+        }
+    }
+
+    private fun openFocusedLink() {
+        robot.focusPageElementWithDpad("to-next")
+        robot.pressKey("DPAD_CENTER")
+    }
+
+    private fun reportTrace(name: String) {
+        val trace = robot.describeNavigationTrace().ifEmpty { "no callbacks observed" }
+        val status = Bundle().apply { putString("i1_result", "$name: $trace") }
+        InstrumentationRegistry.getInstrumentation().sendStatus(0, status)
     }
 
     private fun observe(name: String, block: () -> String) {

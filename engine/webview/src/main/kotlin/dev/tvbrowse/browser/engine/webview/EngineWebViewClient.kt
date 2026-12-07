@@ -22,18 +22,26 @@ internal class EngineWebViewClient(
     private val owner: WebViewProcessOwner,
     private val tabManager: TabManager,
     private val bus: EngineEventBus,
+    private val observer: NavigationObserver?,
 ) : WebViewClient() {
     override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
-        if (url != null && view === owner.liveWebView) bus.emit(EngineEvent.PageStarted(url))
+        if (url != null && view === owner.liveWebView) {
+            observer?.onEvent("started", view, url)
+            bus.emit(EngineEvent.PageStarted(url))
+        }
     }
 
     override fun onPageFinished(view: WebView, url: String?) {
-        if (url != null && view === owner.liveWebView) bus.emit(EngineEvent.PageFinished(url))
+        if (url != null && view === owner.liveWebView) {
+            observer?.onEvent("finished", view, url)
+            bus.emit(EngineEvent.PageFinished(url))
+        }
     }
 
     /** FR-13 W1–2: mirror the back/forward list. The mirror is restore-only; the WebView list stays the truth. */
     override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
         if (view !== owner.liveWebView) return
+        observer?.onEvent("history", view, url)
         val list = view.copyBackForwardList()
         val entries = (0 until list.size).map { index -> list.getItemAtIndex(index).url }
         tabManager.onHistoryChanged(entries, list.currentIndex)
@@ -52,6 +60,7 @@ internal class EngineWebViewClient(
      * blocked and never launched (W1.2 staging, Lead-approved; the §5.1 confirmation dialog comes in W1.3).
      */
     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+        if (view === owner.liveWebView) observer?.onEvent("request", view, request.url.toString(), request)
         if (PageNavigationPolicy.isWebScheme(request.url.scheme)) return false
         if (view === owner.liveWebView) bus.emit(EngineEvent.NonWebSchemeBlocked)
         return true
