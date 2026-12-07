@@ -141,7 +141,7 @@ The #4 zero-telemetry hypothesis is qualified by the actual crash-reporting and 
 
 ### 5.3 First-run Welcome and FR-08 search choice (D-7, U-2, U-3, FD-15, FD-16)
 
-**Phase:** W1.3 one-time, D-pad-accessible Welcome; reference layout and tokens in `TV_UI_BASELINE.md` v1.1. It is part of the existing shell/search scope, not a new FR count. Show the engine choices without a preselected engine; the user chooses one explicitly (FD-15). The engine can be changed in Settings. Until a choice is made, bare words submitted in the address bar open the picker instead of searching; URL navigation remains available. Do not send a search or suggestion request before a choice.
+**Phase:** W1.3 one-time, D-pad-accessible Welcome; reference layout and tokens in `TV_UI_BASELINE.md` v1.1. It is part of the existing shell/search scope, not a new FR count. Show the engine choices without a preselected engine; any engine choice is explicit (FD-15). **Continue is allowed without choosing an engine**: it completes first run and opens Home with no engine selected. **Back on Welcome exits the app without marking first run complete**; Welcome is shown again on the next launch. The engine can be chosen or changed in Settings. Until a choice is made, bare words submitted in the address bar open the picker instead of searching; URL navigation remains available. Make no app-initiated network calls before first run ends, and do not send a search or suggestion request before an engine is chosen (FD-15, FD-16; Lead review P-2).
 
 **Search suggestions (FD-16, U-2):** the preference is ON by default, with a clearly labelled option to turn it OFF on the first-run screen and in Settings. Explain before completion that typed text is sent to the chosen search engine for suggestions. No suggestion requests are made during first run; they start only after first-run completion, an engine choice, and only if the user leaves suggestions enabled. The preference may be set in W1.3; the suggestions UI/service arrives W5–7, alongside FR-29, not in W1.3 (Lead review §4). History suggestions are a separate local feature (FR-29).
 
@@ -149,11 +149,11 @@ The #4 zero-telemetry hypothesis is qualified by the actual crash-reporting and 
 
 > TVBrowse has no account and no app analytics. Search suggestions send what you type to your chosen search engine; you can turn suggestions off. Safe Browsing sends checks to Google when enabled; you can turn it off. On devices without Google services, Safe Browsing is unavailable.
 >
-> On Google Play builds, Google Play collects crash information through Android vitals. On non-Google builds, crash reports are optional and sent only if you opt in. An optional Google-build crash-reporting option, if enabled, also sends reports (NFR-05; TECH_SPEC §5.4).
+> On Google Play builds, Google Play collects crash information through Android vitals. On non-Google builds, crash reports are optional and sent only if you opt in. On Google Play builds you can also choose to send detailed crash reports (NFR-05; TECH_SPEC §5.4).
 
 In `gms`, Safe Browsing is ON by default and the user can turn it off; in `nogms` it is OFF and shown as “not available on this device type” (FD-6, U-2). Controls and copy must not imply that turning either feature off disables Play vitals. First launch makes **0 app-initiated network calls**, including no suggestion calls; report WebView/OS calls such as Safe Browsing separately (NFR-11, FD-16). Store Data safety disclosures must match actual behavior (U-2).
 
-**Acceptance:** first launch displays the disclosure, engine list with no selection and suggestions option ON; the user can turn suggestions OFF and select an engine with the D-pad. Settings exposes the choice and available controls. With no engine selected, bare words open the picker; no suggestion request occurs before first-run completion. Test both flavors and the `nogms` unavailable state; verify first-run app calls through the CI proxy (S-3). Runtime and physical-device checks: **NOT TESTED**.
+**Acceptance:** first launch displays the disclosure, engine list with no selection and suggestions option ON; the user can turn suggestions OFF and select an engine with the D-pad. Continue without an engine completes first run and opens Home; Back on Welcome exits without completing first run, and the next launch shows Welcome again. Settings exposes the choice and available controls. With no engine selected, bare words open the picker; no app-initiated network call occurs before first-run completion, and no suggestion request occurs without an engine. Test both flavors and the `nogms` unavailable state; verify first-run app calls through the CI proxy (S-3). Runtime and physical-device checks: **NOT TESTED**.
 
 ---
 
@@ -181,7 +181,7 @@ In `gms`, Safe Browsing is ON by default and the user can turn it off; in `nogms
 | User-perceived crash rate | **internal target ≤0.3%** | Play Console Android vitals (`gms`) |
 | Penalty floor (**not a target**) | 1.09% crash / 0.47% ANR / 8% per-device | official [S3a] |
 | `nogms` crash signal | opt-in ACRA sample — **not a population claim** | self-hosted ACRA, clearly labeled |
-| First-run network calls | **0 app-initiated calls** (WebView/OS calls separate, incl. Safe Browsing per FD-6); airplane-mode first launch shows homepage + favicons | mitmproxy + CI emulator proxy (X-8, P5) |
+| First-run network calls | **0 app-initiated calls** (WebView/OS calls separate, incl. Safe Browsing per FD-6); airplane-mode first launch shows Welcome / Home with no error and no third-party favicons (P-C5; Lead review P-1) | mitmproxy + CI emulator proxy (X-8, P5) |
 | **D7/D30 "retained installers"** | **Target ≥25% at D7** (S-5) | Play Console statistics — install-retention, NOT usage; availability A-29 open |
 | Usage signal (**not a KPI**) | qualitative | opt-in in-app survey + voluntary CSV export; "median sessions/week ≥3" metric removed |
 | Form-time (FR-41) | ≥30% lower than the W0/W1 baseline | **5 users × 3 forms** protocol (A-33 → assigned W3–4, AU-C24) |

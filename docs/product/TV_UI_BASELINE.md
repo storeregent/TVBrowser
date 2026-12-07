@@ -132,7 +132,7 @@ The two-press paths are acceptance targets, not a claim that the prototype or cu
 
 ## 10. One-time Welcome (D-7, FD-15, FD-16, U-2)
 
-The W1.3 first-run screen provides the privacy disclosure, an unselected search-engine picker and the suggestions off option. The user can change the choice in Settings; the gms Safe Browsing default and nogms unavailability follow FD-6. First-launch app-initiated network calls remain zero; search suggestions start only after first run and when implemented, in W5–7. See the first-run product copy and acceptance in `PRD_v1.3.md` §5.3.
+The W1.3 first-run screen provides the privacy disclosure, an unselected search-engine picker and the suggestions off option. **Continue is allowed without an engine** and completes first run, opening Home with no engine selected. **Back on Welcome exits the app without marking first run complete**; the next launch shows Welcome again. With no engine selected, a bare-word search opens the picker (FD-15; Lead review P-2). The user can choose or change the engine in Settings; the `gms` Safe Browsing default and `nogms` unavailability follow FD-6. There are **zero app-initiated network calls before first run ends**; WebView/OS calls are reported separately. Search suggestions start only after first run, an engine choice and when implemented in W5–7, if enabled (FD-16). See the first-run product copy and acceptance in `PRD_v1.3.md` §5.3.
 
 ---
 
