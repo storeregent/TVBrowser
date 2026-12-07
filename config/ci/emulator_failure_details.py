@@ -6,18 +6,22 @@ Neither the Lead nor the agents can download job logs or artifacts, so the annot
   tests OUT_DIR    one line with the outcome of every instrumented test (from instrumentation.txt);
   details OUT_DIR  the failing instrumented tests with their first assertion or exception line, the end of an
                    aborted instrumentation run, every FATAL EXCEPTION in logcat.txt with its process and first
-                   stack lines, and what the T-8 window dumps show.
+                   stack lines, and what the T-8 window dumps show;
+  history OUT_DIR  can_go_back of every HistoryChanged event for test page B in diagnostics-events.jsonl, the
+                   evidence for T-2's Back walk (Lead review R-5 of #62).
 
 Prints plain text lines; prints nothing when there is nothing to report. Never fails because a file is missing.
 """
 
 from __future__ import annotations
 
+import json
 import re
 import sys
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.parse import urlsplit
 
 STACK_LINES = 5
 MAX_FATAL_BLOCKS = 6
@@ -173,12 +177,34 @@ def details(out: Path) -> list[str]:
     return lines
 
 
+def history_line(out: Path) -> str:
+    """`url -> can_go_back` for each HistoryChanged event of page B, in journal order; torn lines are skipped."""
+    pairs = []
+    for raw in _read(out / "diagnostics-events.jsonl").splitlines():
+        try:
+            event = json.loads(raw)
+        except ValueError:
+            continue
+        if not isinstance(event, dict) or event.get("event") != "HistoryChanged":
+            continue
+        url = urlsplit(str(event.get("url") or ""))
+        if url.path.endswith("/b.html"):
+            path = url.path + (f"?{url.query}" if url.query else "")
+            pairs.append(f"{path} -> {str(event.get('can_go_back')).lower()}")
+    if not pairs:
+        return "page B in the JSONL: no HistoryChanged event for b.html"
+    return "page B in the JSONL (HistoryChanged url -> can_go_back): " + "; ".join(pairs)
+
+
+MODES = {"tests": lambda out: [tests_line(out)], "details": details, "history": lambda out: [history_line(out)]}
+
+
 def main(argv: list[str]) -> int:
-    if len(argv) != 2 or argv[0] not in ("tests", "details"):
-        print("usage: emulator_failure_details.py tests|details OUT_DIR", file=sys.stderr)
+    if len(argv) != 2 or argv[0] not in MODES:
+        print("usage: emulator_failure_details.py tests|details|history OUT_DIR", file=sys.stderr)
         return 2
     out = Path(argv[1])
-    output = [tests_line(out)] if argv[0] == "tests" else details(out)
+    output = MODES[argv[0]](out)
     for line in output:
         if line:
             print(line)

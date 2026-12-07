@@ -175,6 +175,8 @@ begin_step "diagnostics JSONL"
 adb exec-out run-as "$pkg" cat files/diagnostics/events.jsonl >"$out/diagnostics-events.jsonl" 2>/dev/null || true
 if [ -s "$out/diagnostics-events.jsonl" ]; then
   pass "diagnostics JSONL pulled: $(wc -l <"$out/diagnostics-events.jsonl" | tr -d ' ') line(s) in diagnostics-events.jsonl"
+  # T-2 evidence (Lead review R-5 of #62): the engine's can_go_back after each load of page B.
+  note "- INFO $(python3 -B "$script_dir/emulator_failure_details.py" history "$out")"
 else
   fail "diagnostics JSONL: files/diagnostics/events.jsonl is missing or empty"
 fi

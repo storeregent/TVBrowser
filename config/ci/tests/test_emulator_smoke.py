@@ -112,6 +112,24 @@ class EmulatorSmokeScriptTest(unittest.TestCase):
         self.assertEqual(1, code, summary)
         self.assertIn(f"**FAIL** installed versionName '0.1.0-w1.1', expected '{VERSION_BASE}+{SHORT_SHA}'", summary)
 
+    def test_the_summary_quotes_can_go_back_of_every_page_b_history_event(self) -> None:
+        # Lead review R-5 of #62: the annotations must carry the JSONL evidence (artifacts cannot be downloaded).
+        jsonl = ROOT / "config" / "test-fixtures" / "emulator" / "diagnostics-history.jsonl"
+        code, summary = self.run_smoke(FAKE_ADB_JSONL=str(jsonl))
+
+        self.assertEqual(0, code, summary)
+        self.assertIn(
+            "- INFO page B in the JSONL (HistoryChanged url -> can_go_back): "
+            "/b.html?via=script-click -> false; /b.html -> true\n",
+            summary,
+        )
+
+    def test_without_page_b_events_the_summary_says_so(self) -> None:
+        code, summary = self.run_smoke()
+
+        self.assertEqual(0, code, summary)
+        self.assertIn("- INFO page B in the JSONL: no HistoryChanged event for b.html\n", summary)
+
     def test_one_real_failure_gives_one_fail_line_and_no_stopped_step(self) -> None:
         # Lead review R-6 of #62: the final failure-count test must not fire the ERR trap ("step N stopped").
         step_summary = self.tmp / "step-summary.md"

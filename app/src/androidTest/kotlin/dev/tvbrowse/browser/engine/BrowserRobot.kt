@@ -22,6 +22,9 @@ import java.util.concurrent.atomic.AtomicReference
 /** Page loads on the emulator can be slow (W0 L8); every wait is for a condition, never a fixed time (M-6). */
 internal const val PAGE_TIMEOUT_MS = 30_000L
 private const val SCRIPT_TIMEOUT_S = 10L
+private const val KEY_SETTLE_TIMEOUT_MS = 3_000L
+private const val MAX_DPAD_PRESSES = 3
+private const val ACTIVE_ELEMENT_ID = "document.activeElement ? document.activeElement.id : ''"
 
 /**
  * What a user does with the remote, for the instrumented engine tests (T-1…T-7). The test pages come from the
@@ -109,6 +112,31 @@ internal class BrowserRobot(private val compose: ComposeTestRule) {
     /** Waits until the live page's text contains [text]: the page is really displayed, not only loaded. */
     fun waitForPageText(text: String) {
         compose.waitUntil(PAGE_TIMEOUT_MS) { evaluate(BODY_TEXT)?.contains(text) == true }
+    }
+
+    /**
+     * Moves the page's focus to the element with [id] with DPAD_DOWN presses, as a user does with the remote.
+     * Android WebView turns spatial navigation on when the device has no touchscreen (`AwSettings`), so the
+     * arrow keys move between links. Each press waits for the focus to arrive, never for a fixed time.
+     */
+    fun focusPageElementWithDpad(id: String) {
+        val expected = "\"$id\""
+        repeat(MAX_DPAD_PRESSES) {
+            if (evaluate(ACTIVE_ELEMENT_ID) == expected) return
+            pressKey("DPAD_DOWN")
+            runCatching { compose.waitUntil(KEY_SETTLE_TIMEOUT_MS) { evaluate(ACTIVE_ELEMENT_ID) == expected } }
+        }
+        check(evaluate(ACTIVE_ELEMENT_ID) == expected) {
+            "$MAX_DPAD_PRESSES DPAD_DOWN presses did not focus #$id; focused: ${evaluate(ACTIVE_ELEMENT_ID)}, " +
+                "page has focus: ${evaluate("document.hasFocus()")}"
+        }
+    }
+
+    /** The live WebView's `canGoBack()`: what the app's Back decides on (null without a live WebView). */
+    fun canGoBack(): Boolean? {
+        val value = AtomicReference<Boolean?>()
+        instrumentation.runOnMainSync { value.set(hooks.webViewTestHooks().canGoBack()) }
+        return value.get()
     }
 
     fun liveWebViewId(): Int? {

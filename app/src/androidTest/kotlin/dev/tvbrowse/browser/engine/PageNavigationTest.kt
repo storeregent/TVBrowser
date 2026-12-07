@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.tvbrowse.browser.MainActivity
 import dev.tvbrowse.browser.engine.BrowserRobot.Companion.PAGE_A_TEXT
 import dev.tvbrowse.browser.engine.BrowserRobot.Companion.PAGE_B_TEXT
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -39,8 +40,12 @@ class PageNavigationTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             robot.typeAddress(robot.pageUrl("a.html"))
             robot.waitForPageText(PAGE_A_TEXT)
-            robot.evaluate("document.getElementById('to-b').click()")
+            // The user's way (Lead review R-5 of #62, L6): D-pad to the link, then OK. A script click() has no user
+            // activation, so Chromium's history intervention would make page A skippable (HistoryInterventionTest).
+            robot.focusPageElementWithDpad("to-b")
+            robot.pressKey("DPAD_CENTER")
             robot.waitForPageText(PAGE_B_TEXT)
+            assertEquals("canGoBack on page B after a remote click", true, robot.canGoBack())
 
             // Case 1: the WebView goes back.
             robot.pressKey("BACK")

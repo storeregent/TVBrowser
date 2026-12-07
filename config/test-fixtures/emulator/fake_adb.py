@@ -8,7 +8,8 @@ State lives in $FAKE_ADB_DIR. Behaviour:
 - FAKE_ADB_VERSION_NAME: the versionName that `dumpsys package` reports.
 - `am instrument` fetches <testPageBase>/a.html from the host (10.0.2.2 is the host's loopback here) and
   passes only if the test page server answered with test page A.
-- FAKE_ADB_JSONL=0: `run-as ... cat` of the diagnostics JSONL prints nothing (the file is missing).
+- FAKE_ADB_JSONL=0: `run-as ... cat` of the diagnostics JSONL prints nothing (the file is missing);
+  FAKE_ADB_JSONL=PATH: it prints the file at PATH.
 - FAKE_ADB_REFUSAL: the text that the window shows after `input text` + Enter (T-8); empty = no message.
 - FAKE_ADB_FIELD_FOCUSED=0: the address field is not focused (T-8).
 - `uiautomator dump /dev/tty` writes no XML, as on CI (`adb shell` without a terminal has no tty);
@@ -95,8 +96,11 @@ def main(args: list[str]) -> int:
     elif "dumpsys webviewupdate" in joined:
         print("Current WebView package (name, version): (com.google.android.webview, 138.0.7204.63)")
     elif args[:1] == ["exec-out"] and "run-as" in joined:
-        if os.environ.get("FAKE_ADB_JSONL", "1") == "1":
+        jsonl = os.environ.get("FAKE_ADB_JSONL", "1")
+        if jsonl == "1":
             print('{"event":"AppStart"}\n{"event":"PageFinished"}')
+        elif jsonl != "0":
+            print(Path(jsonl).read_text(), end="")
     elif "input text" in joined:
         (STATE / "typed").write_text(args[-1])
     elif "KEYCODE_ENTER" in joined:
