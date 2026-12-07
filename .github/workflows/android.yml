@@ -224,6 +224,8 @@ jobs:
           profile: tv_1080p
           force-avd-creation: true
           disable-animations: true
+          # A TV has no hardware keyboard; with one, Android hides the on-screen keyboard (AddressKeyboardTest).
+          enable-hw-keyboard: false
           emulator-options: -no-window -no-snapshot-save -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           emulator-boot-timeout: 1200
           script: bash config/ci/emulator_smoke.sh apks emulator-out/api-${{ matrix.api-level }}

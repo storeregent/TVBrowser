@@ -134,6 +134,9 @@ sdk="$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
 note "## Emulator smoke, API $sdk (emulator evidence)"
 webview="$({ adb shell dumpsys webviewupdate || true; } | tr -d '\r' | grep -m 1 'Current WebView package' || true)"
 note "- WebView on this emulator: ${webview:-not reported by dumpsys webviewupdate}"
+# W1.2.1 H-4: AddressKeyboardTest needs an on-screen keyboard; it skips when the image has no input method.
+imes="$({ adb shell ime list -s || true; } | tr -d '\r' | paste -sd ',' - | sed 's/,/, /g' || true)"
+note "- Input methods on this emulator (ime list -s): ${imes:-none}"
 
 begin_step "test page server"
 python3 -B "$script_dir/test_page_server.py" "$out/test-page-server.port" 2>"$out/test-page-server.log" &

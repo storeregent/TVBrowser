@@ -12,6 +12,7 @@ State lives in $FAKE_ADB_DIR. Behaviour:
   FAKE_ADB_JSONL=PATH: it prints the file at PATH.
 - FAKE_ADB_REFUSAL: the text that the window shows after `input text` + Enter (T-8); empty = no message.
 - FAKE_ADB_FIELD_FOCUSED=0: the address field is not focused (T-8).
+- FAKE_ADB_IMES: what `ime list -s` prints (default: the Leanback keyboard; empty = no input method).
 - `uiautomator dump /dev/tty` writes no XML, as on CI (`adb shell` without a terminal has no tty);
   `uiautomator dump FILE` writes the window to FILE, and `adb exec-out "cat FILE ..."` reads it.
 """
@@ -93,6 +94,10 @@ def main(args: list[str]) -> int:
         print("36")
     elif "am instrument" in joined:
         print(_instrument(args[1:] if args[:1] == ["shell"] else args))
+    elif "ime list -s" in joined:
+        imes = os.environ.get("FAKE_ADB_IMES", "com.google.android.leanback.ime/.LeanbackImeService")
+        if imes:
+            print(imes)
     elif "dumpsys webviewupdate" in joined:
         print("Current WebView package (name, version): (com.google.android.webview, 138.0.7204.63)")
     elif args[:1] == ["exec-out"] and "run-as" in joined:

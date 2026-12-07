@@ -82,6 +82,20 @@ class EmulatorSmokeScriptTest(unittest.TestCase):
         self.assertIn("PASS Back on Home leaves the app", summary)
         self.assertTrue(summary.endswith("Result: 0 failure(s)\n"), summary)
 
+    def test_the_summary_names_the_input_methods_for_the_keyboard_test(self) -> None:
+        # W1.2.1 H-4: the keyboard test needs an input method; the summary shows whether the image has one.
+        code, summary = self.run_smoke()
+        self.assertEqual(0, code, summary)
+        self.assertIn(
+            "- Input methods on this emulator (ime list -s): com.google.android.leanback.ime/.LeanbackImeService\n",
+            summary,
+        )
+
+    def test_an_image_without_input_methods_says_none(self) -> None:
+        code, summary = self.run_smoke(FAKE_ADB_IMES="")
+        self.assertEqual(0, code, summary)
+        self.assertIn("- Input methods on this emulator (ime list -s): none\n", summary)
+
     def test_a_lost_device_is_blocked_not_fail(self) -> None:
         code, summary = self.run_smoke(FAKE_ADB_LOSE_AFTER="6")
 
