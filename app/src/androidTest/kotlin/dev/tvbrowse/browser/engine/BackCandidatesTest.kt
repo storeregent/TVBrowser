@@ -171,6 +171,35 @@ class BackCandidatesTest {
         }
     }
 
+    /** A remote click may trigger a delayed page navigation after transient activation has expired. */
+    @Test
+    fun delayedUserForwardAfterBackRemainsOnTheChosenPage() {
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use {
+                robot.typeAddress(robot.pageUrl("i1-user-delayed-start.html"))
+                robot.waitForPageText("I-1 delayed user start")
+                openFocusedLink()
+                robot.waitForPageText("I-1 delayed user intermediate")
+                openFocusedLink()
+                robot.waitForPageText("I-1 redirect destination")
+                robot.clearNavigationTrace()
+                robot.pressKey("BACK")
+                robot.waitForPageText("I-1 delayed user intermediate")
+                openFocusedLink()
+                robot.waitForPageText("I-1 redirect destination")
+                waitForSettledState()
+                assertTrue(
+                    "user navigation was undone: ${currentState()}",
+                    robot.historySnapshot()?.url?.endsWith("i1-final.html?via=user-delayed") == true,
+                )
+                val activation = robot.evaluate("sessionStorage.getItem('i1-user-delayed-before-redirect')")
+                assertTrue("transient activation not confirmed inactive: $activation", activation == "\"false\"")
+            }
+        } finally {
+            reportTrace("userDelayedSignals")
+        }
+    }
+
     private fun openFocusedLink() {
         robot.focusPageElementWithDpad("to-next")
         robot.pressKey("DPAD_CENTER")

@@ -197,7 +197,8 @@ def history_line(out: Path) -> str:
 
 
 I1_CASES = (
-    "pushState", "href", "replace", "server302", "pending", "hrefDelayed", "hrefAssertion", "hrefSignals", "userSignals"
+    "pushState", "href", "replace", "server302", "pending", "hrefDelayed", "hrefAssertion", "hrefSignals",
+    "userSignals", "userDelayedSignals",
 )
 
 

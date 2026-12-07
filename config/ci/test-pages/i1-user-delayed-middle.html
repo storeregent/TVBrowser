@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>I-1 delayed user intermediate</title></head>
+<body><h1>I-1 delayed user intermediate</h1>
+<a id="to-next" href="i1-final.html?via=user-delayed">Open destination after a user action</a>
+<script>
+document.getElementById('to-next').addEventListener('click', (event) => {
+  event.preventDefault();
+  const destination = event.currentTarget.href;
+  setTimeout(() => {
+    const activation = navigator.userActivation ? String(navigator.userActivation.isActive) : 'unavailable';
+    sessionStorage.setItem('i1-user-delayed-before-redirect', activation);
+    location.href = destination;
+  }, 7000);
+});
+</script>
+</body></html>
