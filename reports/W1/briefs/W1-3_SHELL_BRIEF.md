@@ -4,7 +4,7 @@
 |---|---|
 | Issued by | Lead orchestrator, 2026-12-07 |
 | Assignee | Android Builder agent: **one new session from the latest `main`**. The same session does **Part A and then Part B, one PR each**. After the founder merges Part A, he presses Continue and the session gets a new branch from `main` for Part B |
-| Start condition | **Do not start until all three are merged into `main`:** W1.2 (#62), the Product TV UI baseline v1.1 (#64), and the PR that adds this brief and TECH_SPEC v1.3.2. If one is missing, stop and tell the founder |
+| Start condition | **Do not start until all three are merged into `main`:** W1.2 (#62, Lead ACCEPT 2026-12-07), the Product TV UI baseline v1.1 (#64, merged 2026-12-07), and the PR that adds this brief and TECH_SPEC v1.3.2 (#65). The founder's Haier check of W1.2 should also be PASS; if it found a defect, the fix comes first. If something is missing, stop and tell the founder |
 | Authority | `reports/W1/W1_START_PLAN.md` row "W1.3". FD-6, FD-7, FD-8, FD-14, FD-15, FD-16 (`reports/project-audit/FOUNDER_DECISIONS.md`). Lead decisions L-1…L-8 in §2 of this brief |
 | Binding inputs | `AGENTS.md` · `docs/technical/TECH_SPEC_v1.3.md` **v1.3.2**: FR-05, FR-06, FR-07, FR-08, FR-37, FR-48, FR-53, FR-56, NFR-03, NFR-11, §3.2–§3.5, §5.1, §7.4, §7.6 · `docs/product/TV_UI_BASELINE.md` **v1.1** (all of it) · `docs/product/PRD_v1.3.md` §5.2 (FR-56 copy) and §5.3 (first run) · `docs/technical/ENGINEERING_STANDARDS.md` · this brief |
 | Read before you start | The W1.2 brief `reports/W1/briefs/W1-2_ENGINE_BRIEF.md` (rules M-1…M-9 stay in force) · the W1.2 PR (#62) and both Lead reviews on it · `reports/W1/evidence/W1.1/FD12_REVIEW.md` (build items B-1…B-8, test items T-1…T-6) · `reports/design/ui-mockups-2026-12/LEAD_REVIEW.md` |
@@ -120,9 +120,9 @@ Going Home from a page (menu → Home) stops the page's video and audio. Choose 
 | T-17 | UP at the top of a simple test page focuses the HUD on Back (L-1 a). If it does not fire on the emulator, report what you saw (L-1 note), do not fake it |
 | T-18 | `target=_blank`: record where it lands (§A.3) |
 
-The W1.2 tests T-1…T-8 and `AddressKeyInputTest` stay green (update them to the new Home). The SSL panel needs a certificate the emulator rejects; if the CI host cannot serve one, mark the SSL panel **NOT TESTED** on the emulator and keep it in the Haier check.
+The W1.2 tests T-1…T-8 and `AddressKeyInputTest` stay green (update them to the new Home). **W1.2 follow-up (Lead final review of #62):** `HistoryInterventionTest` asserts a Chromium behaviour (`canGoBack == false` after a script click). Change it to record the value as an INFO line in the annotations, or remove it (the proof is on record in #62). It must not be able to fail CI without an app defect. The SSL panel needs a certificate the emulator rejects; if the CI host cannot serve one, mark the SSL panel **NOT TESTED** on the emulator and keep it in the Haier check.
 
-**StrictMode** and **cold start** as in W1.2. Home must not be more than 20 % slower than W1.2's final numbers (API 36: 529 ms; API 26: the W1.2 final value).
+**StrictMode** and **cold start** as in W1.2. Home must not be more than 20 % slower than W1.2's final numbers (run 47841764465 at `8cf62b7`: API 36 median 529 ms, API 26 median 191 ms).
 
 ### A.6 Acceptance
 
@@ -151,7 +151,7 @@ Start Part B only after the founder has merged Part A and pressed Continue.
 
 ### B.2 Rules
 
-- **The first-run rules follow PRD §5.3 as merged** (including Product's answer on whether Continue works without an engine and what Back does on Welcome, from the #64 review item P-2). If PRD §5.3 still leaves a case open, stop and ask the Lead.
+- **The first-run rules follow PRD §5.3 as merged in #64:** Continue works without an engine (first run completes, Home opens with no engine); Back on Welcome exits the app without completing first run, so Welcome shows again next launch; with no engine, a bare-word search opens the picker. If PRD §5.3 still leaves a case open, stop and ask the Lead.
 - **No network call from the app before first run completes** (FD-16). The WebView is not created on the Welcome screen. Nothing calls an engine or a suggestion endpoint in W1.3; the suggestions switch only stores the preference, and its caption must say honestly that suggestions arrive in a later update (copy for Product review).
 - If the WebView is missing or too old, that message comes first, before Welcome.
 - Preferences are read **off the main thread**. The first frame must not wait on disk without a plan: show the `bg-base` background until the first value arrives, measure it, and report it in the cold-start numbers.
@@ -181,7 +181,7 @@ Start Part B only after the founder has merged Part A and pressed Continue.
 | T-19 | Fresh state: Welcome shows; no engine is selected; suggestions is ON; the D-pad selects an engine, turns suggestions off, and Continue shows Home |
 | T-20 | Relaunch after first run: Home, not Welcome |
 | T-21 | Bare words with an engine → the results URL of that engine is requested (assert the requested URL, served by the CI host through a test-only engine template; no real engine traffic in CI) |
-| T-22 | Bare words with no engine (if PRD §5.3 allows that state) → the picker opens |
+| T-22 | Continue without an engine → Home; bare words → the picker opens. Back on Welcome exits, and the next launch shows Welcome again |
 | T-23 | Settings: change the engine; turn Safe Browsing off and read it back from the live WebView |
 | T-24 | P5: 0 app calls from first launch through Home idle (B.3) |
 | T-25 | Press budget T-10 again, now through the Welcome → Home path |
