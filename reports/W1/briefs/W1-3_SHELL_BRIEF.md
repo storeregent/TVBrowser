@@ -47,6 +47,24 @@ If a decision turns out to be wrong on the emulator or the Haier (for example, `
 
 ---
 
+## Investigation I-1 (first task of Part A): Back did not leave YouTube
+
+**Founder observation O-3** (`reports/W1/evidence/W1.2/HAIER_CHECK.md`): once, on the Haier, pressing Back again and again did not leave YouTube. It happened once and the exact steps are unknown. Part A owns Back (§A.4), so the cause is found and fixed here. **Find the cause first, then fix. No guess fixes.**
+
+1. **Make it visible on the device first.** Debug build only: the diagnostics strip also shows the Back state, `Back: canGoBack=<bool> · history <index+1>/<size> · <host of the current entry>`, updated on every `HistoryChanged`. Then a photo taken while the founder is "stuck" shows what the WebView thinks. The P-10 check covers it.
+2. **Reproduce on the emulator** with CI test pages, one per candidate. Each test uses remote key events only:
+   - (a) a page that adds history entries without the user (`history.pushState` on load and on a timer);
+   - (b) a page that redirects again when the user goes back to it (a script redirect with `location.href`, and also with `location.replace`);
+   - (c) a server redirect chain (302 → 302 → page);
+   - (d) Back pressed while a navigation is still committing.
+
+   For each one, record in the annotations how many Back presses it takes to reach Home, or that Home is never reached.
+3. **Write down the cause** in the PR, with the evidence (emulator lines and, if the founder can reproduce it, the strip photo). If no candidate reproduces it, say so: the Haier photo then decides, and nothing is "fixed" blindly.
+4. **Fix with a fail-first test** for every reproduced trap. The rule a user expects: **every Back press visibly moves away from the current page, and a bounded number of presses always reaches Home.** Possible directions (choose and justify, do not copy): skip entries that redirect straight back to the current page; treat a Back press that did not change the committed page within a short, condition-based wait as "go Home". Any rule must keep Back cases 1–4 of §A.4 intact (T-2, T-12, T-13 stay green).
+5. Add a line to the founder's Haier check for Part A: open YouTube, play two videos one after another, then press Back repeatedly. Home must come within a bounded number of presses; state the expected number in the PR.
+
+---
+
 ## Part A: navigation shell (PR 1)
 
 ### A.1 Goal (what the founder sees on the TV)
@@ -133,7 +151,7 @@ The W1.2 tests T-1…T-8 and `AddressKeyInputTest` stay green (update them to th
 | 2 | §3 rules hold; every new source-policy rule has a fail-first fixture | static/CI | Lead |
 | 3 | Emulator milestone run: T-1…T-18 on API 36; API 26 shows the WebView update message and the new Home tokens; StrictMode clean; every result visible in the annotations | emulator | Lead |
 | 4 | Cold start inside §A.5 | emulator | Lead |
-| 5 | **Founder on the Haier, remote only:** §A.1 steps 1–9; Back cases 1–4; **FD-14 sofa check** (about 3 m: the focused HUD button, the search box and the dialog buttons can each be identified within 1 s, including over a white page); a YouTube video stops when going Home through the menu; photo of the HUD over a white page | physical device | Founder |
+| 5 | **Founder on the Haier, remote only:** §A.1 steps 1–9; the I-1 YouTube Back check; Back cases 1–4; **FD-14 sofa check** (about 3 m: the focused HUD button, the search box and the dialog buttons can each be identified within 1 s, including over a white page); a YouTube video stops when going Home through the menu; photo of the HUD over a white page | physical device | Founder |
 | 6 | `ENGINEERING_STANDARDS.md` §10 Definition of Done | static | Lead |
 
 ---
