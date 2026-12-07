@@ -1,0 +1,10 @@
+{"elapsed_ms":81234,"wall_ms":1796650001000,"pid":4120,"event":"AppStart","cold":true}
+{"elapsed_ms":81990,"wall_ms":1796650001756,"pid":4120,"event":"PageStarted","url":"http:\/\/10.0.2.2:38121\/a.html"}
+{"elapsed_ms":82001,"wall_ms":1796650001767,"pid":4120,"event":"HistoryChanged","can_go_back":false,"url":"http:\/\/10.0.2.2:38121\/a.html"}
+{"elapsed_ms":82140,"wall_ms":1796650001906,"pid":4120,"event":"PageFinished","url":"http:\/\/10.0.2.2:38121\/a.html"}
+{"elapsed_ms":82502,"wall_ms":1796650002268,"pid":4120,"event":"PageStarted","url":"http:\/\/10.0.2.2:38121\/b.html?via=script-click"}
+{"elapsed_ms":82511,"wall_ms":1796650002277,"pid":4120,"event":"HistoryChanged","can_go_back":false,"url":"http:\/\/10.0.2.2:38121\/b.html?via=script-click"}
+{"elapsed_ms":90310,"wall_ms":1796650010076,"pid":4120,"event":"HistoryChanged","can_go_back":false,"url":"http:\/\/10.0.2.2:38121\/a.html"}
+{"elapsed_ms":91622,"wall_ms":1796650011388,"pid":4120,"event":"HistoryChanged","can_go_back":true,"url":"http:\/\/10.0.2.2:38121\/b.html"}
+{"elapsed_ms":92008,"wall_ms":1796650011774,"pid":4120,"event":"HistoryChanged","can_go_back":false,"url":"http:\/\/10.0.2.2:38121\/a.html"}
+not json: a torn last line must not break the summary

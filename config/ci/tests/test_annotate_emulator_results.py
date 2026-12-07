@@ -1,8 +1,14 @@
-"""Fail-first proof for config/ci/annotate_emulator_results.sh: one outcome annotation per result, and a
-missing SUMMARY.md is BLOCKED (infra), not FAIL (Lead review R1 + R4)."""
+"""Fail-first proof for config/ci/annotate_emulator_results.sh and emulator_failure_details.py.
+
+One outcome annotation per result; a missing SUMMARY.md is BLOCKED (infra), not FAIL (Lead review R1 + R4).
+Lead review R-2 of #62: GitHub shows at most 10 annotations of a level per step, so a summary with more than 10
+lines must still show EVERY FAIL line, the failing instrumented tests with their first assertion line, and a
+FATAL EXCEPTION with its process and first 5 stack lines.
+"""
 
 from __future__ import annotations
 
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -10,6 +16,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = ROOT / "config" / "ci" / "annotate_emulator_results.sh"
+FIXTURES = ROOT / "config" / "test-fixtures" / "emulator"
+GITHUB_LIMIT_PER_LEVEL = 10
 
 HEALTHY = """## Emulator smoke, API 36 (emulator evidence)
 - PASS HomeSmokeTest: OK (1 test)
@@ -17,14 +25,27 @@ HEALTHY = """## Emulator smoke, API 36 (emulator evidence)
 Result: 0 failure(s)
 """
 
+T8_BEFORE = (
+    '<?xml version="1.0"?><hierarchy rotation="0">'
+    '<node index="0" text="" class="android.widget.EditText" package="dev.tvbrowse.browser" focused="false" />'
+    '<node index="1" text="TVBrowse" class="android.widget.TextView" package="dev.tvbrowse.browser" />'
+    "</hierarchy>"
+)
+
+
+def decode(message: str) -> str:
+    return message.replace("%0A", "\n").replace("%25", "%")
+
 
 class AnnotateEmulatorResultsTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.out = Path(tempfile.mkdtemp())
+
     def annotate(self, summary: str | None, outcome: str) -> list[str]:
-        out = Path(tempfile.mkdtemp())
         if summary is not None:
-            (out / "SUMMARY.md").write_text(summary)
+            (self.out / "SUMMARY.md").write_text(summary)
         result = subprocess.run(
-            ["bash", str(SCRIPT), "36", str(out), outcome], capture_output=True, text=True, check=True
+            ["bash", str(SCRIPT), "36", str(self.out), outcome], capture_output=True, text=True, check=True
         )
         return result.stdout.splitlines()
 
@@ -32,6 +53,15 @@ class AnnotateEmulatorResultsTest(unittest.TestCase):
         outcomes = [line for line in lines if " title=emulator API 36 - " in line.split("::")[1]]
         self.assertEqual(1, len(outcomes), lines)
         return outcomes[0]
+
+    def level(self, lines: list[str], level: str) -> list[str]:
+        return [line for line in lines if line.startswith(f"::{level} ")]
+
+    def error_text(self, lines: list[str]) -> str:
+        return "\n".join(decode(line.split("::", 2)[2]) for line in self.level(lines, "error"))
+
+    def notice_text(self, lines: list[str]) -> str:
+        return "\n".join(decode(line.split("::", 2)[2]) for line in self.level(lines, "notice"))
 
     def test_no_summary_after_a_failed_emulator_step_is_blocked(self) -> None:
         line = self.outcome_line(self.annotate(None, "failure"))
@@ -43,15 +73,13 @@ class AnnotateEmulatorResultsTest(unittest.TestCase):
 
         self.assertIn("BLOCKED (infra)::the smoke step did not run", line)
 
-    def test_every_summary_line_is_a_notice_and_a_full_pass_is_pass(self) -> None:
+    def test_the_whole_summary_is_in_the_notices_and_a_full_pass_is_pass(self) -> None:
         lines = self.annotate(HEALTHY, "success")
 
-        self.assertIn("::notice title=emulator API 36::PASS HomeSmokeTest: OK (1 test)", lines)
-        self.assertIn(
-            "::notice title=emulator API 36::PASS cold start gmsReleaseLike (am start -S -W TotalTime, ms): "
-            "900 812 805 830 790; median 812",
-            lines,
-        )
+        notices = self.notice_text(lines)
+        self.assertIn("PASS HomeSmokeTest: OK (1 test)", notices)
+        self.assertIn("TotalTime, ms): 900 812 805 830 790; median 812", notices)
+        self.assertIn("Result: 0 failure(s)", notices)
         self.assertEqual("::notice title=emulator API 36 - PASS::every check passed", self.outcome_line(lines))
 
     def test_a_fail_line_is_fail(self) -> None:
@@ -60,7 +88,7 @@ class AnnotateEmulatorResultsTest(unittest.TestCase):
         line = self.outcome_line(self.annotate(summary, "failure"))
 
         self.assertEqual(
-            "::error title=emulator API 36 - FAIL::1 failing check(s); first: FAIL Back on Home: still resumed after 15 s",
+            "::error title=emulator API 36 - FAIL::1 failing check(s):%0AFAIL Back on Home: still resumed after 15 s",
             line,
         )
 
@@ -79,6 +107,70 @@ class AnnotateEmulatorResultsTest(unittest.TestCase):
         line = self.outcome_line(self.annotate(summary, "cancelled"))
 
         self.assertIn("BLOCKED (infra)::the smoke script stopped before the end", line)
+
+    def test_more_than_ten_summary_lines_show_every_fail_line_within_the_github_limits(self) -> None:
+        fails = [f"- **FAIL** check {n}: something went wrong at step {n}" for n in range(1, 13)]
+        passes = [f"- PASS check {n}" for n in range(13, 18)]
+        summary = "## Emulator smoke, API 36 (emulator evidence)\n" + "\n".join(passes + fails) + "\nResult: 12\n"
+
+        lines = self.annotate(summary, "failure")
+
+        self.assertLessEqual(len(self.level(lines, "notice")), GITHUB_LIMIT_PER_LEVEL, lines)
+        self.assertLessEqual(len(self.level(lines, "error")), GITHUB_LIMIT_PER_LEVEL, lines)
+        outcome = decode(self.outcome_line(lines))
+        self.assertIn("12 failing check(s):", outcome)
+        for fail in fails:
+            self.assertIn(fail.replace("- **FAIL**", "FAIL"), outcome)
+        notices = self.notice_text(lines)
+        for line in passes + fails:
+            self.assertIn(line.replace("- ", "", 1).replace("**", ""), notices)
+
+    def test_failing_instrumented_tests_are_named_with_their_first_assertion_line(self) -> None:
+        shutil.copy(FIXTURES / "instrumentation-failures.txt", self.out / "instrumentation.txt")
+        summary = HEALTHY.replace("Result: 0", "- **FAIL** instrumented tests (gmsDebug); see instrumentation.txt\n1")
+
+        lines = self.annotate(summary, "failure")
+
+        errors = self.error_text(lines)
+        self.assertIn(
+            "FAIL ConfigurationChangeTest.t7UiModeChangeKeepsTheWebView: java.lang.AssertionError: the WebView was "
+            "recreated expected:<12345> but was:<67890> (at dev.tvbrowse.browser.engine.ConfigurationChangeTest"
+            ".keepsWebViewAndPage(ConfigurationChangeTest.kt:70))",
+            errors,
+        )
+        self.assertIn("instrumentation: Tests run: 3,  Failures: 1", errors)
+        self.assertIn(
+            "instrumented test results: PASS HomeSmokeTest.homeShowsTheWordmark; "
+            "FAIL ConfigurationChangeTest.t7UiModeChangeKeepsTheWebView; "
+            "SKIP PageNavigationTest.t1TypedAddressDisplaysThePage",
+            self.notice_text(lines),
+        )
+
+    def test_a_fatal_exception_names_the_process_and_the_first_five_stack_lines(self) -> None:
+        shutil.copy(FIXTURES / "logcat-fatal.txt", self.out / "logcat.txt")
+        summary = HEALTHY.replace("Result: 0", "- **FAIL** logcat contains a FATAL EXCEPTION\n1")
+
+        errors = self.error_text(self.annotate(summary, "failure"))
+
+        self.assertIn("FATAL EXCEPTION: main; Process: dev.tvbrowse.browser, PID: 4321", errors)
+        self.assertIn("    java.lang.IllegalStateException: attach() must run in Activity.onCreate", errors)
+        self.assertIn("    at androidx.compose.ui.viewinterop.AndroidView_androidKt.AndroidView", errors)
+        self.assertNotIn("ComposerImpl.doCompose", errors)
+        self.assertIn(
+            "FATAL EXCEPTION: DefaultDispatcher-worker-1; Process: com.google.android.tvlauncher, PID: 5555", errors
+        )
+
+    def test_a_failed_t8_describes_the_window_before_and_after_the_keys(self) -> None:
+        (self.out / "t8-before.xml").write_text(T8_BEFORE)
+        (self.out / "t8-window.xml").write_text("")
+        summary = HEALTHY.replace("Result: 0", "- **FAIL** T-8 gmsReleaseLike: no refusal message\n1")
+
+        errors = self.error_text(self.annotate(summary, "failure"))
+
+        self.assertIn(
+            "t8-before.xml: 2 nodes; focused: nothing; text fields: text='' focused=false; texts: TVBrowse", errors
+        )
+        self.assertIn("t8-window.xml: 0 bytes, no window hierarchy (uiautomator dump failed)", errors)
 
 
 if __name__ == "__main__":

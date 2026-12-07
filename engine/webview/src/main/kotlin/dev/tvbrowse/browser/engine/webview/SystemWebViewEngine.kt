@@ -1,20 +1,34 @@
 package dev.tvbrowse.browser.engine.webview
 
+import android.os.Looper
 import dev.tvbrowse.browser.core.engine.BrowserEngine
 import dev.tvbrowse.browser.core.engine.EngineCommand
 import dev.tvbrowse.browser.core.engine.EngineEvent
+import dev.tvbrowse.browser.core.engine.TabManager
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * The system WebView engine. W1.1 skeleton: it creates no WebView and ignores every command
- * (no crash, no network). W1.2 adds the WebView, created through WebViewFactory and WebViewProcessOwner.
+ * The system WebView engine (TECH_SPEC §3.4): exactly one live WebView (X-2), owned by [WebViewProcessOwner].
+ * Commands and events are on the main thread.
  */
 @Singleton
-class SystemWebViewEngine @Inject constructor() : BrowserEngine {
-    override val events: Flow<EngineEvent> = emptyFlow()
+class SystemWebViewEngine @Inject constructor(
+    private val owner: WebViewProcessOwner,
+    tabManager: TabManager,
+    bus: EngineEventBus,
+) : BrowserEngine {
+    private val client = EngineWebViewClient(owner, tabManager, bus)
 
-    override fun execute(command: EngineCommand) = Unit
+    override val events: Flow<EngineEvent> = bus.events
+
+    override fun execute(command: EngineCommand) {
+        check(Looper.myLooper() == Looper.getMainLooper()) { "BrowserEngine commands run on the main thread" }
+        when (command) {
+            is EngineCommand.LoadUrl -> owner.webViewForNavigation(client)?.loadUrl(command.url)
+            EngineCommand.GoBack -> owner.liveWebView?.takeIf { it.canGoBack() }?.goBack()
+            EngineCommand.Reload -> owner.liveWebView?.reload()
+        }
+    }
 }

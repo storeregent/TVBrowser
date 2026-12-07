@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""Serve config/ci/test-pages over plain HTTP for the W1.2 instrumented tests (brief §4.6).
+
+CI tooling only, not an app dependency. The emulator reaches the CI host at 10.0.2.2. The server binds a free
+port (port 0) on all interfaces and writes the port number to PORT_FILE once it accepts connections, so the
+caller waits for that file instead of sleeping. Every request is logged to stderr.
+
+Usage:
+    python3 config/ci/test_page_server.py PORT_FILE [--directory DIR]
+"""
+
+from __future__ import annotations
+
+import argparse
+import functools
+import sys
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+DEFAULT_DIRECTORY = Path(__file__).resolve().parent / "test-pages"
+
+
+class NoCacheHandler(SimpleHTTPRequestHandler):
+    """Static files with caching off, so every test load reaches the server."""
+
+    def end_headers(self) -> None:
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
+
+def serve(port_file: Path, directory: Path) -> None:
+    handler = functools.partial(NoCacheHandler, directory=str(directory))
+    # All interfaces: the emulator reaches the host as 10.0.2.2, not through the loopback interface.
+    with ThreadingHTTPServer(("0.0.0.0", 0), handler) as server:
+        tmp = port_file.with_suffix(".tmp")
+        tmp.write_text(f"{server.server_address[1]}\n")
+        tmp.replace(port_file)
+        server.serve_forever()
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("port_file", type=Path)
+    parser.add_argument("--directory", type=Path, default=DEFAULT_DIRECTORY)
+    args = parser.parse_args(argv)
+    if not args.directory.is_dir():
+        print(f"test_page_server: no such directory: {args.directory}", file=sys.stderr)
+        return 2
+    try:
+        serve(args.port_file, args.directory)
+    except KeyboardInterrupt:
+        pass
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

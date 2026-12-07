@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "config" / "ci"))
 
-import strictmode_scan
+import strictmode_scan  # noqa: E402 - importable only after the sys.path line above
 
 FIXTURES = ROOT / "config" / "test-fixtures" / "strictmode"
 
