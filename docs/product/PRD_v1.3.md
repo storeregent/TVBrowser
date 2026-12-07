@@ -26,7 +26,7 @@
 | **Insight** | "Best" not because it is good — it is **pre-installed on TCL**. The 28 complaints are from TCL users; our wedge is different → **demand DEFERRED, not validated** (S-1; D-1 re-opens before paid spend / the closed test / a public listing). |
 | **Primary wedge (v1.3 final)** | **Google TV / Android TV boxes + generic AOSP boxes = PRIMARY.** **Fire OS = sideload-only in v1 (no Amazon Appstore case); Vega OS = not supported** (APK can't run on Vega; needs a VPKG rewrite). **No F-Droid / no public repo in v1 (closed source)** — FD-2, FD-11. Roku excluded. |
 | **Main competitor** | **TV Bro** — free, remote-first, with a custom licence (GitHub `NOASSERTION`, not OSS), tabs/bookmarks/history, ad-block + popup blocking, download manager, voice, UA switch and embedded video player. WebView and GeckoView are two separate apps: minSdk 24 for WebView, 26 for GeckoView. DoH and the PIN-protected kids profile arrived in v3.1.0 (2026-12-01). There is no separate phone companion app: the APK has a phone/tablet shell and sending works from a browser; the Play build’s phone sync is UNVERIFIED. Contextual menu arrived in v2.1.x; resumable downloads in v3.0.5. Source: `docs/research/A30-teardown.md` §2 (A-30). |
-| **Our bet** | Kotlin + Compose for TV + System WebView (behind an engine abstraction) + D-pad-first input + **W1–2 = exactly 1 live WebView + in-memory tab model; Room / `TabState` / standby arrive in W5–7; hard ceiling 2 live** (X-2) + renderer-crash resilience + bundled ad-block + native player + **FR-14b browser-owned fullscreen media keys** (W-5) + **zero telemetry, zero mandatory backend, v1 completely free**. |
+| **Our bet** | Kotlin + Compose for TV + System WebView (behind an engine abstraction) + D-pad-first input + **W1–2 = exactly 1 live WebView + in-memory tab model; Room / `TabState` / standby arrive in W5–7; hard ceiling 2 live** (X-2) + renderer-crash resilience + bundled ad-block + native player + **FR-14b browser-owned fullscreen media keys** (W-5) + **no app analytics, zero mandatory backend, v1 completely free** (U-2; crash reporting and external-service disclosures in §5.3). |
 | **Honest limits** | YouTube/first-party ads will not be blocked · **Google sign-in is not supported** (Google OAuth policy blocks embedded WebView — we will not bypass it with a UA change; FR-56 honest message, P-C2) · no DRM/Netflix-in-WebView · Vega not supported · no F-Droid in v1. |
 | **Scope** | **P0 = 36 for v1 (W1–W16)** — 35 P0 in v1.2 + **new FR-14b (P0, W3–4)**; **FR-42 reserved**. P1 = v1.1 (after RC). P2 = v2/explore. **Authoritative FR index + P0 count in `TECH_SPEC_v1.3.md`.** |
 | **Config** | minSdk **26** · targetSdk **36** · compileSdk **37** (FD-5; compileSdk ≠ targetSdk allowed) · flavors `gms` + `nogms` · Media3 **bundled in both flavors** · `applicationId` placeholder **`dev.tvbrowse.browser`** in W1, final before first Play upload (≤W15) (FD-9). |
@@ -56,11 +56,11 @@ Browsing on Android TV is designed with phone/PC assumptions despite having only
 ## 2. Goals & Non-goals
 
 **Goals (v1)**
-1. 100% navigable by D-pad, 60fps cursor + spatial jump + edge auto-scroll + browser-drawn focus ring fallback (W-6).
+1. 100% navigable by D-pad, 60fps cursor + spatial jump + edge auto-scroll + browser-managed visible focus fallback when sites hide it (W-6); focus is drawn without a ring under FD-14, subject to the Haier checks (U-1).
 2. Stable on 1–2 GB RAM: **W1–2 = exactly 1 live WebView + in-memory tab model; Room / `TabState` / standby arrive in W5–7; hard ceiling 2 live** (X-2). Disk-based tab + nav-history restore, the app does not crash on renderer kill.
 3. Bundled ad-block + popup/new-window guard with **one benchmark = Turtlecute (`adblock.turtlecute.org`) app build vs plain-WebView control** (W-1) and honest coverage.
 4. Native player for user-provided/direct streams (resolution/subtitles/seek) + **FR-14b browser-owned fullscreen media keys** (W-5).
-5. Zero telemetry by default, minimal permissions, modern security defaults, **v1 free**; **Safe Browsing ON by default in `gms` (disclosed in privacy notice + Settings), OFF in `nogms` shown as "not available on this device type"; `MetricsOptOut=true` in both flavors** (FD-6).
+5. No app analytics, minimal permissions, modern security defaults, **v1 free**; crash reporting and external-service disclosures are in §5.3 (U-2); **Safe Browsing ON by default in `gms` (disclosed in privacy notice + Settings), OFF in `nogms` shown as "not available on this device type"; `MetricsOptOut=true` in both flavors** (FD-6).
 6. One codebase for **Google TV + AOSP (PRIMARY) + Fire OS sideload (SECONDARY, no Appstore case)**; Vega not supported; no F-Droid (FD-2, FD-11).
 
 **Non-goals (v1)**
@@ -84,7 +84,7 @@ Browsing on Android TV is designed with phone/PC assumptions despite having only
 |---|---|---|---|
 | **A. Local-media / sideload utility** | AOSP box, Google TV box, **Fire OS (sideload only; Vega not supported)** | Own/self-hosted `.mp4`/`.m3u8`, USB files, APK sideload, subtitles. *Store copy must follow the banned-word list (`docs/research/policy-D3.md` §2) — "free movies/IPTV" etc. are banned.* | FR-22…28, FR-31 (files only) |
 | **B. Couch browser** | Google TV / Android TV | Facebook, news, YouTube, search, forms | FR-33, FR-41, FR-50, FR-56 |
-| **C. Privacy / ad-block user** | Google TV box, Mi Box, Fire OS sideload | Block ads/popunders, no tracking | FR-17…21, zero telemetry |
+| **C. Privacy / ad-block user** | Google TV box, Mi Box, Fire OS sideload | Block ads/popunders, no tracking | FR-17…21, no app analytics; crash and service disclosures (§5.3, U-2) |
 
 **Deferred D-1 deliverables** (protocol in `docs/research/demand-and-competitor.md`; parked):
 1. Competitor review mining (top 10 missing themes). 2. 5–8 interviews. 3. Landing page + 14-day waitlist. 4. Store keyword check.
@@ -96,7 +96,7 @@ Browsing on Android TV is designed with phone/PC assumptions despite having only
 
 1. **D-pad first** — every action uses Back + OK + D-pad.
 2. **Memory discipline** — **W1–2 = 1 live WebView + in-memory tabs; standby (Room) in W5–7**; hard ceiling 2; **the in-memory filter-list set also counts toward the RAM budget**.
-3. **Privacy as feature** — zero user data collection, opt-in analytics, **no feature makes a network call on first run** (default favicons bundled). **Safe Browsing ON by default in `gms`, disclosed; `MetricsOptOut=true` both flavors (FD-6).**
+3. **Privacy as feature (U-2, FD-6, FD-16)** — no account or app analytics; disclose search suggestions, Safe Browsing and crash reporting as described in §5.3. **Zero app-initiated network calls on first run**; WebView/OS calls are disclosed and reported separately (NFR-11). Safe Browsing is ON by default in `gms`, OFF/unavailable in `nogms`; `MetricsOptOut=true` in both flavors (FD-6).
 4. **Graceful degradation** — `WebViewFeature` guards; GMS features are absent in `nogms`.
 5. **Engine abstraction** — `BrowserEngine` interface.
 6. **Verify before claim** — no root cause / review SLA goes into marketing until measured / official (no "95%" claim anywhere — W-1).
@@ -118,7 +118,7 @@ Browsing on Android TV is designed with phone/PC assumptions despite having only
 | 5 | Per-site rendering profiles + honest ad-block reporting | TV Bro and mrowser already have per-site settings; mrowser also describes ad-block limits. Parity on public evidence (A-30 §3). |
 | 6 | Maintained `nogms` build (sideload/Fire OS) | TV Bro has Play and sideload flavors; its Amazon presence is UNVERIFIED. Our Fire OS v1 is **sideload-only**, no Appstore (FD-2; A-30 §3). |
 
-If ≥3 differentiators are not verified → redefine the product (deferred with D-1). A-30 §3 found fewer than 3 verified as different on public evidence; the founder will decide the differentiation focus by W3 (§12). This does not reopen D-1 or block W1–2.
+The #4 zero-telemetry hypothesis is qualified by the actual crash-reporting and external-service disclosures in §5.3 (U-2); it is not an unconditional no-data-sent promise. If ≥3 differentiators are not verified → redefine the product (deferred with D-1). A-30 §3 found fewer than 3 verified as different on public evidence; the founder will decide the differentiation focus by W3 (§12). This does not reopen D-1 or block W1–2.
 
 ### 5.2 Platform reality
 
@@ -136,6 +136,24 @@ If ≥3 differentiators are not verified → redefine the product (deferred with
 - **Title:** *Google sign-in can't open here*
 - **Body (≤3 lines, 10-foot):** *Google blocks its sign-in page inside apps with built-in browsers, to protect your account (code: disallowed_useragent). To continue, use this service's own TV app, or sign in on your phone or computer. If the site offers another sign-in method (email or code), you can use that instead.*
 - **Button:** `[ OK ]` (default focus; D-pad Center/Back closes it). **No "open in another browser" button, no UA change, no Google logo.** Covers **every `accounts.google.com` sign-in incl. YouTube and Gmail**, on **main-frame navigations and redirects** (FD-8, X-10).
+
+---
+
+### 5.3 First-run Welcome and FR-08 search choice (D-7, U-2, U-3, FD-15, FD-16)
+
+**Phase:** W1.3 one-time, D-pad-accessible Welcome; reference layout and tokens in `TV_UI_BASELINE.md` v1.1. It is part of the existing shell/search scope, not a new FR count. Show the engine choices without a preselected engine; the user chooses one explicitly (FD-15). The engine can be changed in Settings. Until a choice is made, bare words submitted in the address bar open the picker instead of searching; URL navigation remains available. Do not send a search or suggestion request before a choice.
+
+**Search suggestions (FD-16, U-2):** the preference is ON by default, with a clearly labelled option to turn it OFF on the first-run screen and in Settings. Explain before completion that typed text is sent to the chosen search engine for suggestions. No suggestion requests are made during first run; they start only after first-run completion, an engine choice, and only if the user leaves suggestions enabled. The preference may be set in W1.3; the suggestions UI/service arrives W5–7, alongside FR-29, not in W1.3 (Lead review §4). History suggestions are a separate local feature (FR-29).
+
+**Privacy copy (U-2, FD-6, FD-16):**
+
+> TVBrowse has no account and no app analytics. Search suggestions send what you type to your chosen search engine; you can turn suggestions off. Safe Browsing sends checks to Google when enabled; you can turn it off. On devices without Google services, Safe Browsing is unavailable.
+>
+> On Google Play builds, Google Play collects crash information through Android vitals. On non-Google builds, crash reports are optional and sent only if you opt in. An optional Google-build crash-reporting option, if enabled, also sends reports (NFR-05; TECH_SPEC §5.4).
+
+In `gms`, Safe Browsing is ON by default and the user can turn it off; in `nogms` it is OFF and shown as “not available on this device type” (FD-6, U-2). Controls and copy must not imply that turning either feature off disables Play vitals. First launch makes **0 app-initiated network calls**, including no suggestion calls; report WebView/OS calls such as Safe Browsing separately (NFR-11, FD-16). Store Data safety disclosures must match actual behavior (U-2).
+
+**Acceptance:** first launch displays the disclosure, engine list with no selection and suggestions option ON; the user can turn suggestions OFF and select an engine with the D-pad. Settings exposes the choice and available controls. With no engine selected, bare words open the picker; no suggestion request occurs before first-run completion. Test both flavors and the `nogms` unavailable state; verify first-run app calls through the CI proxy (S-3). Runtime and physical-device checks: **NOT TESTED**.
 
 ---
 
@@ -164,11 +182,11 @@ If ≥3 differentiators are not verified → redefine the product (deferred with
 | Penalty floor (**not a target**) | 1.09% crash / 0.47% ANR / 8% per-device | official [S3a] |
 | `nogms` crash signal | opt-in ACRA sample — **not a population claim** | self-hosted ACRA, clearly labeled |
 | First-run network calls | **0 app-initiated calls** (WebView/OS calls separate, incl. Safe Browsing per FD-6); airplane-mode first launch shows homepage + favicons | mitmproxy + CI emulator proxy (X-8, P5) |
-| **D7/D30 "retained installers"** | ≥25% at D7 | Play Console statistics — label: install-retention, NOT usage (availability A-29 open) |
+| **D7/D30 "retained installers"** | **Target ≥25% at D7** (S-5) | Play Console statistics — install-retention, NOT usage; availability A-29 open |
 | Usage signal (**not a KPI**) | qualitative | opt-in in-app survey + voluntary CSV export; "median sessions/week ≥3" metric removed |
 | Form-time (FR-41) | ≥30% lower than the W0/W1 baseline | **5 users × 3 forms** protocol (A-33 → assigned W3–4, AU-C24) |
 | Cold start (NFR-03) | **<2s measured on the release-like build from W1.1** (debug median on Haier ≈6.9s is NOT the target — W-10) | `reportFullyDrawn()` on release-like build |
-| Play rating / store mix | ≥4.2 after 500 installs | Store consoles |
+| Play rating | **Target ≥4.2 after 500 installs** (S-5) | Store consoles |
 
 ---
 
@@ -177,7 +195,7 @@ If ≥3 differentiators are not verified → redefine the product (deferred with
 | Phase | Weeks | P0 load | Deliverable / gate |
 |---|---|---|---|
 | Core shell | W1–2 | 8 | **1 live WebView + in-memory tab model (X-2)** · FR-01/07/08/37/43/48/53-structure/56 · D-pad page load + renderer-crash survive. **FR-43 W1–2 acceptance = "the tab reloads its last URL after a renderer crash and the app stays alive"** (X-2) |
-| Input | W3–4 | 8 (7 + **FR-14b**) | FR-02/03/04/05/06/**14b**/41/46 · 60fps + double-cursor zero + **browser-owned fullscreen media keys (FR-14b, W-5)** · browser-drawn focus ring fallback (W-6) |
+| Input | W3–4 | 8 (7 + **FR-14b**) | FR-02/03/04/05/06/**14b**/41/46 · 60fps + double-cursor zero + **browser-owned fullscreen media keys (FR-14b, W-5)** · browser-managed visible focus fallback (W-6; FD-14 / U-1 Haier check) |
 | Tabs / data / compat | W5–7 | **10** | **Room / `TabState` / standby arrive here (X-2)** · FR-11…15, 29/30/33/49/50 · 10 tabs @ ≤250MB, 0 app-process exits/30min · low-RAM box test (F-05, AU-C06) |
 | Ad-block | W8–9 | 5 | FR-17/21/44/45/55 · **Turtlecute ≥70% (W-1), target final by W8**, license NOTICE |
 | Media | W10–12 | 4 | FR-22/23/24/26 · HLS + subtitles on both flavors |
@@ -246,6 +264,11 @@ If ≥3 differentiators are not verified → redefine the product (deferred with
 11. **FD-11 (F-10):** **Closed source, private repo, no F-Droid** in v1 (AU-C13). Revisit before the repo is made public.
 12. **FD-12:** **Human expert review, ½–1 day, after W1.1 and before W1.2 merges**, covering `TECH_SPEC_v1.3` §Architecture + the W1.1 skeleton PR. Founder picks reviewer + cost.
 
+**Later founder decisions applied to this edition:**
+- **FD-14 (U-1):** no focus ring or outline; focus style and Haier acceptance are in `TV_UI_BASELINE.md` v1.1 §4.
+- **FD-15 (U-3):** first-run search-engine choice with no preselection; bare words open the picker until selected (§5.3).
+- **FD-16 (U-2, U-3):** suggestions default ON, disclosed with an off option; requests start only after first run (§5.3).
+
 ---
 
 ## 12. Open items with deadline (v1.3 records them — NOT solved)
@@ -258,7 +281,7 @@ If ≥3 differentiators are not verified → redefine the product (deferred with
 | AU-C07 | Popups (`onCreateWindow`) need a new WebView; the ceiling is 2. Transient 3rd instance or block | W8 | Tech |
 | AU-C15 | Standby meaning (blank prewarm vs MRU live page), F-26, A-16 | W5 | Tech |
 | AU-C16 / C-17 / C-38 | One memory metric (host + renderer by PID, PMF) and device qualifier. Align NFR-01 with Play TV-ME (≤280 MB on 1 GB). "0 kills" = "0 app-process exits" | W5 | Tech + QA |
-| AU-C25 | JS-bridge rule (own origin only) vs features that need page→app events (focus ring, gesture timing) | W3 | Tech |
+| AU-C25 | JS-bridge rule (own origin only) vs features that need page→app events (visible focus, gesture timing; FD-14) | W3 | Tech |
 | AU-C27 | FR-33 desktop-UA phase (TECH_SPEC W2 + W6 vs roadmap W5–7). Lead proposal: W5–7, with the FR-56 re-test (X-10) | NOW (v1.3 picks one) | Tech |
 | AU-C22 / A-30 | TV Bro facts outdated (minAPI, companion, DoH/PIN version, `onRenderProcessGone`) | **Resolved by A-30** (`docs/research/A30-teardown.md` §2) | Research |
 | Differentiation focus (A-30 §3) | Desk count: fewer than 3 differentiators verified as different on public evidence. Clearly different: #4 zero telemetry + minimal permissions in writing (vs TV Bro) and FR-39 LAN-only live remote (P1). Conditional / UNVERIFIED: #1 measured cursor, #2 measured RAM budget with tabs, #6 `nogms` on both stores. Already done by TV Bro / mrowser: #3 native HLS player, #5 per-site profiles + honest ad-block copy. Which differentiators should v1 focus on? Lead proposal: fullscreen video that works with the remote (FR-14b); fewer remote clicks and stable UI (FR-08 ≤3 interactions); long-session stability with a measured RAM budget (NFR-01/06); privacy and minimal permissions in writing (#4); LAN-only phone remote (FR-39, v1.1). Does not reopen D-1; not a W1–2 blocker. | W3 | Founder |
@@ -280,7 +303,7 @@ If ≥3 differentiators are not verified → redefine the product (deferred with
 |---|---|
 | `PRD_v1.3.md` | Product: problem, goals, deferred demand, competitors, wedge, metrics, roadmap, cost, risks, **decided founder decisions (§11)**, **open items (§12)** |
 | `TECH_SPEC_v1.3.md` | FR index (P0 count authoritative), NFR, architecture/ADR, **permissions allow-list (§4 split v1/v1.1)**, security, traceability — sibling doc |
-| `TV_UI_BASELINE.md` | Focus ring, 10-foot type, overscan, colours, loading/error states, "interaction" definition, Home + HUD description (X-9) |
+| `TV_UI_BASELINE.md` | v1.1 focus treatment (FD-14), 10-foot tokens, overscan, loading/error states, interaction and press-budget definitions, Home + HUD (X-9, S-2) |
 | `docs/validation/W0_Validation_Plan_v1.2.md` | W0 3-week plan, assumptions register, D-1…D-4 (now D-4 is the v1.3 approval) |
 | `docs/validation/validation-results.md` | W0 master fill-in (QA-owned) |
 | `docs/validation/protocols.md` | P1…P10 scripts (QA-owned; P10 rewritten no-PiP, P-C9) |
@@ -346,7 +369,7 @@ If ≥3 differentiators are not verified → redefine the product (deferred with
 - **W-3** — Applied (§8 low-RAM box test note; NFR-12 in TECH_SPEC v1.3).
 - **W-4** — Applied (FR-12 process-level lifecycle owner; detail in TECH_SPEC v1.3 §3).
 - **W-5** — Applied. **New FR-14b** (browser-owned fullscreen media keys, P0, W3–4) in §0, §2 goal 4, §8 Input row.
-- **W-6** — Applied (§2 goal 1, §8 Input row: focus-ring fallback).
+- **W-6** — Applied (§2 goal 1, §8 Input row: visible focus fallback); FD-14 later replaces the ring with the v1.1 focus treatment and Haier checks (U-1).
 - **W-7** — Applied (§8: loading state + requested URL shown immediately; FR-07/FR-08 in TECH_SPEC v1.3).
 - **W-8** — Applied (§8 Navigation/Back note; FR-06/FR-13 in TECH_SPEC v1.3).
 - **W-9** — Applied (principle + acceptance wording; "user sees" framing in §8).
