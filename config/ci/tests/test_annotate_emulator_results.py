@@ -146,6 +146,20 @@ class AnnotateEmulatorResultsTest(unittest.TestCase):
             self.notice_text(lines),
         )
 
+    def test_i1_results_and_missing_cases_are_visible_in_annotations(self) -> None:
+        (self.out / "instrumentation.txt").write_text(
+            "INSTRUMENTATION_STATUS: i1_result=pushState: reached Home after 3 Back presses\n"
+            "INSTRUMENTATION_STATUS_CODE: 0\n"
+            "INSTRUMENTATION_STATUS: i1_result=href: Home not reached in 8 Back presses\n"
+            "INSTRUMENTATION_STATUS_CODE: 0\n"
+        )
+        notices = self.notice_text(self.annotate(HEALTHY, "success"))
+        self.assertIn("I-1 pushState: reached Home after 3 Back presses", notices)
+        self.assertIn("I-1 href: Home not reached in 8 Back presses", notices)
+        self.assertIn("I-1 replace: NOT TESTED", notices)
+        self.assertIn("I-1 server302: NOT TESTED", notices)
+        self.assertIn("I-1 pending: NOT TESTED", notices)
+
     def test_a_fatal_exception_names_the_process_and_the_first_five_stack_lines(self) -> None:
         shutil.copy(FIXTURES / "logcat-fatal.txt", self.out / "logcat.txt")
         summary = HEALTHY.replace("Result: 0", "- **FAIL** logcat contains a FATAL EXCEPTION\n1")

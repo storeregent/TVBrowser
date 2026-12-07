@@ -18,7 +18,12 @@ sealed interface EngineEvent {
      * The engine's back/forward list changed. [canGoBack] is the engine's truth (TECH_SPEC §3.5); [currentUrl]
      * is the URL of the current entry.
      */
-    data class HistoryChanged(val canGoBack: Boolean, val currentUrl: String?) : EngineEvent
+    data class HistoryChanged(
+        val canGoBack: Boolean,
+        val currentUrl: String?,
+        val currentIndex: Int = -1,
+        val historySize: Int = 0,
+    ) : EngineEvent
 
     /**
      * The renderer died and the engine recovered with a new WebView; [count] recoveries so far (FR-43). [reloading]

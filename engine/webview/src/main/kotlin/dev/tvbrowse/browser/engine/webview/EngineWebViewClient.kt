@@ -37,7 +37,14 @@ internal class EngineWebViewClient(
         val list = view.copyBackForwardList()
         val entries = (0 until list.size).map { index -> list.getItemAtIndex(index).url }
         tabManager.onHistoryChanged(entries, list.currentIndex)
-        bus.emit(EngineEvent.HistoryChanged(canGoBack = view.canGoBack(), currentUrl = url))
+        bus.emit(
+            EngineEvent.HistoryChanged(
+                canGoBack = view.canGoBack(),
+                currentUrl = list.currentItem?.url ?: url,
+                currentIndex = list.currentIndex,
+                historySize = list.size,
+            ),
+        )
     }
 
     /**

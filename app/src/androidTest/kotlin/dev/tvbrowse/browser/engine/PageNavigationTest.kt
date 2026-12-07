@@ -36,12 +36,21 @@ class PageNavigationTest {
     }
 
     @Test
+    fun addressWithQueryIsTypedAndLoadedWithoutShellExpansion() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            robot.typeAddress(robot.pageUrl("a.html?a=1&b=2&v=100%25"))
+            robot.waitForPageText(PAGE_A_TEXT)
+            assertEquals("\"?a=1&b=2&v=100%25\"", robot.evaluate("window.location.search"))
+        }
+    }
+
+    @Test
     fun t2BackWalksThePagesThenHomeThenLeavesTheApp() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             robot.typeAddress(robot.pageUrl("a.html"))
             robot.waitForPageText(PAGE_A_TEXT)
             // The user's way (Lead review R-5 of #62, L6): D-pad to the link, then OK. A script click() has no user
-            // activation, so Chromium's history intervention would make page A skippable (HistoryInterventionTest).
+            // activation, so Chromium's history intervention would make page A skippable (see #62).
             robot.focusPageElementWithDpad("to-b")
             robot.pressKey("DPAD_CENTER")
             robot.waitForPageText(PAGE_B_TEXT)

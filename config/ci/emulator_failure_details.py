@@ -196,12 +196,32 @@ def history_line(out: Path) -> str:
     return "page B in the JSONL (HistoryChanged url -> can_go_back): " + "; ".join(pairs)
 
 
-MODES = {"tests": lambda out: [tests_line(out)], "details": details, "history": lambda out: [history_line(out)]}
+I1_CASES = ("pushState", "href", "replace", "server302", "pending")
+
+
+def i1_results(out: Path) -> list[str]:
+    """Report every I-1 case, including cases aborted before instrumentation emitted a result."""
+    results: dict[str, str] = {}
+    for line in _read(out / "instrumentation.txt").splitlines():
+        prefix = "INSTRUMENTATION_STATUS: i1_result="
+        if line.startswith(prefix):
+            case, separator, value = line[len(prefix):].partition(": ")
+            if separator and case in I1_CASES:
+                results[case] = value
+    return [f"I-1 {case}: {results.get(case, 'NOT TESTED (no result reported)')}" for case in I1_CASES]
+
+
+MODES = {
+    "tests": lambda out: [tests_line(out)],
+    "details": details,
+    "history": lambda out: [history_line(out)],
+    "i1": i1_results,
+}
 
 
 def main(argv: list[str]) -> int:
     if len(argv) != 2 or argv[0] not in MODES:
-        print("usage: emulator_failure_details.py tests|details|history OUT_DIR", file=sys.stderr)
+        print("usage: emulator_failure_details.py tests|details|history|i1 OUT_DIR", file=sys.stderr)
         return 2
     out = Path(argv[1])
     output = MODES[argv[0]](out)

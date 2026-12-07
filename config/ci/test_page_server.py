@@ -14,14 +14,55 @@ from __future__ import annotations
 import argparse
 import functools
 import sys
+import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import urlsplit
 
 DEFAULT_DIRECTORY = Path(__file__).resolve().parent / "test-pages"
+PENDING_STARTED = threading.Event()
+PENDING_RELEASE = threading.Event()
+PENDING_TIMEOUT_SECONDS = 30
 
 
 class NoCacheHandler(SimpleHTTPRequestHandler):
     """Static files with caching off, so every test load reaches the server."""
+
+    def do_GET(self) -> None:
+        path = urlsplit(self.path).path
+        redirects = {"/i1-redirect-1": "/i1-redirect-2", "/i1-redirect-2": "/i1-final.html"}
+        if path in redirects:
+            self.send_response(302)
+            self.send_header("Location", redirects[path])
+            self.end_headers()
+        elif path == "/i1-reset":
+            PENDING_STARTED.clear()
+            PENDING_RELEASE.clear()
+            self.respond(b"reset")
+        elif path == "/i1-pending-state":
+            self.respond(b"pending" if PENDING_STARTED.is_set() else b"not-started")
+        elif path == "/i1-release":
+            PENDING_RELEASE.set()
+            self.respond(b"released")
+        elif path == "/i1-pending":
+            PENDING_STARTED.set()
+            if PENDING_RELEASE.wait(PENDING_TIMEOUT_SECONDS):
+                self.respond(b"<!doctype html><title>I-1 pending</title><h1>I-1 pending destination</h1>")
+            else:
+                self.send_error(504, "pending navigation was not released")
+        else:
+            super().do_GET()
+
+    def respond(self, content: bytes) -> None:
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(content)))
+        self.end_headers()
+        try:
+            self.wfile.write(content)
+        except (BrokenPipeError, ConnectionResetError):
+            # Back can cancel the browser's request before the test releases it.
+            pass
 
     def end_headers(self) -> None:
         self.send_header("Cache-Control", "no-store")

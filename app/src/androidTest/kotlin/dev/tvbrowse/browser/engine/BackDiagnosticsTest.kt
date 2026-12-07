@@ -6,7 +6,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.tvbrowse.browser.MainActivity
 import dev.tvbrowse.browser.engine.BrowserRobot.Companion.PAGE_A_TEXT
 import dev.tvbrowse.browser.engine.BrowserRobot.Companion.PAGE_B_TEXT
-import dev.tvbrowse.browser.feature.browser.BrowserTestTags
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -29,10 +28,7 @@ class BackDiagnosticsTest {
     @Test
     fun stripTracksHistoryOnNavigationAndBack() {
         ActivityScenario.launch(MainActivity::class.java).use {
-            robot.waitForHome()
-            robot.waitUntilFocused(BrowserTestTags.ADDRESS_FIELD)
-            robot.shell("input text ${robot.pageUrl("a.html")}")
-            robot.pressKey("ENTER")
+            robot.typeAddress(robot.pageUrl("a.html"))
             robot.waitForPageText(PAGE_A_TEXT)
             waitForStrip("Back: canGoBack=false · history 1/1 · 10.0.2.2")
 

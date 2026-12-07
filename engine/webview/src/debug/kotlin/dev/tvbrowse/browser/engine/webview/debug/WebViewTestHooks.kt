@@ -25,6 +25,15 @@ data class SecurityReadback(
     val acceptThirdPartyCookies: Boolean,
 )
 
+/** Snapshot for I-1 observations. This is diagnostic only and never drives production navigation. */
+data class TestHistorySnapshot(
+    val url: String?,
+    val currentIndex: Int,
+    val historySize: Int,
+    val canGoBack: Boolean,
+    val progress: Int,
+)
+
 /**
  * WebView test hooks for the instrumented tests in `:app` (debug source set only; the P-10 check proves this
  * package is absent from `releaseLike`). The tests reach them through `DebugHooks`, never through an intent
@@ -43,6 +52,12 @@ class WebViewTestHooks @Inject constructor(
 
     /** The live WebView's `canGoBack()`, the value the app's Back uses (TECH_SPEC §3.5), or null without one. */
     fun canGoBack(): Boolean? = owner.liveWebView?.canGoBack()
+
+    /** Main-thread snapshot of a pending load and its back-forward list (I-1). */
+    fun historySnapshot(): TestHistorySnapshot? = owner.liveWebView?.let { view ->
+        val history = view.copyBackForwardList()
+        TestHistorySnapshot(view.url, history.currentIndex, history.size, view.canGoBack(), view.progress)
+    }
 
     /** Runs [script] in the live page; [onResult] gets the JSON result, or null without a live WebView. */
     fun evaluate(script: String, onResult: (String?) -> Unit) {

@@ -11,6 +11,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import dev.tvbrowse.browser.core.engine.WebViewStatus
 import dev.tvbrowse.browser.core.engine.WebViewVersionPolicy
 import dev.tvbrowse.browser.debug.DebugHooks
+import dev.tvbrowse.browser.engine.webview.debug.TestHistorySnapshot
 import dev.tvbrowse.browser.feature.browser.BrowserTestTags
 import org.junit.Assume.assumeTrue
 import java.util.concurrent.CountDownLatch
@@ -56,11 +57,20 @@ internal class BrowserRobot(private val compose: ComposeTestRule) {
     fun typeAddress(text: String) {
         waitForHome()
         waitUntilFocused(BrowserTestTags.ADDRESS_FIELD)
-        shell("input text $text")
+        // Android's input tool treats %s as a space. Keep literal %s in a separate command, and quote
+        // each shell argument so characters such as &, ?, single quotes and $ stay in the URL.
+        val parts = text.split("%s")
+        parts.forEachIndexed { index, part ->
+            if (index > 0) shell("input text '%'")
+            val chunk = if (index > 0) "s$part" else part
+            if (chunk.isNotEmpty()) shell("input text ${shellQuote(chunk.replace(" ", "%s"))}")
+        }
         waitForAddressText(text)
         check(addressText() == text) { "Address text did not arrive through the input dispatcher" }
         pressKey("ENTER")
     }
+
+    private fun shellQuote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
 
     /** The text in the address field (its editable text), as the field shows it. */
     fun addressText(): String = compose.onNodeWithTag(BrowserTestTags.ADDRESS_FIELD).fetchSemanticsNode()
@@ -134,6 +144,12 @@ internal class BrowserRobot(private val compose: ComposeTestRule) {
     fun canGoBack(): Boolean? {
         val value = AtomicReference<Boolean?>()
         instrumentation.runOnMainSync { value.set(hooks.webViewTestHooks().canGoBack()) }
+        return value.get()
+    }
+
+    fun historySnapshot(): TestHistorySnapshot? {
+        val value = AtomicReference<TestHistorySnapshot?>()
+        instrumentation.runOnMainSync { value.set(hooks.webViewTestHooks().historySnapshot()) }
         return value.get()
     }
 

@@ -1,0 +1,70 @@
+"""Tests for the deterministic I-1 redirect and pending-navigation endpoints."""
+
+from __future__ import annotations
+
+import functools
+import importlib.util
+import threading
+import unittest
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from urllib.error import HTTPError
+from urllib.request import HTTPRedirectHandler, build_opener, urlopen
+
+ROOT = Path(__file__).resolve().parents[3]
+SPEC = importlib.util.spec_from_file_location("test_page_server", ROOT / "config/ci/test_page_server.py")
+SERVER = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(SERVER)
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+class I1ServerTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        handler = functools.partial(SERVER.NoCacheHandler, directory=str(SERVER.DEFAULT_DIRECTORY))
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+        cls.base = f"http://127.0.0.1:{cls.server.server_port}"
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.thread.join()
+
+    def test_server_redirects_twice_before_the_final_page(self):
+        opener = build_opener(NoRedirect())
+        for path, expected in (("/i1-redirect-1", "/i1-redirect-2"), ("/i1-redirect-2", "/i1-final.html")):
+            with self.assertRaises(HTTPError) as error:
+                opener.open(self.base + path, timeout=3)
+            self.assertEqual(302, error.exception.code)
+            self.assertEqual(expected, error.exception.headers["Location"])
+
+    def test_pending_request_is_observable_and_released_explicitly(self):
+        urlopen(self.base + "/i1-reset", timeout=3).close()
+        result = []
+
+        def request():
+            with urlopen(self.base + "/i1-pending", timeout=10) as response:
+                result.append(response.read().decode())
+
+        thread = threading.Thread(target=request)
+        thread.start()
+        try:
+            self.assertTrue(SERVER.PENDING_STARTED.wait(3), "the pending request did not arrive")
+            self.assertEqual(b"pending", urlopen(self.base + "/i1-pending-state", timeout=3).read())
+            self.assertTrue(thread.is_alive())
+        finally:
+            urlopen(self.base + "/i1-release", timeout=3).close()
+            thread.join(5)
+        self.assertFalse(thread.is_alive())
+        self.assertIn("I-1 pending destination", result[0])
+
+
+if __name__ == "__main__":
+    unittest.main()

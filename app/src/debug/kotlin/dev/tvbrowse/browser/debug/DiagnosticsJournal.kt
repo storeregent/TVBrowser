@@ -38,7 +38,12 @@ internal class DiagnosticsJournal(private val directory: File) {
         val fields: Map<String, Any?> = when (event) {
             is EngineEvent.PageStarted -> mapOf("url" to event.url)
             is EngineEvent.PageFinished -> mapOf("url" to event.url)
-            is EngineEvent.HistoryChanged -> mapOf("can_go_back" to event.canGoBack, "url" to event.currentUrl)
+            is EngineEvent.HistoryChanged -> mapOf(
+                "can_go_back" to event.canGoBack,
+                "url" to event.currentUrl,
+                "history_index" to event.currentIndex,
+                "history_size" to event.historySize,
+            )
             is EngineEvent.RendererRecovered -> mapOf("count" to event.count, "reloading" to event.reloading)
             is EngineEvent.EngineUnavailable -> mapOf("reason" to event.reason.name)
             EngineEvent.RecoveryLimitReached,
