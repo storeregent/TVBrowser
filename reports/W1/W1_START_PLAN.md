@@ -62,7 +62,7 @@ Two follow-ups when D-4 is approved:
 | **W1.3b First run and settings** | Brief Part B: one-time Welcome with the engine choice and no preselection (FD-15), suggestions preference ON and disclosed (FD-16), search with the chosen engine, Settings (engine, suggestions, Safe Browsing, privacy, About), `:core:data` with DataStore, P5 zero-call check on the CI emulator (S-3) | Founder on the Haier: fresh first run, each engine opens results, Settings works, airplane-mode first launch shows Welcome with no error | ≈1 day / 6–8 CI runs |
 | **W2 gate** | Lead review. Founder checklist (5–10 lines) plus a panel photo. P4 on the Haier. P5 on the CI emulator behind a proxy, plus an airplane-mode first launch on the Haier (X-8) | PASS, or a short fix list | Founder ≈30 min |
 
-Next phase after W2: W3–4 Input (cursor, context menu on long-press OK over links, link-to-link focus help N6 in the FD-14 style, fullscreen media keys W-5). Long-press OK detection itself starts in W1.3a (HUD menu). It is planned at the W2 gate.
+Next phase after W2: W3–4 Input (cursor, context menu on long-press OK over links, link-to-link focus help N6 in the FD-14 style, fullscreen media keys W-5). Long-press OK detection itself starts in W1.3a (HUD menu). The founder's W1.2 Haier check (O-1, O-2: no cursor, focus not visible on web pages) makes the cursor and the page focus help the first items of W3–4. It is planned at the W2 gate.
 
 ## How we work
 
