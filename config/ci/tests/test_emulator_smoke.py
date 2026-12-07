@@ -112,6 +112,19 @@ class EmulatorSmokeScriptTest(unittest.TestCase):
         self.assertEqual(1, code, summary)
         self.assertIn(f"**FAIL** installed versionName '0.1.0-w1.1', expected '{VERSION_BASE}+{SHORT_SHA}'", summary)
 
+    def test_one_real_failure_gives_one_fail_line_and_no_stopped_step(self) -> None:
+        # Lead review R-6 of #62: the final failure-count test must not fire the ERR trap ("step N stopped").
+        step_summary = self.tmp / "step-summary.md"
+        code, summary = self.run_smoke(FAKE_ADB_VERSION_NAME="0.1.0-w1.1", GITHUB_STEP_SUMMARY=str(step_summary))
+
+        self.assertEqual(1, code, summary)
+        fail_lines = [line for line in summary.splitlines() if "FAIL" in line]
+        self.assertEqual(1, len(fail_lines), summary)
+        self.assertIn("installed versionName '0.1.0-w1.1'", fail_lines[0])
+        self.assertNotIn("stopped", summary)
+        self.assertTrue(summary.endswith("Result: 1 failure(s)\n"), summary)
+        self.assertEqual(summary, step_summary.read_text())
+
     def test_instrumentation_gets_the_address_of_a_running_test_page_server(self) -> None:
         code, summary = self.run_smoke()
 

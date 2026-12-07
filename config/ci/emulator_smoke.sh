@@ -260,4 +260,7 @@ fi
 # The last line marks a script that ran to the end (annotate_emulator_results.sh relies on it).
 note "Result: $failures failure(s)"
 publish_summary
+# The exit code is the result: 0 PASS, 1 FAIL. With the ERR trap still set, a false test here would add a
+# false "step stopped" FAIL (Lead review R-6 of #62); the script is done, so the trap goes first.
+trap - ERR
 [ "$failures" -eq 0 ]
