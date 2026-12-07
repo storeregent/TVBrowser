@@ -42,6 +42,7 @@ If a decision turns out to be wrong on the emulator or the Haier (for example, `
 - Tokens come from `TV_UI_BASELINE.md` §2 and live in `:core:ui` only. No colour, size or duration literals in feature code; use a detekt or source-policy rule with a fail-first fixture to enforce this.
 - The safe area is at least 5 % and at least 48 dp (baseline §1). Focusable controls are at least 56 × 56 dp. No chrome text below 14 sp; secondary text is 16 sp (U-4).
 - Every icon-only control has a content description (TalkBack on TV).
+- **Text input on a real TV (W1.2 Haier lesson, `reports/W1/evidence/W1.2/HAIER_CHECK.md`):** OK on a focused text field must open the on-screen keyboard; the keyboard's Go key, hardware Enter and NumPad Enter submit. Do not rely on `showKeyboardOnFocus = false` with the state-based `BasicTextField` (no input session starts, so OK does nothing). Every new text field (Home search, HUD URL bar, later Settings fields) gets an instrumented test that presses DPAD_CENTER and asserts that the keyboard is shown (where the emulator has no hardware keyboard), plus a line in the founder's Haier check.
 - **The Lead cannot download CI artifacts** (the blob host returns EOF). Every result the Lead must see, including every proof value, has to appear in the GitHub check annotations: one line per test or check, within the 10-notices-per-step limit.
 
 ---
