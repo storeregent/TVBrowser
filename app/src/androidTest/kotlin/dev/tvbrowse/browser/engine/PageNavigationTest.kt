@@ -45,6 +45,15 @@ class PageNavigationTest {
     }
 
     @Test
+    fun inputTextPreservesSpacesAndLiteralPercentS() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            val text = "a %s & b"
+            robot.typeText(text)
+            assertEquals(text, robot.addressText())
+        }
+    }
+
+    @Test
     fun t2BackWalksThePagesThenHomeThenLeavesTheApp() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             robot.typeAddress(robot.pageUrl("a.html"))

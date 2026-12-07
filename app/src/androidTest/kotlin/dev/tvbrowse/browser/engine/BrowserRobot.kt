@@ -55,22 +55,24 @@ internal class BrowserRobot(private val compose: ComposeTestRule) {
 
     /** Enter an address through the same key path as the remote and keyboard (W1.3). */
     fun typeAddress(text: String) {
-        waitForHome()
-        waitUntilFocused(BrowserTestTags.ADDRESS_FIELD)
-        // Android's input tool treats %s as a space. Keep literal %s in a separate command, and quote
-        // each shell argument so characters such as &, ?, single quotes and $ stay in the URL.
-        val parts = text.split("%s")
-        parts.forEachIndexed { index, part ->
-            if (index > 0) shell("input text '%'")
-            val chunk = if (index > 0) "s$part" else part
-            if (chunk.isNotEmpty()) shell("input text ${shellQuote(chunk.replace(" ", "%s"))}")
-        }
-        waitForAddressText(text)
-        check(addressText() == text) { "Address text did not arrive through the input dispatcher" }
+        typeText(text)
         pressKey("ENTER")
     }
 
-    private fun shellQuote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
+    /** Type into Home without submitting, using the input tool's %s encoding for spaces. */
+    fun typeText(text: String) {
+        waitForHome()
+        waitUntilFocused(BrowserTestTags.ADDRESS_FIELD)
+        // The input tool turns %s into a space. Type a literal % separately from its following s.
+        val parts = text.split("%s")
+        parts.forEachIndexed { index, part ->
+            if (index > 0) shell("input text %")
+            val chunk = if (index > 0) "s$part" else part
+            if (chunk.isNotEmpty()) shell("input text ${chunk.replace(" ", "%s")}")
+        }
+        waitForAddressText(text)
+        check(addressText() == text) { "Address text did not arrive through the input dispatcher" }
+    }
 
     /** The text in the address field (its editable text), as the field shows it. */
     fun addressText(): String = compose.onNodeWithTag(BrowserTestTags.ADDRESS_FIELD).fetchSemanticsNode()
@@ -98,6 +100,7 @@ internal class BrowserRobot(private val compose: ComposeTestRule) {
         shell("input keyevent $name")
     }
 
+    /** UiAutomation executes whitespace-split arguments directly, not a shell: no quoting or expansion. */
     fun shell(command: String): String {
         val output = instrumentation.uiAutomation.executeShellCommand(command)
         return ParcelFileDescriptor.AutoCloseInputStream(output).use { it.readBytes().decodeToString() }
