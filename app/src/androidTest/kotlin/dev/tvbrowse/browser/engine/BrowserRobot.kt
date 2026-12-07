@@ -7,8 +7,6 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performImeAction
-import androidx.compose.ui.test.performTextReplacement
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.tvbrowse.browser.core.engine.WebViewStatus
 import dev.tvbrowse.browser.core.engine.WebViewVersionPolicy
@@ -54,14 +52,14 @@ internal class BrowserRobot(private val compose: ComposeTestRule) {
         instrumentation.runOnMainSync { hooks.webViewTestHooks().resetRecoveryState() }
     }
 
-    /**
-     * A fast way to enter an address for the engine tests (T-1…T-7): a semantics text replacement plus the IME
-     * action. The key path a user takes is covered by `AddressKeyInputTest` and T-8 (Lead review R-1).
-     */
+    /** Enter an address through the same key path as the remote and keyboard (W1.3). */
     fun typeAddress(text: String) {
         waitForHome()
-        compose.onNodeWithTag(BrowserTestTags.ADDRESS_FIELD).performTextReplacement(text)
-        compose.onNodeWithTag(BrowserTestTags.ADDRESS_FIELD).performImeAction()
+        waitUntilFocused(BrowserTestTags.ADDRESS_FIELD)
+        shell("input text $text")
+        waitForAddressText(text)
+        check(addressText() == text) { "Address text did not arrive through the input dispatcher" }
+        pressKey("ENTER")
     }
 
     /** The text in the address field (its editable text), as the field shows it. */
