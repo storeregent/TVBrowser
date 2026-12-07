@@ -1,8 +1,8 @@
 package dev.tvbrowse.browser.engine
 
-import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
+import androidx.core.net.toUri
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -145,7 +145,7 @@ class BackCandidatesTest {
 
     private fun describe(snapshot: TestHistorySnapshot?): String {
         if (snapshot == null) return "no WebView"
-        val uri = snapshot.url?.let(Uri::parse)
+        val uri = snapshot.url?.toUri()
         val path = uri?.path ?: "?"
         val query = uri?.query?.let { "?$it" }.orEmpty()
         return "$path$query [${snapshot.currentIndex + 1}/${snapshot.historySize},back=${snapshot.canGoBack}]"

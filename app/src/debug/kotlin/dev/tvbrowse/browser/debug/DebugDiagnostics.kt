@@ -1,7 +1,6 @@
 package dev.tvbrowse.browser.debug
 
 import android.content.Context
-import android.net.Uri
 import android.view.KeyEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
@@ -12,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.core.net.toUri
 import androidx.tv.material3.Text
 import dagger.Binds
 import dagger.Module
@@ -104,7 +104,7 @@ class DebugDiagnostics @Inject constructor(
                 currentHistory.canGoBack.toString(),
                 currentHistory.currentIndex + 1,
                 currentHistory.historySize,
-                currentHistory.currentUrl?.let { Uri.parse(it).host } ?: unknown,
+                currentHistory.currentUrl?.toUri()?.host ?: unknown,
             )
         }
         TvSafeArea(modifier = modifier) {
