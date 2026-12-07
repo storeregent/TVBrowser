@@ -96,6 +96,31 @@ class EmulatorSmokeScriptTest(unittest.TestCase):
         self.assertEqual(0, code, summary)
         self.assertIn("- Input methods on this emulator (ime list -s): none\n", summary)
 
+    def test_the_on_screen_keyboard_is_allowed_with_a_hardware_keyboard_before_the_tests(self) -> None:
+        # W1.2.1, Lead run 1 of #67: the tv_1080p image reports a hardware keyboard, which hides the IME.
+        code, summary = self.run_smoke()
+
+        self.assertEqual(0, code, summary)
+        self.assertIn(
+            "- PASS on-screen keyboard allowed with a hardware keyboard: "
+            "settings secure show_ime_with_hard_keyboard = 1\n",
+            summary,
+        )
+        calls = (self.state / "calls.txt").read_text().splitlines()
+        put = calls.index("shell settings put secure show_ime_with_hard_keyboard 1")
+        instrument = next(i for i, call in enumerate(calls) if "am instrument" in call)
+        self.assertLess(put, instrument, calls)
+
+    def test_a_setting_that_does_not_stick_fails(self) -> None:
+        code, summary = self.run_smoke(FAKE_ADB_SHOW_IME_STICKS="0")
+
+        self.assertEqual(1, code, summary)
+        self.assertIn(
+            "**FAIL** on-screen keyboard with a hardware keyboard: settings secure show_ime_with_hard_keyboard "
+            "is 'null', expected 1 (AddressKeyboardTest cannot see the keyboard)\n",
+            summary,
+        )
+
     def test_a_lost_device_is_blocked_not_fail(self) -> None:
         code, summary = self.run_smoke(FAKE_ADB_LOSE_AFTER="6")
 

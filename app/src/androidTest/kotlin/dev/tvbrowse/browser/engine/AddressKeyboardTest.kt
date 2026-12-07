@@ -20,6 +20,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 private const val KEYBOARD_TIMEOUT_MS = 10_000L
 
+/** Platform setting: show the on-screen keyboard while a hardware keyboard is attached (set by emulator_smoke.sh). */
+private const val SHOW_IME_WITH_HARD_KEYBOARD = "show_ime_with_hard_keyboard"
+
 /**
  * W1.2.1 H-4 (founder Haier check, `reports/W1/evidence/W1.2/HAIER_CHECK.md` step 2): OK on the focused address
  * field opens the on-screen keyboard, and Home opens without it. `AddressKeyInputTest` types without the
@@ -29,8 +32,10 @@ private const val KEYBOARD_TIMEOUT_MS = 10_000L
  * - API 30+: the keyboard's visibility is read from the window insets (`WindowInsets.Type.ime()`); below API 30
  *   there is no reliable API, so the test is skipped there (API 26: NOT TESTED).
  * - An enabled input method; the emulator summary lists them (`ime list -s`). Without one, it is skipped.
- * - No hardware keyboard: Android keeps the on-screen keyboard hidden while one is attached, as on a TV with a
- *   plugged-in keyboard. The CI emulator must run without one, so this is an assertion, not a skip.
+ * - No hardware keyboard, or the platform setting `show_ime_with_hard_keyboard` = 1: Android keeps the
+ *   on-screen keyboard hidden while a hardware keyboard is attached. The `tv_1080p` CI image reports one
+ *   (Lead run 1 of #67), so `emulator_smoke.sh` sets the setting before the tests, and the keyboard behaves as on
+ *   a TV without one. This is an assertion, not a skip, so a wrong setup can never pass as NOT TESTED.
  */
 @RunWith(AndroidJUnit4::class)
 class AddressKeyboardTest {
@@ -49,11 +54,15 @@ class AddressKeyboardTest {
         val methods = context.getSystemService(InputMethodManager::class.java).enabledInputMethodList
         assumeTrue("this emulator image has no enabled input method", methods.isNotEmpty())
         val config = context.resources.configuration
-        assertFalse(
+        val hardwareKeyboard = config.keyboard == Configuration.KEYBOARD_QWERTY &&
+            config.hardKeyboardHidden == Configuration.HARDKEYBOARDHIDDEN_NO
+        // Read through the shell: apps targeting API 31+ may not read hidden Settings.Secure keys.
+        val showWithHardKeyboard = robot.shell("settings get secure $SHOW_IME_WITH_HARD_KEYBOARD").trim()
+        assertTrue(
             "precondition: the emulator has a hardware keyboard (keyboard=${config.keyboard}, " +
-                "hardKeyboardHidden=${config.hardKeyboardHidden}), so Android keeps the on-screen keyboard hidden",
-            config.keyboard == Configuration.KEYBOARD_QWERTY &&
-                config.hardKeyboardHidden == Configuration.HARDKEYBOARDHIDDEN_NO,
+                "hardKeyboardHidden=${config.hardKeyboardHidden}) and $SHOW_IME_WITH_HARD_KEYBOARD is " +
+                "'$showWithHardKeyboard', so Android keeps the on-screen keyboard hidden",
+            !hardwareKeyboard || showWithHardKeyboard == "1",
         )
         robot.resetEngine()
 

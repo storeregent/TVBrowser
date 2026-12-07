@@ -12,6 +12,7 @@ State lives in $FAKE_ADB_DIR. Behaviour:
   FAKE_ADB_JSONL=PATH: it prints the file at PATH.
 - FAKE_ADB_REFUSAL: the text that the window shows after `input text` + Enter (T-8); empty = no message.
 - FAKE_ADB_FIELD_FOCUSED=0: the address field is not focused (T-8).
+- FAKE_ADB_SHOW_IME_STICKS=0: `settings put secure show_ime_with_hard_keyboard` has no effect.
 - FAKE_ADB_IMES: what `ime list -s` prints (default: the Leanback keyboard; empty = no input method).
 - `uiautomator dump /dev/tty` writes no XML, as on CI (`adb shell` without a terminal has no tty);
   `uiautomator dump FILE` writes the window to FILE, and `adb exec-out "cat FILE ..."` reads it.
@@ -94,6 +95,12 @@ def main(args: list[str]) -> int:
         print("36")
     elif "am instrument" in joined:
         print(_instrument(args[1:] if args[:1] == ["shell"] else args))
+    elif "settings put secure show_ime_with_hard_keyboard" in joined:
+        if os.environ.get("FAKE_ADB_SHOW_IME_STICKS", "1") == "1":
+            (STATE / "show_ime_with_hard_keyboard").write_text(args[-1])
+    elif "settings get secure show_ime_with_hard_keyboard" in joined:
+        setting = STATE / "show_ime_with_hard_keyboard"
+        print(setting.read_text() if setting.exists() else "null")
     elif "ime list -s" in joined:
         imes = os.environ.get("FAKE_ADB_IMES", "com.google.android.leanback.ime/.LeanbackImeService")
         if imes:
