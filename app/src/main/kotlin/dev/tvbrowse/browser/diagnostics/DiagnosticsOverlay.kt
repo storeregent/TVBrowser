@@ -18,8 +18,9 @@ interface DiagnosticsOverlay {
     fun start()
 
     /**
-     * Every key event that reaches the Activity, before any handling (W1.2.1 H-3: the strip shows the last one,
-     * so a Haier check shows what a remote or a phone used as a keyboard really sends). Main thread; cheap.
+     * Every key event on its way to the focused element, before that element handles it (W1.2.1 H-3: the strip
+     * shows the last one, so a Haier check shows what a remote or a phone used as a keyboard really sends). Main
+     * thread; cheap.
      */
     fun onKeyEvent(event: KeyEvent)
 
