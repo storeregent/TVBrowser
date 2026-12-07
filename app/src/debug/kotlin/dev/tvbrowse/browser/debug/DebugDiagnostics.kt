@@ -1,7 +1,9 @@
 package dev.tvbrowse.browser.debug
 
 import android.content.Context
+import android.view.KeyEvent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -49,6 +51,7 @@ class DebugDiagnostics @Inject constructor(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
     private val appRestarts = MutableStateFlow<Int?>(null)
     private val webViewVersion = MutableStateFlow<String?>(null)
+    private val lastKey = MutableStateFlow<String?>(null)
 
     override fun start() {
         scope.launch {
@@ -65,11 +68,16 @@ class DebugDiagnostics @Inject constructor(
         }
     }
 
+    override fun onKeyEvent(event: KeyEvent) {
+        lastKey.value = KeyEventDescription.describe(event)
+    }
+
     @Composable
     override fun Strip(modifier: Modifier) {
         val restarts by appRestarts.collectAsState()
         val version by webViewVersion.collectAsState()
         val counters by processOwner.diagnostics.collectAsState()
+        val key by lastKey.collectAsState()
         val unknown = stringResource(R.string.diagnostics_unknown)
         val text = stringResource(
             R.string.diagnostics_strip,
@@ -79,16 +87,17 @@ class DebugDiagnostics @Inject constructor(
             counters.rendererCrashesRecovered,
             restarts?.toString() ?: unknown,
         )
+        val keyText = stringResource(R.string.diagnostics_last_key, key ?: unknown)
         TvSafeArea(modifier = modifier) {
-            Text(
-                text = text,
-                style = TvType.Micro,
-                color = TvColors.TextSecondary,
+            Column(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .background(TvColors.BgBase)
                     .padding(TvLayout.SurfacePadding),
-            )
+            ) {
+                Text(text = text, style = TvType.Micro, color = TvColors.TextSecondary)
+                Text(text = keyText, style = TvType.Micro, color = TvColors.TextSecondary)
+            }
         }
     }
 }

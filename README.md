@@ -4,9 +4,9 @@ TVBrowse is a web browser for Android TV and Google TV, built for the remote con
 the system WebView. This repository holds the production app (W1 onwards), its specs and the frozen W0
 prototype.
 
-**Status: W1.2 engine.** Home shows the "TVBrowse" wordmark and a **temporary address field**. Type an `http` or
-`https` address (`example.com` becomes `https://example.com`) and press OK on the keyboard's Go key: the page opens
-full screen. Back goes back in the page history, then to Home, then leaves the app (TECH_SPEC §3.5 cases 1, 2, 4).
+**Status: W1.2 engine.** Home shows the "TVBrowse" wordmark and a **temporary address field**. Press OK on the
+remote to open the TV keyboard, type an `http` or `https` address (`example.com` becomes `https://example.com`) and
+press the keyboard's Go key (or Enter on a phone or Bluetooth keyboard): the page opens full screen. Back goes back in the page history, then to Home, then leaves the app (TECH_SPEC §3.5 cases 1, 2, 4).
 A crashed web page reloads by itself. There is no search, no first-run screen, no URL bar and no HUD yet; they
 arrive in W1.3. Plain words are refused with a message until the search engine choice exists (FD-15).
 "TVBrowse" and the package name `dev.tvbrowse.browser` are placeholders until FD-9.
@@ -37,7 +37,7 @@ downloads Gradle 9.9.3 and checks its SHA-256.
 
 | Variant | Command | Notes |
 |---|---|---|
-| `gmsDebug` / `nogmsDebug` | `./gradlew :app:assembleGmsDebug` / `:app:assembleNogmsDebug` | StrictMode on, pseudolocales `en-XA` and `ar-XB`, diagnostics strip, `chrome://crash` allowed |
+| `gmsDebug` / `nogmsDebug` | `./gradlew :app:assembleGmsDebug` / `:app:assembleNogmsDebug` | StrictMode on, pseudolocales `en-XA` and `ar-XB`, diagnostics strip (with the last key: code, source, keyboard type, device), `chrome://crash` allowed |
 | `gmsReleaseLike` / `nogmsReleaseLike` | `./gradlew :app:assembleGmsReleaseLike` / `:app:assembleNogmsReleaseLike` | R8 and resource shrinking, not debuggable, signed with the debug keystore |
 | `gmsRelease` / `nogmsRelease` | `./gradlew :app:assembleGmsRelease` | Unsigned: Play App Signing signs it (FD-10) |
 

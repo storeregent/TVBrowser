@@ -1,5 +1,6 @@
 package dev.tvbrowse.browser.diagnostics
 
+import android.view.KeyEvent
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import dagger.BindsOptionalOf
@@ -15,6 +16,12 @@ import dagger.hilt.components.SingletonComponent
 interface DiagnosticsOverlay {
     /** Starts the journal. Called once from `Application.onCreate`; all file work runs off the main thread. */
     fun start()
+
+    /**
+     * Every key event that reaches the Activity, before any handling (W1.2.1 H-3: the strip shows the last one,
+     * so a Haier check shows what a remote or a phone used as a keyboard really sends). Main thread; cheap.
+     */
+    fun onKeyEvent(event: KeyEvent)
 
     /** The strip. Plain text inside the safe area: it never takes focus from the page. */
     @Composable

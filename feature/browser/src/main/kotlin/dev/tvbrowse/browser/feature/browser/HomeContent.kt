@@ -1,5 +1,6 @@
 package dev.tvbrowse.browser.feature.browser
 
+import android.view.InputDevice
 import androidx.activity.compose.ReportDrawn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -28,6 +29,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -73,14 +77,31 @@ internal fun HomeContent(state: UiState, onSubmit: (String) -> Unit, modifier: M
 }
 
 /**
- * One focusable text field. Focus makes its surface brighter; there is no focus ring (FD-14). OK on the remote
- * opens the TV keyboard; its Go key (or Enter) submits.
+ * One focusable text field. Focus makes its surface brighter; there is no focus ring (FD-14). The keys follow
+ * [AddressFieldKeys]: OK on the remote opens the TV keyboard; its Go key, or Enter from a keyboard, submits.
+ *
+ * How OK opens the keyboard (W1.2.1 H-1): with `showKeyboardOnFocus = false` the state-based `BasicTextField`
+ * starts no input session on focus, only on a tap, so its own OK handling (`keyboardController.show()`) has
+ * nothing to show on a TV. Home therefore opens with the flag false (the focused field shows no keyboard), and OK
+ * turns it true. A focused field restarts its input session when its `KeyboardOptions` change, and starting a
+ * session shows the keyboard (androidx `TextFieldDecoratorModifier.updateNode` / `startInputSession`). Later OK
+ * presses, for example after Back hid the keyboard, use the running session through the keyboard controller.
  */
 @Composable
 private fun AddressField(onSubmit: (String) -> Unit) {
     val text = rememberTextFieldState()
     var focused by remember { mutableStateOf(false) }
+    var keyboardOpened by remember { mutableStateOf(false) }
+    val keyboard = LocalSoftwareKeyboardController.current
     val focusRequester = remember { FocusRequester() }
+    val act: (AddressKeyAction) -> Boolean = { action ->
+        when (action) {
+            AddressKeyAction.OpenKeyboard -> if (keyboardOpened) keyboard?.show() else keyboardOpened = true
+            AddressKeyAction.Submit -> onSubmit(text.text.toString())
+            AddressKeyAction.Consume, AddressKeyAction.PassThrough -> Unit
+        }
+        action != AddressKeyAction.PassThrough
+    }
     Text(text = stringResource(R.string.address_label), style = TvType.Caption, color = TvColors.TextSecondary)
     Spacer(modifier = Modifier.height(TvLayout.Gap))
     BasicTextField(
@@ -92,12 +113,14 @@ private fun AddressField(onSubmit: (String) -> Unit) {
             keyboardType = KeyboardType.Uri,
             imeAction = ImeAction.Go,
             autoCorrectEnabled = false,
-            // The keyboard opens on OK, not when Home gives the field focus.
-            showKeyboardOnFocus = false,
+            // False until OK: Home gives the field focus without covering itself with the keyboard.
+            showKeyboardOnFocus = keyboardOpened,
         ),
-        onKeyboardAction = { onSubmit(text.text.toString()) },
+        onKeyboardAction = { act(AddressFieldKeys.decide(AddressInput.KeyboardAction, keyboardOpened)) },
         modifier = Modifier
             .testTag(BrowserTestTags.ADDRESS_FIELD)
+            // Before the text field's own key handling, so OK and Enter follow AddressFieldKeys only.
+            .onPreviewKeyEvent { event -> act(AddressFieldKeys.decide(event.toAddressInput(), keyboardOpened)) }
             .focusRequester(focusRequester)
             .onFocusChanged { focused = it.isFocused }
             .widthIn(max = AddressFieldMaxWidth)
@@ -120,4 +143,21 @@ private fun AddressField(onSubmit: (String) -> Unit) {
     )
     // Home opens with the field focused, so the first OK opens the keyboard.
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
+}
+
+/**
+ * The key as [AddressFieldKeys] sees it. An alphabetic keyboard is a phone, Bluetooth or USB keyboard; a remote
+ * reports a non-alphabetic one. The virtual device (id -1, `KeyCharacterMap.VIRTUAL_KEYBOARD`) injects `adb input`
+ * and instrumentation keys and is a full keyboard by definition.
+ */
+private fun KeyEvent.toAddressInput(): AddressInput.Key {
+    val native = nativeKeyEvent
+    val device = native.device
+    return AddressInput.Key(
+        keyCode = native.keyCode,
+        down = native.action == android.view.KeyEvent.ACTION_DOWN,
+        repeatCount = native.repeatCount,
+        fromAlphabeticKeyboard = device != null &&
+            (device.isVirtual || device.keyboardType == InputDevice.KEYBOARD_TYPE_ALPHABETIC),
+    )
 }

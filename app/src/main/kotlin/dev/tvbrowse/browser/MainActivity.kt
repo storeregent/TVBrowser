@@ -1,6 +1,7 @@
 package dev.tvbrowse.browser
 
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -50,5 +51,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /** Debug builds only: the diagnostics strip records the key (H-3). It observes and never consumes a key. */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (diagnostics.isPresent) diagnostics.get().onKeyEvent(event)
+        return super.dispatchKeyEvent(event)
     }
 }

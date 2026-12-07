@@ -3,4 +3,6 @@
     <!-- Debug diagnostics strip (TECH_SPEC §7.5). Debug builds only; the founder photographs it. -->
     <string name="diagnostics_strip" translatable="false">Build %1$s · %2$s · WebView %3$s · Renderer crashes recovered: %4$d · App restarts: %5$s</string>
     <string name="diagnostics_unknown" translatable="false">…</string>
+    <!-- W1.2.1 H-3: the last key that reached the app: key code, action, input source, keyboard type, device. -->
+    <string name="diagnostics_last_key" translatable="false">Last key: %1$s</string>
 </resources>
