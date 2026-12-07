@@ -70,37 +70,41 @@ class BackCandidatesTest {
             ActivityScenario.launch(MainActivity::class.java).use {
                 openLink("href")
                 robot.waitForPageText("I-1 redirect destination")
-                val trace = mutableListOf("start=${currentState()}")
-                var presses = 0
-                var violation: String? = null
-                while (presses < MAX_BACK_PRESSES && !robot.exists(BrowserTestTags.ADDRESS_FIELD)) {
-                    val previousUrl = robot.historySnapshot()?.url
-                    val previousText = robot.evaluate(BrowserRobot.BODY_TEXT)
-                    robot.pressKey("BACK")
-                    presses++
-                    waitForSettledState()
-                    trace.add("$presses=${currentState()}")
-                    if (!robot.exists(BrowserTestTags.ADDRESS_FIELD)) {
-                        val currentUrl = robot.historySnapshot()?.url
-                        val currentText = robot.evaluate(BrowserRobot.BODY_TEXT)
-                        if (previousUrl == currentUrl && previousText == currentText) {
-                            violation = "no visible change after Back press $presses"
-                            break
-                        }
-                    }
-                }
-                val home = robot.exists(BrowserTestTags.ADDRESS_FIELD)
-                result = when {
-                    violation != null -> "FAIL $violation"
-                    home -> "PASS reached Home after $presses Back presses"
-                    else -> "FAIL Home not reached in $presses Back presses"
-                } + "; ${trace.joinToString("; ")}"
-                assertTrue(result, violation == null && home)
+                result = visibleHrefWalk()
+                assertTrue(result, result.startsWith("PASS "))
             }
         } finally {
             val status = Bundle().apply { putString("i1_result", "hrefAssertion: $result") }
             InstrumentationRegistry.getInstrumentation().sendStatus(0, status)
         }
+    }
+
+    private fun visibleHrefWalk(): String {
+        val trace = mutableListOf("start=${currentState()}")
+        var presses = 0
+        var violation: String? = null
+        while (presses < MAX_BACK_PRESSES && !robot.exists(BrowserTestTags.ADDRESS_FIELD)) {
+            val previousUrl = robot.historySnapshot()?.url
+            val previousText = robot.evaluate(BrowserRobot.BODY_TEXT)
+            robot.pressKey("BACK")
+            presses++
+            waitForSettledState()
+            trace.add("$presses=${currentState()}")
+            if (!robot.exists(BrowserTestTags.ADDRESS_FIELD)) {
+                val currentUrl = robot.historySnapshot()?.url
+                val currentText = robot.evaluate(BrowserRobot.BODY_TEXT)
+                if (previousUrl == currentUrl && previousText == currentText) {
+                    violation = "no visible change after Back press $presses"
+                    break
+                }
+            }
+        }
+        val home = robot.exists(BrowserTestTags.ADDRESS_FIELD)
+        return when {
+            violation != null -> "FAIL $violation"
+            home -> "PASS reached Home after $presses Back presses"
+            else -> "FAIL Home not reached in $presses Back presses"
+        } + "; ${trace.joinToString("; ")}"
     }
 
     @Test
