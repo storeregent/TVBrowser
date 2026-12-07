@@ -196,7 +196,7 @@ def history_line(out: Path) -> str:
     return "page B in the JSONL (HistoryChanged url -> can_go_back): " + "; ".join(pairs)
 
 
-I1_CASES = ("pushState", "href", "replace", "server302", "pending")
+I1_CASES = ("pushState", "href", "replace", "server302", "pending", "hrefDelayed", "hrefAssertion")
 
 
 def i1_results(out: Path) -> list[str]:

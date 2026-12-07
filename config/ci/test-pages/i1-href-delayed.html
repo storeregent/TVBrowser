@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>I-1 delayed href redirect</title></head>
+<body><h1>I-1 delayed href redirect</h1>
+<script>
+const activation = () => navigator.userActivation ? String(navigator.userActivation.isActive) : 'unavailable';
+sessionStorage.setItem('i1-delayed-on-load', activation());
+setTimeout(() => {
+  sessionStorage.setItem('i1-delayed-before-redirect', activation());
+  location.href = 'i1-final.html?via=delayed';
+}, 7000);
+</script>
+</body></html>

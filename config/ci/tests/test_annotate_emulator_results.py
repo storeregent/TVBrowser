@@ -159,6 +159,8 @@ class AnnotateEmulatorResultsTest(unittest.TestCase):
         self.assertIn("I-1 replace: NOT TESTED", notices)
         self.assertIn("I-1 server302: NOT TESTED", notices)
         self.assertIn("I-1 pending: NOT TESTED", notices)
+        self.assertIn("I-1 hrefDelayed: NOT TESTED", notices)
+        self.assertIn("I-1 hrefAssertion: NOT TESTED", notices)
 
     def test_a_fatal_exception_names_the_process_and_the_first_five_stack_lines(self) -> None:
         shutil.copy(FIXTURES / "logcat-fatal.txt", self.out / "logcat.txt")
