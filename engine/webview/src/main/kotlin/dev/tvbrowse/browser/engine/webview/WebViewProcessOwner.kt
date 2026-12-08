@@ -7,6 +7,7 @@ import android.webkit.WebViewClient
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
+import dev.tvbrowse.browser.core.engine.BackLandingGuard
 import dev.tvbrowse.browser.core.engine.CrashDecision
 import dev.tvbrowse.browser.core.engine.CrashLoopGuard
 import dev.tvbrowse.browser.core.engine.EngineDiagnostics
@@ -45,6 +46,7 @@ class WebViewProcessOwner @Inject constructor(
     private val tabManager: TabManager,
     private val bus: EngineEventBus,
     private val logger: Logger,
+    private val backLandingGuard: BackLandingGuard,
 ) {
     private var client: WebViewClient? = null
     private var hostStarted = false
@@ -61,6 +63,7 @@ class WebViewProcessOwner @Inject constructor(
 
     /** Called from `Activity.onCreate`, before the content is set. */
     fun attachHost(activity: Activity, lifecycle: Lifecycle) {
+        backLandingGuard.reset()
         if (host.context != null) host.detach()
         host.attach(activity)
         lifecycle.addObserver(HostObserver(activity))
@@ -100,6 +103,7 @@ class WebViewProcessOwner @Inject constructor(
      */
     fun onRenderProcessGone(view: WebView, didCrash: Boolean): Boolean {
         val wasLive = view === host.webView
+        if (wasLive) backLandingGuard.reset()
         host.discard(view)
         logger.log(LogLevel.Warn, TAG, "Renderer process gone (crash: $didCrash, live WebView: $wasLive)")
         if (wasLive) recover()
@@ -192,6 +196,7 @@ class WebViewProcessOwner @Inject constructor(
             } else {
                 restoreUrl = tabManager.activeTab.nav.lastRealUrl
             }
+            backLandingGuard.reset()
             host.detach()
         }
     }

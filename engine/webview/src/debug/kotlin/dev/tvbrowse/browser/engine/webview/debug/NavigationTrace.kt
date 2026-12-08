@@ -6,6 +6,7 @@ import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import dev.tvbrowse.browser.engine.webview.NavigationEventKind
 import dev.tvbrowse.browser.engine.webview.NavigationObserver
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -15,7 +16,7 @@ import javax.inject.Singleton
 class NavigationTrace @Inject constructor() : NavigationObserver {
     private val events = ArrayDeque<NavigationTraceEvent>()
 
-    override fun onEvent(kind: String, view: WebView, url: String?, request: WebResourceRequest?) {
+    override fun onEvent(kind: NavigationEventKind, view: WebView, url: String?, request: WebResourceRequest?) {
         val history = view.copyBackForwardList()
         if (events.size == MAX_EVENTS) events.removeFirst()
         events.addLast(
@@ -42,7 +43,7 @@ class NavigationTrace @Inject constructor() : NavigationObserver {
 
 /** One callback, including WebView's history index at that instant. */
 data class NavigationTraceEvent(
-    val kind: String,
+    val kind: NavigationEventKind,
     val url: String?,
     val index: Int,
     val size: Int,

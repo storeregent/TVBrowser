@@ -46,6 +46,7 @@ internal class DiagnosticsJournal(private val directory: File) {
             )
             is EngineEvent.RendererRecovered -> mapOf("count" to event.count, "reloading" to event.reloading)
             is EngineEvent.EngineUnavailable -> mapOf("reason" to event.reason.name)
+            EngineEvent.BackLandingReturnCancelled,
             EngineEvent.RecoveryLimitReached,
             EngineEvent.NonWebSchemeBlocked,
             EngineEvent.SslErrorCancelled,

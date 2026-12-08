@@ -1,6 +1,8 @@
 package dev.tvbrowse.browser
 
 import android.os.Bundle
+import android.view.KeyEvent
+import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -9,12 +11,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import dagger.hilt.android.AndroidEntryPoint
 import dev.tvbrowse.browser.core.ui.EngineSurface
 import dev.tvbrowse.browser.core.ui.theme.TvBrowseTheme
 import dev.tvbrowse.browser.diagnostics.DiagnosticsOverlay
 import dev.tvbrowse.browser.engine.webview.WebViewProcessOwner
+import dev.tvbrowse.browser.feature.browser.BrowserIntent
 import dev.tvbrowse.browser.feature.browser.BrowserScreen
+import dev.tvbrowse.browser.feature.browser.InputController
 import dev.tvbrowse.browser.feature.browser.BrowserViewModel
 import java.util.Optional
 import javax.inject.Inject
@@ -27,6 +33,25 @@ import javax.inject.Inject
 class MainActivity : ComponentActivity() {
     // Hilt's default factory of this @AndroidEntryPoint Activity creates the @HiltViewModel.
     private val viewModel: BrowserViewModel by viewModels()
+
+    private val inputController by lazy {
+        InputController(onBack = { viewModel.onIntent(BrowserIntent.Back) }, onInput = viewModel::onUserInput)
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN) inputController.onUserInput()
+        return super.dispatchKeyEvent(event)
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        inputController.onUserInput()
+        return super.dispatchTouchEvent(event)
+    }
+
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        inputController.onUserInput()
+        return super.dispatchGenericMotionEvent(event)
+    }
 
     @Inject
     lateinit var processOwner: WebViewProcessOwner
@@ -43,6 +68,10 @@ class MainActivity : ComponentActivity() {
         // The WebView is created later, on the first navigation, with this Activity as its context.
         processOwner.attachHost(this, lifecycle)
         val overlay = diagnostics.orElse(null)
+        ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { _, insets ->
+            if (insets.isVisible(WindowInsetsCompat.Type.ime())) inputController.onUserInput()
+            insets
+        }
         setContent {
             TvBrowseTheme {
                 // Debug builds only (H-3): the strip records each key on its way to the focused element. The
@@ -56,7 +85,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 Box(modifier = Modifier.fillMaxSize().then(keys)) {
-                    BrowserScreen(viewModel = viewModel, engineSurface = engineSurface)
+                    BrowserScreen(viewModel = viewModel, engineSurface = engineSurface, inputController = inputController)
                     overlay?.Strip(modifier = Modifier.fillMaxSize())
                 }
             }

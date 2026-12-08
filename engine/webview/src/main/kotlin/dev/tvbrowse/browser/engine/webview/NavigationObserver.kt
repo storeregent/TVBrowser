@@ -7,9 +7,11 @@ import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 
+enum class NavigationEventKind { GoBack, Started, Finished, History, Request, Cancelled }
+
 /** Optional diagnostics, bound only in debug builds. Never controls navigation. Main thread only. */
 interface NavigationObserver {
-    fun onEvent(kind: String, view: WebView, url: String?, request: WebResourceRequest? = null)
+    fun onEvent(kind: NavigationEventKind, view: WebView, url: String?, request: WebResourceRequest? = null)
 }
 
 @Module

@@ -10,7 +10,10 @@ import androidx.lifecycle.LifecycleOwner
  * No other class registers Back callbacks. W1.1 has one callback, derived from [BackDecision]:
  * on Home it is disabled, so the system finishes the Activity.
  */
-class InputController(private val onBack: () -> Unit) {
+class InputController(private val onBack: () -> Unit, private val onInput: () -> Unit = {}) {
+    /** Observe user input without consuming it or registering an additional Back callback. */
+    fun onUserInput() = onInput()
+
     @VisibleForTesting
     internal val backCallback = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {

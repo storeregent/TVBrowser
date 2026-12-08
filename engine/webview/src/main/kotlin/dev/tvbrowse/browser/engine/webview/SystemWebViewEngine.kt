@@ -1,6 +1,12 @@
 package dev.tvbrowse.browser.engine.webview
 
+import android.content.Context
 import android.os.Looper
+import android.view.accessibility.AccessibilityManager
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.tvbrowse.browser.core.engine.BackLandingGuard
 import dev.tvbrowse.browser.core.engine.BrowserEngine
 import dev.tvbrowse.browser.core.engine.EngineCommand
 import dev.tvbrowse.browser.core.engine.EngineEvent
@@ -20,21 +26,35 @@ class SystemWebViewEngine @Inject constructor(
     tabManager: TabManager,
     bus: EngineEventBus,
     observer: Optional<NavigationObserver>,
+    private val guard: BackLandingGuard,
+    @param:ApplicationContext private val context: Context,
 ) : BrowserEngine {
     private val navigationObserver = observer.orElse(null)
-    private val client = EngineWebViewClient(owner, tabManager, bus, navigationObserver)
+    private val client = EngineWebViewClient(owner, tabManager, bus, navigationObserver, guard, ::accessibilityEnabled)
 
     override val events: Flow<EngineEvent> = bus.events
+
+    private fun accessibilityEnabled(): Boolean =
+        (context.getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager).isEnabled
 
     override fun execute(command: EngineCommand) {
         check(Looper.myLooper() == Looper.getMainLooper()) { "BrowserEngine commands run on the main thread" }
         when (command) {
-            is EngineCommand.LoadUrl -> owner.webViewForNavigation(client)?.loadUrl(command.url)
+            is EngineCommand.LoadUrl -> {
+                guard.command()
+                owner.webViewForNavigation(client)?.loadUrl(command.url)
+            }
             EngineCommand.GoBack -> owner.liveWebView?.takeIf { it.canGoBack() }?.let { view ->
-                navigationObserver?.onEvent("goBack", view, view.url)
+                val ime = ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+                guard.arm(view.url, blocked = ime || accessibilityEnabled())
+                navigationObserver?.onEvent(NavigationEventKind.GoBack, view, view.url)
                 view.goBack()
             }
-            EngineCommand.Reload -> owner.liveWebView?.reload()
+            EngineCommand.UserInput -> guard.input()
+            EngineCommand.Reload -> {
+                guard.command()
+                owner.liveWebView?.reload()
+            }
         }
     }
 }

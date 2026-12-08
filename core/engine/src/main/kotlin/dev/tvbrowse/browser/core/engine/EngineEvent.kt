@@ -40,6 +40,9 @@ sealed interface EngineEvent {
     /** The page tried to open a non-web scheme (`intent:`, `market:`, ...); it was blocked (§5.1, W1.2 staging). */
     data object NonWebSchemeBlocked : EngineEvent
 
+    /** The Back landing guard cancelled an attempted return; contains no URL. */
+    data object BackLandingReturnCancelled : EngineEvent
+
     /** A TLS certificate error; the load was cancelled, never proceeded (§5.1). */
     data object SslErrorCancelled : EngineEvent
 }

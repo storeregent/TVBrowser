@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.tvbrowse.browser.core.engine.BrowserEngine
+import dev.tvbrowse.browser.core.engine.EngineCommand
 import dev.tvbrowse.browser.core.engine.TabManager
 import dev.tvbrowse.browser.core.engine.UrlPolicy
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,6 +37,9 @@ class BrowserViewModel @Inject constructor(
     fun onAddressSubmitted(text: String) {
         onIntent(BrowserIntent.SubmitAddress(urlPolicy.evaluate(text)))
     }
+
+    /** Input disarms the engine guard even if the event is subsequently handled by the page. */
+    fun onUserInput() = engine.execute(EngineCommand.UserInput)
 
     fun onIntent(intent: BrowserIntent) {
         val reduction = BrowserReducer.reduce(mutableState.value, intent)

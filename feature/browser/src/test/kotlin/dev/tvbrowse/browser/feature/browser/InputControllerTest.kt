@@ -7,6 +7,15 @@ import org.junit.Test
 
 class InputControllerTest {
     @Test
+    fun observedInputIsForwardedWithoutChangingBackCallback() {
+        var inputs = 0
+        val controller = InputController(onBack = {}, onInput = { inputs++ })
+        controller.onUserInput()
+        assertEquals(1, inputs)
+        assertFalse(controller.backCallback.isEnabled)
+    }
+
+    @Test
     fun backCallbackIsDisabledOnHome() {
         val controller = InputController(onBack = {})
 

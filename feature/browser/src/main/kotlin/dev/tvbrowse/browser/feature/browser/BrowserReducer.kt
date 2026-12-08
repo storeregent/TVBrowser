@@ -60,6 +60,7 @@ object BrowserReducer {
         )
         is EngineEvent.EngineUnavailable -> state.copy(screen = Screen.Home, message = unavailable(event.reason))
         EngineEvent.NonWebSchemeBlocked -> state.copy(message = UserMessage.NonWebSchemeBlocked)
+        EngineEvent.BackLandingReturnCancelled -> state
         EngineEvent.SslErrorCancelled -> state.copy(message = UserMessage.SslError)
     }
 

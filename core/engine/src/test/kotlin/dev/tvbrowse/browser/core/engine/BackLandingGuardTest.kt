@@ -67,6 +67,26 @@ class BackLandingGuardTest {
     }
 
     @Test
+    fun normalRequestsAndHistoryChangesDoNotGetCancelled() {
+        guard.arm(left)
+        guard.commit(landing)
+        // A replace or HTTP redirect to a different URL, including a pushState URL, is allowed.
+        assertFalse(guard.cancelRequest("https://example.com/other", true, false))
+        assertFalse(guard.cancelRequest("https://example.com/redirect?state=1", true, false))
+        guard.commit("https://example.com/other")
+        assertFalse(guard.cancelRequest(left, true, false))
+    }
+
+    @Test
+    fun aNewBackSupersedesAnUnfinishedBack() {
+        guard.arm(left)
+        guard.arm("https://example.org/new")
+        guard.commit(landing)
+        assertFalse(guard.cancelRequest(left, true, false))
+        assertTrue(guard.cancelRequest("https://example.org/new", true, false))
+    }
+
+    @Test
     fun emptyUrlAndInvalidUrlsNeverArm() {
         guard.arm(null)
         guard.commit(landing)

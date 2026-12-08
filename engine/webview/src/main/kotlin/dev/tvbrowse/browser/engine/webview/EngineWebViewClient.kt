@@ -7,6 +7,7 @@ import android.webkit.SslErrorHandler
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import dev.tvbrowse.browser.core.engine.BackLandingGuard
 import dev.tvbrowse.browser.core.engine.EngineEvent
 import dev.tvbrowse.browser.core.engine.PageNavigationPolicy
 import dev.tvbrowse.browser.core.engine.TabManager
@@ -23,25 +24,31 @@ internal class EngineWebViewClient(
     private val tabManager: TabManager,
     private val bus: EngineEventBus,
     private val observer: NavigationObserver?,
+    private val guard: BackLandingGuard,
+    private val accessibilityEnabled: () -> Boolean,
 ) : WebViewClient() {
     override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
         if (url != null && view === owner.liveWebView) {
-            observer?.onEvent("started", view, url)
+            observer?.onEvent(NavigationEventKind.Started, view, url)
             bus.emit(EngineEvent.PageStarted(url))
         }
     }
 
     override fun onPageFinished(view: WebView, url: String?) {
         if (url != null && view === owner.liveWebView) {
-            observer?.onEvent("finished", view, url)
+            observer?.onEvent(NavigationEventKind.Finished, view, url)
             bus.emit(EngineEvent.PageFinished(url))
         }
+    }
+
+    override fun onPageCommitVisible(view: WebView, url: String?) {
+        if (view === owner.liveWebView) guard.commit(url)
     }
 
     /** FR-13 W1–2: mirror the back/forward list. The mirror is restore-only; the WebView list stays the truth. */
     override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
         if (view !== owner.liveWebView) return
-        observer?.onEvent("history", view, url)
+        observer?.onEvent(NavigationEventKind.History, view, url)
         val list = view.copyBackForwardList()
         val entries = (0 until list.size).map { index -> list.getItemAtIndex(index).url }
         tabManager.onHistoryChanged(entries, list.currentIndex)
@@ -60,7 +67,15 @@ internal class EngineWebViewClient(
      * blocked and never launched (W1.2 staging, Lead-approved; the §5.1 confirmation dialog comes in W1.3).
      */
     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-        if (view === owner.liveWebView) observer?.onEvent("request", view, request.url.toString(), request)
+        if (view === owner.liveWebView) observer?.onEvent(NavigationEventKind.Request, view, request.url.toString(), request)
+        if (view === owner.liveWebView && request.isForMainFrame) {
+            if (accessibilityEnabled()) guard.reset()
+            if (guard.cancelRequest(request.url.toString(), mainFrame = true, hasGesture = request.hasGesture())) {
+                observer?.onEvent(NavigationEventKind.Cancelled, view, null)
+                bus.emit(EngineEvent.BackLandingReturnCancelled)
+                return true
+            }
+        }
         if (PageNavigationPolicy.isWebScheme(request.url.scheme)) return false
         if (view === owner.liveWebView) bus.emit(EngineEvent.NonWebSchemeBlocked)
         return true
