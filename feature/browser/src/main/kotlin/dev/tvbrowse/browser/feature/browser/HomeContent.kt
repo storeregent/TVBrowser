@@ -41,11 +41,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.tv.material3.Text
 import dev.tvbrowse.browser.core.ui.TvSafeArea
-import dev.tvbrowse.browser.core.ui.tvFocus
 import dev.tvbrowse.browser.core.ui.theme.TvColors
 import dev.tvbrowse.browser.core.ui.theme.TvLayout
 import dev.tvbrowse.browser.core.ui.theme.TvMotion
 import dev.tvbrowse.browser.core.ui.theme.TvType
+import dev.tvbrowse.browser.core.ui.tvFocus
 import kotlinx.coroutines.delay
 import java.util.Date
 import dev.tvbrowse.browser.core.ui.R as UiR
