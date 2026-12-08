@@ -32,4 +32,33 @@ class ExternalNavigationPolicyTest {
         )
         inputs.forEach { assertNull(it, ExternalNavigationPolicy.sanitizedTarget(it)) }
     }
+
+    @Test
+    fun validatesIntentMetadataDelimitersAndSchemeSyntax() {
+        val rejected = listOf(
+            "intent://scan/#Intent;scheme=zxing;end#Intent;scheme=zxing;end",
+            "intent:#Intent;end",
+            "intent://scan/#Intent;scheme=1invalid;end",
+            "intent://scan/#Intent;scheme=zx_ing;end",
+            "intent://scan/#Intent;SEL;scheme=zxing;end",
+            "intent://scan/#Intent;scheme=;end",
+            "intent://scan/#Intent;scheme=zxing;scheme=zxing;end",
+            "INTENT://scan/#Intent;scheme=FiLe;end",
+            "intent://scan/#Intent;scheme=zxing;end\n",
+            "tel:",
+            "1scheme:thing",
+            "market://bad%zz",
+            "data:text/plain,secret",
+            "blob:https://example.com/id",
+            "about:blank",
+            "intent://scan/#intent;scheme=zxing;end",
+            "market://" + "a".repeat(8193),
+        )
+        rejected.forEach { assertNull(it, ExternalNavigationPolicy.sanitizedTarget(it)) }
+        val mixedCase = ExternalNavigationPolicy.sanitizedTarget("INTENT://scan/#Intent;scheme=ZXing;end")
+        assertEquals("ZXing://scan/", mixedCase)
+        assertEquals("example+app:abc", ExternalNavigationPolicy.sanitizedTarget("example+app:abc"))
+        val selector = "intent://host/path#Intent;scheme=custom;SEL;scheme=file;end"
+        assertEquals("custom://host/path", ExternalNavigationPolicy.sanitizedTarget(selector))
+    }
 }

@@ -143,7 +143,7 @@ class WebViewProcessOwner @Inject constructor(
             WebViewStatus.Missing -> EngineUnavailableReason.WebViewMissing
             is WebViewStatus.TooOld -> EngineUnavailableReason.WebViewTooOld
         }
-        val view = if (reason == null) factory.create(context, client) else null
+        val view = if (reason == null) factory.create(context, client) { it === liveWebView } else null
         if (view == null) {
             val unavailable = reason ?: EngineUnavailableReason.WebViewMissing
             logger.log(LogLevel.Warn, TAG, "No WebView: $unavailable")

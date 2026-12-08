@@ -89,6 +89,12 @@ jobs:
       - name: Publish the check and fail-first results
         run: config/ci/annotate_check_results.sh build/ci-logs/ciFast.log
 
+      - name: Publish core coverage detail
+        if: ${{ !cancelled() }}
+        run: |
+          report=core/engine/build/reports/jacoco/test/jacocoTestReport.xml
+          if [ -f "$report" ]; then python3 config/ci/coverage_details.py "$report"; fi
+
       - name: Annotate the ciFast failure
         if: failure()
         run: config/ci/annotate_gradle_log.sh build/ci-logs/ciFast.log ciFast
@@ -176,6 +182,57 @@ jobs:
             config/test-fixtures/probes/*/build/reports/
           if-no-files-found: warn
           retention-days: 14
+
+  # One-off W1.3a size evidence: both unsigned gmsRelease APKs, built from their exact commits.
+  apk-size:
+    name: W1.3a release APK size comparison
+    if: github.event_name == 'push' && github.ref == 'refs/heads/arena/c5da2d51-tvbrowser'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout PR head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.TVBROWSE_GIT_SHA }}
+          path: head-source
+          persist-credentials: false
+      - name: Checkout main baseline 75235e3
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 75235e31e228bca9d717dc78fae99693a6766e56
+          path: baseline-source
+          persist-credentials: false
+      - name: Validate Gradle wrappers
+        uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - name: Set up JDK 17 (Temurin)
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-provider: basic
+          validate-wrappers: false
+      - name: Build unsigned release APK at main baseline
+        working-directory: baseline-source
+        env:
+          TVBROWSE_GIT_SHA: 75235e31e228bca9d717dc78fae99693a6766e56
+        run: ./gradlew --console=plain :app:assembleGmsRelease
+      - name: Build unsigned release APK at PR head
+        working-directory: head-source
+        run: ./gradlew --console=plain :app:assembleGmsRelease
+      - name: Publish byte-exact APK sizes
+        run: |
+          set -eu
+          baseline=$(find baseline-source/app/build/outputs/apk/gms/release -name '*.apk' -type f)
+          head=$(find head-source/app/build/outputs/apk/gms/release -name '*.apk' -type f)
+          test -f "$baseline" && test -f "$head"
+          old=$(stat -c %s "$baseline")
+          new=$(stat -c %s "$head")
+          delta=$((new - old))
+          echo "::notice title=W1.3a gmsRelease APK size::main 75235e3: ${old} bytes; head ${TVBROWSE_GIT_SHA::7}: ${new} bytes; delta: ${delta} bytes (unsigned APKs)"
+          echo "gmsRelease unsigned: main 75235e3 ${old} bytes, head ${TVBROWSE_GIT_SHA::7} ${new} bytes, delta ${delta} bytes." >> "$GITHUB_STEP_SUMMARY"
 
   emulator:
     name: Emulator smoke (API ${{ matrix.api-level }})

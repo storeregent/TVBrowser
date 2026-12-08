@@ -6,14 +6,17 @@ import android.webkit.WebChromeClient
 import dev.tvbrowse.browser.core.engine.EngineEvent
 
 /** FR-48 staging: deny rather than grant; never retain a site's decision or request Android permissions. */
-internal class EngineWebChromeClient(private val bus: EngineEventBus) : WebChromeClient() {
+internal class EngineWebChromeClient(
+    private val bus: EngineEventBus,
+    private val isLive: () -> Boolean,
+) : WebChromeClient() {
     override fun onGeolocationPermissionsShowPrompt(origin: String?, callback: GeolocationPermissions.Callback?) {
         callback?.invoke(origin, false, false)
-        if (callback != null) bus.emit(EngineEvent.LocationUnsupported)
+        if (callback != null && isLive()) bus.emit(EngineEvent.LocationUnsupported(origin))
     }
 
     override fun onPermissionRequest(request: PermissionRequest?) {
         request?.deny()
-        if (request != null) bus.emit(EngineEvent.MediaPermissionUnsupported)
+        if (request != null && isLive()) bus.emit(EngineEvent.MediaPermissionUnsupported)
     }
 }

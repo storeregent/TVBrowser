@@ -61,6 +61,8 @@ data class UiState(
     /** The last page confirmed visible, retained when a redirect is blocked. */
     val committedUrl: String? = null,
     val message: UserMessage? = null,
+    /** Origins already told about location denial during the current main-frame page load. */
+    val locationNotifiedOrigins: Set<String?> = emptySet(),
     /** FR-43: the renderer crashed too often; the message stays until OK or Back dismisses it. */
     val recoveryLimitShown: Boolean = false,
     /** FR-56 blocks navigation and shows an informational dialog. */

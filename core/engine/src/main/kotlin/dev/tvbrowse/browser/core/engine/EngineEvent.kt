@@ -82,8 +82,8 @@ sealed interface EngineEvent {
     /** No activity resolved or the page requested a disallowed external target. */
     data object NoExternalApp : EngineEvent
 
-    /** The WebView asked for geolocation; the engine denied it. */
-    data object LocationUnsupported : EngineEvent
+    /** The WebView asked for geolocation; the engine denied it. Origin is used only for per-load deduplication. */
+    data class LocationUnsupported(val origin: String?) : EngineEvent
 
     /** The WebView asked for a protected media resource; the engine denied it. */
     data object MediaPermissionUnsupported : EngineEvent

@@ -133,6 +133,7 @@ object BrowserReducer {
             state.copy(
                 pageUrl = event.url,
                 navigationId = event.navigationId,
+                locationNotifiedOrigins = emptySet(),
                 message = pageMessageCleared(state.message),
                 pageError = null,
                 hudVisible = true,
@@ -185,12 +186,22 @@ object BrowserReducer {
         EngineEvent.NonWebSchemeBlocked -> state.copy(message = UserMessage.NonWebSchemeBlocked, loading = false)
         is EngineEvent.ExternalNavigationRequested -> state.copy(externalTarget = event.target, loading = false)
         EngineEvent.NoExternalApp -> state.copy(message = UserMessage.NoExternalApp, loading = false)
-        EngineEvent.LocationUnsupported -> state.copy(message = UserMessage.LocationUnsupported)
+        is EngineEvent.LocationUnsupported -> locationDenied(state, event.origin)
         EngineEvent.MediaPermissionUnsupported -> state.copy(message = UserMessage.MediaPermissionUnsupported)
         EngineEvent.BackLandingReturnCancelled -> state.copy(loading = false)
         EngineEvent.SslErrorCancelled -> state.copy(message = UserMessage.SslError, loading = false)
         else -> state
     }
+
+    private fun locationDenied(state: UiState, origin: String?): UiState =
+        if (state.screen != Screen.Page || origin in state.locationNotifiedOrigins) {
+            state
+        } else {
+            state.copy(
+                message = UserMessage.LocationUnsupported,
+                locationNotifiedOrigins = state.locationNotifiedOrigins + origin,
+            )
+        }
 
     @Suppress("ReturnCount")
     private fun networkError(state: UiState, event: EngineEvent.NavigationError): UiState {
