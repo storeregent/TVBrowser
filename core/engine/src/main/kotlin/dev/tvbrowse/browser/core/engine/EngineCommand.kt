@@ -3,7 +3,10 @@ package dev.tvbrowse.browser.core.engine
 /** Commands that features send to a [BrowserEngine]. */
 sealed interface EngineCommand {
     /** Load [url] in the active tab. */
-    data class LoadUrl(val url: String) : EngineCommand
+    data class LoadUrl(val url: String, val newRoot: Boolean = false) : EngineCommand
+
+    /** Stop the old page before showing Home. */
+    data object StopForHome : EngineCommand
 
     /** Go one entry back in the engine's own history (TECH_SPEC §3.5). */
     data object GoBack : EngineCommand

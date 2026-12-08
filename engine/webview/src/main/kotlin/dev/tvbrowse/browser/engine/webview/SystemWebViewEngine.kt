@@ -63,6 +63,8 @@ class SystemWebViewEngine @Inject constructor(
                 view.url?.let(client::beginNavigation)
                 view.goBack()
             }
+            // Stub for the case-3 fail-first assertions; wired after the red run.
+            EngineCommand.StopForHome -> Unit
             EngineCommand.UserInput -> guard.input()
             EngineCommand.Reload -> {
                 guard.command()

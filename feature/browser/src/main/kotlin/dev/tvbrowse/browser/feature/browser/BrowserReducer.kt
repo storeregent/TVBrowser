@@ -12,8 +12,10 @@ object BrowserReducer {
 
     fun reduce(state: UiState, intent: BrowserIntent): Reduction = when (intent) {
         BrowserIntent.Back -> back(state)
+        BrowserIntent.GoHome -> Reduction(state)
         is BrowserIntent.SubmitAddress -> submit(state, intent.decision)
         BrowserIntent.DismissRecoveryLimit -> Reduction(state.copy(recoveryLimitShown = false))
+        BrowserIntent.DismissSignIn -> Reduction(state)
         BrowserIntent.FocusHud -> Reduction(state.copy(hudVisible = true, hudFocused = true, hudMenuOpen = false))
         BrowserIntent.OpenHudMenu -> Reduction(state.copy(hudVisible = true, hudFocused = true, hudMenuOpen = true))
         BrowserIntent.HidePassiveHud -> Reduction(

@@ -8,5 +8,13 @@ object BuildVersion {
     /** Same length as the short SHA in the APK file names and the CI artifact names. */
     const val SHORT_SHA_LENGTH = 7
 
+    const val VERSION_CODE_OFFSET = 100_000
+
+    /** Stub for the B-7 fail-first tests. */
+    fun versionCode(runNumber: String?): Int {
+        require(runNumber == null || runNumber.isNotBlank())
+        return 1
+    }
+
     fun versionName(base: String, gitSha: String): String = "$base+${gitSha.take(SHORT_SHA_LENGTH)}"
 }

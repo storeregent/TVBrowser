@@ -52,6 +52,9 @@ sealed interface EngineEvent {
     /** The Back landing guard cancelled an attempted return; contains no URL. */
     data object BackLandingReturnCancelled : EngineEvent
 
+    /** A main-frame Google Accounts navigation was blocked by FR-56. */
+    data object SignInBlocked : EngineEvent
+
     /** A TLS certificate error; the load was cancelled, never proceeded (§5.1). */
     data object SslErrorCancelled : EngineEvent
 }

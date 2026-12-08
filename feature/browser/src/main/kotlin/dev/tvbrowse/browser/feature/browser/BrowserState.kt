@@ -43,6 +43,8 @@ data class UiState(
     val message: UserMessage? = null,
     /** FR-43: the renderer crashed too often; the message stays until OK or Back dismisses it. */
     val recoveryLimitShown: Boolean = false,
+    /** FR-56 blocks navigation and shows an informational dialog. */
+    val signInDialog: Boolean = false,
     /** The passive HUD does not take focus or consume Back. */
     val hudVisible: Boolean = false,
     val hudFocused: Boolean = false,
@@ -60,10 +62,14 @@ data class UiState(
 sealed interface BrowserIntent {
     data object Back : BrowserIntent
 
+    data object GoHome : BrowserIntent
+
     /** The address field was submitted; `UrlPolicy` already decided. */
     data class SubmitAddress(val decision: UrlDecision) : BrowserIntent
 
     data object DismissRecoveryLimit : BrowserIntent
+
+    data object DismissSignIn : BrowserIntent
 
     data object FocusHud : BrowserIntent
 
