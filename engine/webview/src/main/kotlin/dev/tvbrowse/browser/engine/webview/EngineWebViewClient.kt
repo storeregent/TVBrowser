@@ -44,7 +44,10 @@ internal class EngineWebViewClient(
     }
 
     override fun onPageCommitVisible(view: WebView, url: String?) {
-        if (view === owner.liveWebView) guard.commit(url)
+        if (view === owner.liveWebView) {
+            guard.commit(url)
+            if (url != null) bus.emit(EngineEvent.PageVisualCommit(url))
+        }
     }
 
     /** FR-13 W1–2: mirror the back/forward list. The mirror is restore-only; the WebView list stays the truth. */

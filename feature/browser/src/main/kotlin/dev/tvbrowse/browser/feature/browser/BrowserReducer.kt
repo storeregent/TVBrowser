@@ -13,6 +13,11 @@ object BrowserReducer {
         BrowserIntent.Back -> back(state)
         is BrowserIntent.SubmitAddress -> submit(state, intent.decision)
         BrowserIntent.DismissRecoveryLimit -> Reduction(state.copy(recoveryLimitShown = false))
+        BrowserIntent.FocusHud -> Reduction(state.copy(hudVisible = true, hudFocused = true, hudMenuOpen = false))
+        BrowserIntent.OpenHudMenu -> Reduction(state.copy(hudVisible = true, hudFocused = true, hudMenuOpen = true))
+        BrowserIntent.HidePassiveHud -> Reduction(
+            if (state.hudFocused || state.loading) state else state.copy(hudVisible = false),
+        )
         is BrowserIntent.Engine -> Reduction(onEngineEvent(state, intent.event))
     }
 
@@ -28,21 +33,31 @@ object BrowserReducer {
 
     private fun back(state: UiState): Reduction = when {
         state.recoveryLimitShown -> Reduction(state.copy(recoveryLimitShown = false))
-        state.screen == Screen.Page && state.canGoBack -> Reduction(state, EngineCommand.GoBack)
-        state.screen == Screen.Page -> Reduction(state.copy(screen = Screen.Home, message = null))
+        state.hudMenuOpen -> Reduction(state.copy(hudMenuOpen = false))
+        state.hudFocused -> Reduction(state.copy(hudFocused = false, hudVisible = false))
+        state.screen == Screen.Page && state.canGoBack -> Reduction(state.copy(hudVisible = true), EngineCommand.GoBack)
+        state.screen == Screen.Page -> Reduction(
+            state.copy(screen = Screen.Home, message = null, hudVisible = false, loading = false),
+        )
         else -> Reduction(state)
     }
 
     private fun submit(state: UiState, decision: UrlDecision): Reduction = when (decision) {
         is UrlDecision.Allowed -> Reduction(
-            state.copy(screen = Screen.Page, pageUrl = decision.url, message = null),
+            state.copy(screen = Screen.Page, pageUrl = decision.url, message = null, hudVisible = true, loading = true),
             EngineCommand.LoadUrl(decision.url),
         )
         is UrlDecision.Refused -> Reduction(state.copy(message = UserMessage.Refused(decision.reason)))
     }
 
     private fun onEngineEvent(state: UiState, event: EngineEvent): UiState = when (event) {
-        is EngineEvent.PageStarted -> state.copy(pageUrl = event.url, message = pageMessageCleared(state.message))
+        is EngineEvent.PageStarted -> state.copy(
+            pageUrl = event.url,
+            message = pageMessageCleared(state.message),
+            hudVisible = true,
+            loading = true,
+        )
+        is EngineEvent.PageVisualCommit -> if (event.url == state.pageUrl) state.copy(loading = false) else state
         is EngineEvent.PageFinished -> state.copy(pageUrl = event.url)
         is EngineEvent.HistoryChanged -> state.copy(
             canGoBack = event.canGoBack,

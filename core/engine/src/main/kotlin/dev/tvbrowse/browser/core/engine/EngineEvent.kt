@@ -11,6 +11,9 @@ sealed interface EngineEvent {
     /** A page load for [url] started. */
     data class PageStarted(val url: String) : EngineEvent
 
+    /** The new main-frame page has its first committed visual; it can replace the loading panel. */
+    data class PageVisualCommit(val url: String) : EngineEvent
+
     /** The page load for [url] finished. */
     data class PageFinished(val url: String) : EngineEvent
 

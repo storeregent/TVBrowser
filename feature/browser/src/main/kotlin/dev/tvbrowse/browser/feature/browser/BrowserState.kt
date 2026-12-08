@@ -43,6 +43,12 @@ data class UiState(
     val message: UserMessage? = null,
     /** FR-43: the renderer crashed too often; the message stays until OK or Back dismisses it. */
     val recoveryLimitShown: Boolean = false,
+    /** The passive HUD does not take focus or consume Back. */
+    val hudVisible: Boolean = false,
+    val hudFocused: Boolean = false,
+    val hudMenuOpen: Boolean = false,
+    /** A new page is hidden until the engine reports its first visual commit. */
+    val loading: Boolean = false,
 ) {
     /** The "Not secure" label on `http://` pages (the real security chip comes with the HUD in W1.3). */
     val notSecure: Boolean get() = screen == Screen.Page && pageUrl?.startsWith("http://", ignoreCase = true) == true
@@ -56,6 +62,12 @@ sealed interface BrowserIntent {
     data class SubmitAddress(val decision: UrlDecision) : BrowserIntent
 
     data object DismissRecoveryLimit : BrowserIntent
+
+    data object FocusHud : BrowserIntent
+
+    data object OpenHudMenu : BrowserIntent
+
+    data object HidePassiveHud : BrowserIntent
 
     data class Engine(val event: EngineEvent) : BrowserIntent
 }

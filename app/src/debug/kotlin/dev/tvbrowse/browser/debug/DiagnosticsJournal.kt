@@ -38,6 +38,7 @@ internal class DiagnosticsJournal(private val directory: File) {
         val fields: Map<String, Any?> = when (event) {
             is EngineEvent.PageStarted -> mapOf("url" to event.url)
             is EngineEvent.PageFinished -> mapOf("url" to event.url)
+            is EngineEvent.PageVisualCommit -> mapOf("url" to event.url)
             is EngineEvent.HistoryChanged -> mapOf(
                 "can_go_back" to event.canGoBack,
                 "url" to event.currentUrl,
