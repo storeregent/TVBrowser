@@ -131,12 +131,12 @@ class BrowserReducerTest {
 
         assertEquals(UserMessage.NonWebSchemeBlocked, blocked.message)
         assertEquals(UserMessage.SslError, sslError.message)
-        assertNull(blocked.after(engine(EngineEvent.PageStarted("https://a.example/next"))).message)
+        assertNull(blocked.after(engine(EngineEvent.PageStarted("https://a.example/next", 0))).message)
     }
 
     @Test
     fun notSecureOnlyOnHttpPages() {
-        val http = home.after(open("http://plain.example/"), engine(EngineEvent.PageFinished("http://plain.example/")))
+        val http = home.after(open("http://plain.example/"), engine(EngineEvent.PageFinished("http://plain.example/", 0)))
         val https = home.after(open("https://a.example/"))
 
         assertTrue(http.notSecure)

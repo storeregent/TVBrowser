@@ -80,6 +80,11 @@ class WebViewProcessOwner @Inject constructor(
     /** The view that `AndroidView` shows: the container of the live WebView (P-4). */
     fun surfaceContainer(): View = host.container()
 
+    /**
+     * Remounting a page after Home resumes the instance paused by StopForHome/onSurfaceHidden.
+     * Same-activity timer/media resumption is NOT TESTED until the new Home-return instrumentation runs;
+     * T-5 proves the separate background/relaunch timer path only.
+     */
     fun onSurfaceShown() {
         surfaceShown = true
         host.webView?.let { view ->

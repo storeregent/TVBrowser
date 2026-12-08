@@ -73,7 +73,6 @@ internal class EngineWebViewClient(
     override fun onPageCommitVisible(view: WebView, url: String?) {
         if (view === owner.liveWebView) {
             guard.commit(url)
-            if (pendingRoot && rootStarted && url != null) clearRootHistory(view, url)
             if (url != null) bus.emit(EngineEvent.PageVisualCommit(url, navigationId))
         }
     }
@@ -97,6 +96,9 @@ internal class EngineWebViewClient(
     override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
         if (view !== owner.liveWebView) return
         observer?.onEvent(NavigationEventKind.History, view, url)
+        // The first root history update is its commit, before first paint and subsequent SPA pushState calls.
+        // The unchanged I-1 pushState fixture and T-12 must verify this callback ordering on each WebView.
+        if (pendingRoot && rootStarted && url != null) clearRootHistory(view, url)
         val list = view.copyBackForwardList()
         val entries = (0 until list.size).map { index -> list.getItemAtIndex(index).url }
         tabManager.onHistoryChanged(entries, list.currentIndex)

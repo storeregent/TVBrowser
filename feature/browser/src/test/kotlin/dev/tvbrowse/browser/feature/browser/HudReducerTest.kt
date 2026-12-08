@@ -36,7 +36,7 @@ class HudReducerTest {
     @Test
     fun visibleCommitFinishesLoadingAndIdleHideOnlyAffectsPassiveHud() {
         val loading = home.copy(screen = Screen.Page, pageUrl = url, loading = true, hudVisible = true)
-        val visible = BrowserReducer.reduce(loading, BrowserIntent.Engine(EngineEvent.PageVisualCommit(url))).state
+        val visible = BrowserReducer.reduce(loading, BrowserIntent.Engine(EngineEvent.PageVisualCommit(url, 0))).state
         assertFalse(visible.loading)
         assertTrue(visible.hudVisible)
         val hidden = BrowserReducer.reduce(visible, BrowserIntent.HidePassiveHud).state

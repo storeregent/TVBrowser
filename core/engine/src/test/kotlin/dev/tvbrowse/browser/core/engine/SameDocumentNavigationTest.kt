@@ -14,5 +14,8 @@ class SameDocumentNavigationTest {
         assertFalse(isSameDocumentNavigation("https://example.com/a#one", "https://example.com/b#two"))
         assertFalse(isSameDocumentNavigation("https://example.com/a#one", "https://example.com/a?q=2#two"))
         assertFalse(isSameDocumentNavigation(null, "https://example.com/a#one"))
+        assertTrue(isSameDocumentNavigation("HTTPS://Example.COM", "https://example.com/#part"))
+        assertFalse(isSameDocumentNavigation("https://example.com/a/#one", "https://example.com/a#two"))
+        assertFalse(isSameDocumentNavigation("invalid#one", "invalid#two"))
     }
 }

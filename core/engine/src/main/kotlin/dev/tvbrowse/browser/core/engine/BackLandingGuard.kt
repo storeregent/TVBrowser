@@ -41,7 +41,7 @@ class BackLandingGuard {
     var onTransition: ((GuardTransition) -> Unit)? = null
 
     fun arm(url: String?, imeVisible: Boolean = false, touchExploration: Boolean = false) {
-        val normalizedUrl = normalized(url)
+        val normalizedUrl = normalizeWebUrl(url)
         val reason = when {
             imeVisible -> GuardReason.Ime
             !isBackLandingGuardAllowed(touchExploration) -> GuardReason.TouchExploration
@@ -66,7 +66,7 @@ class BackLandingGuard {
     }
 
     fun commit(url: String?) {
-        val target = normalized(url) ?: return reset(GuardReason.CommitElsewhere)
+        val target = normalizeWebUrl(url) ?: return reset(GuardReason.CommitElsewhere)
         if (left == null) return
         val currentLanding = landing
         if (currentLanding == null) {
@@ -77,26 +77,27 @@ class BackLandingGuard {
     }
 
     fun cancelRequest(url: String?, mainFrame: Boolean, hasGesture: Boolean): Boolean =
-        left != null && mainFrame && !hasGesture && normalized(url) == left
+        left != null && mainFrame && !hasGesture && normalizeWebUrl(url) == left
 
-    private fun normalized(value: String?): String? {
-        val uri = value?.let(::parseUri)
-        val scheme = uri?.scheme?.lowercase(Locale.ROOT)
-        val host = uri?.host?.lowercase(Locale.ROOT)
-        return if (uri == null || scheme !in setOf("http", "https") || host == null) {
-            null
-        } else {
-            val port = if (uri.port >= 0) ":${uri.port}" else ""
-            val user = uri.rawUserInfo?.let { "$it@" }.orEmpty()
-            val path = uri.rawPath.orEmpty().ifEmpty { "/" }
-            val query = uri.rawQuery?.let { "?$it" }.orEmpty()
-            "$scheme://$user$host$port$path$query"
-        }
-    }
+}
 
-    private fun parseUri(value: String): URI? = try {
-        URI(value)
-    } catch (_: java.net.URISyntaxException) {
+internal fun normalizeWebUrl(value: String?): String? {
+    val uri = value?.let(::parseUri)
+    val scheme = uri?.scheme?.lowercase(Locale.ROOT)
+    val host = uri?.host?.lowercase(Locale.ROOT)
+    return if (uri == null || scheme !in setOf("http", "https") || host == null) {
         null
+    } else {
+        val port = if (uri.port >= 0) ":${uri.port}" else ""
+        val user = uri.rawUserInfo?.let { "$it@" }.orEmpty()
+        val path = uri.rawPath.orEmpty().ifEmpty { "/" }
+        val query = uri.rawQuery?.let { "?$it" }.orEmpty()
+        "$scheme://$user$host$port$path$query"
     }
+}
+
+private fun parseUri(value: String): URI? = try {
+    URI(value)
+} catch (_: java.net.URISyntaxException) {
+    null
 }

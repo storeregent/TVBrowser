@@ -1,10 +1,12 @@
 package dev.tvbrowse.browser.engine
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.tvbrowse.browser.MainActivity
@@ -109,7 +111,7 @@ class ShellNavigationTest {
             openDeepPage()
             robot.shell("input keyevent --longpress DPAD_CENTER")
             robot.waitUntilFocused(BrowserTestTags.HUD_HOME)
-            robot.pressKey("BACK")
+            compose.onNodeWithTag(BrowserTestTags.HUD_BACK).performSemanticsAction(SemanticsActions.RequestFocus)
             robot.waitUntilFocused(BrowserTestTags.HUD_BACK)
             robot.pressKey("DPAD_CENTER")
             robot.waitForPageText(PAGE_A_TEXT)

@@ -23,6 +23,7 @@ import dev.tvbrowse.browser.feature.browser.BrowserIntent
 import dev.tvbrowse.browser.feature.browser.BrowserScreen
 import dev.tvbrowse.browser.feature.browser.BrowserViewModel
 import dev.tvbrowse.browser.feature.browser.InputController
+import dev.tvbrowse.browser.feature.browser.Screen
 import java.util.Optional
 import javax.inject.Inject
 
@@ -61,7 +62,9 @@ class MainActivity : ComponentActivity() {
         processOwner.attachHost(this, lifecycle)
         val overlay = diagnostics.orElse(null)
         window.callback = ObservingWindowCallback(window.callback, inputController) {
-            engineSurface.hasPageFocus() && !viewModel.state.value.hudFocused && !viewModel.state.value.signInDialog &&
+            val state = viewModel.state.value
+            state.screen == Screen.Page && !state.signInDialog && !state.recoveryLimitShown &&
+                (engineSurface.hasPageFocus() || state.hudFocused) &&
                 ViewCompat.getRootWindowInsets(window.decorView)?.isVisible(WindowInsetsCompat.Type.ime()) != true
         }
         ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { _, insets ->

@@ -32,7 +32,9 @@ object BrowserReducer {
         BrowserIntent.DismissRecoveryLimit -> Reduction(state.copy(recoveryLimitShown = false))
         BrowserIntent.DismissSignIn -> Reduction(state.copy(signInDialog = false))
         BrowserIntent.FocusHud -> Reduction(state.copy(hudVisible = true, hudFocused = true, hudMenuOpen = false))
-        BrowserIntent.OpenHudMenu -> Reduction(state.copy(hudVisible = true, hudFocused = true, hudMenuOpen = true))
+        BrowserIntent.OpenHudMenu -> if (state.hudMenuOpen) closeMenu(state) else {
+            Reduction(state.copy(hudVisible = true, hudFocused = true, hudMenuOpen = true))
+        }
         BrowserIntent.HidePassiveHud -> Reduction(
             if (state.hudFocused || state.loading) state else state.copy(hudVisible = false),
         )
@@ -54,11 +56,15 @@ object BrowserReducer {
     private fun back(state: UiState): Reduction = when {
         state.recoveryLimitShown -> Reduction(state.copy(recoveryLimitShown = false))
         state.signInDialog -> Reduction(state.copy(signInDialog = false))
-        state.hudMenuOpen -> Reduction(state.copy(hudMenuOpen = false))
+        state.hudMenuOpen -> closeMenu(state)
         state.hudFocused -> Reduction(state.copy(hudFocused = false, hudVisible = false))
         state.screen == Screen.Page -> navigateBack(state)
         else -> Reduction(state)
     }
+
+    private fun closeMenu(state: UiState): Reduction = Reduction(
+        state.copy(hudMenuOpen = false, hudFocused = false, hudVisible = false),
+    )
 
     private fun navigateBack(state: UiState): Reduction = when {
         state.screen != Screen.Page -> Reduction(state)

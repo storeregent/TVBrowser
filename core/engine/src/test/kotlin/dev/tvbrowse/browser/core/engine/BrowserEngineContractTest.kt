@@ -34,8 +34,8 @@ class BrowserEngineContractTest {
         yield()
 
         val sent = listOf(
-            EngineEvent.PageStarted("https://example.com/"),
-            EngineEvent.PageFinished("https://example.com/"),
+            EngineEvent.PageStarted("https://example.com/", 0),
+            EngineEvent.PageFinished("https://example.com/", 0),
             EngineEvent.HistoryChanged(canGoBack = true, currentUrl = "https://example.com/"),
             EngineEvent.RendererRecovered(count = 1, reloading = true),
             EngineEvent.RecoveryLimitReached,

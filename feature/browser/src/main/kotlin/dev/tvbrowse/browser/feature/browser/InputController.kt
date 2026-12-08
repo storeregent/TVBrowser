@@ -28,24 +28,25 @@ class InputController(
     private var menuCaptured = false
 
     /**
-     * Defer page OK until key-up or the system deadline. Replay copies the original native DOWN and UP unchanged,
-     * including device ID, source, scan code, meta state and timing. Browser chrome and the IME bypass this path.
+     * Defer OK on the page or HUD until key-up or the system deadline. A short press replays the original
+     * native DOWN/UP pair to the original dispatcher; a long press never reaches the focused button or page.
+     * The IME and modal dialogs bypass this path. Copies preserve device, source, scan code and timing.
      */
-    fun handlePageKey(event: KeyEvent, pageFocused: () -> Boolean, replay: (KeyEvent) -> Unit): Boolean = when {
-        event.keyCode == KeyEvent.KEYCODE_MENU -> handleMenuKey(event, pageFocused())
+    fun handlePageKey(event: KeyEvent, captureAllowed: () -> Boolean, replay: (KeyEvent) -> Unit): Boolean = when {
+        event.keyCode == KeyEvent.KEYCODE_MENU -> handleMenuKey(event, captureAllowed())
         event.keyCode != KeyEvent.KEYCODE_DPAD_CENTER -> false
-        event.action == KeyEvent.ACTION_DOWN && initialDown == null && pageFocused() -> {
+        event.action == KeyEvent.ACTION_DOWN && initialDown == null && captureAllowed() -> {
             initialDown = KeyEvent(event)
             okPress.down(SystemClock.uptimeMillis())
-            scheduleDeadline(pageFocused)
+            scheduleDeadline(captureAllowed)
             true
         }
         initialDown == null -> false
-        else -> handlePendingOk(event, pageFocused, replay)
+        else -> handlePendingOk(event, captureAllowed, replay)
     }
 
-    private fun handleMenuKey(event: KeyEvent, pageFocused: Boolean): Boolean = when {
-        event.action == KeyEvent.ACTION_DOWN && pageFocused -> {
+    private fun handleMenuKey(event: KeyEvent, captureAllowed: Boolean): Boolean = when {
+        event.action == KeyEvent.ACTION_DOWN && captureAllowed -> {
             if (!menuCaptured && event.repeatCount == 0) onMenu()
             menuCaptured = true
             true
@@ -57,26 +58,26 @@ class InputController(
         else -> false
     }
 
-    private fun handlePendingOk(event: KeyEvent, pageFocused: () -> Boolean, replay: (KeyEvent) -> Unit): Boolean =
+    private fun handlePendingOk(event: KeyEvent, captureAllowed: () -> Boolean, replay: (KeyEvent) -> Unit): Boolean =
         when (event.action) {
             KeyEvent.ACTION_DOWN -> {
                 // A fresh down with a new downTime means the preceding up was lost.
                 if (event.repeatCount == 0 && event.downTime != initialDown?.downTime) {
                     clearPress()
-                    handlePageKey(event, pageFocused, replay)
+                    handlePageKey(event, captureAllowed, replay)
                 } else {
                     okPress.down(SystemClock.uptimeMillis())
                     true
                 }
             }
-            KeyEvent.ACTION_UP -> finishOk(event, pageFocused, replay)
+            KeyEvent.ACTION_UP -> finishOk(event, captureAllowed, replay)
             else -> false
         }
 
-    private fun finishOk(event: KeyEvent, pageFocused: () -> Boolean, replay: (KeyEvent) -> Unit): Boolean {
+    private fun finishOk(event: KeyEvent, captureAllowed: () -> Boolean, replay: (KeyEvent) -> Unit): Boolean {
         val result = okPress.up(SystemClock.uptimeMillis())
-        if (result == OkPressResult.OpenMenu && pageFocused()) onMenu()
-        if (result == OkPressResult.Replay && pageFocused()) {
+        if (result == OkPressResult.OpenMenu && captureAllowed()) onMenu()
+        if (result == OkPressResult.Replay && captureAllowed()) {
             initialDown?.let(replay)
             replay(KeyEvent(event))
         }
@@ -84,9 +85,9 @@ class InputController(
         return true
     }
 
-    private fun scheduleDeadline(pageFocused: () -> Boolean) {
+    private fun scheduleDeadline(captureAllowed: () -> Boolean) {
         val action = Runnable {
-            if (pageFocused() && okPress.timeout(SystemClock.uptimeMillis()) == OkPressResult.OpenMenu) onMenu()
+            if (captureAllowed() && okPress.timeout(SystemClock.uptimeMillis()) == OkPressResult.OpenMenu) onMenu()
         }
         deadline = action
         handler.postDelayed(action, longPressMillis)
