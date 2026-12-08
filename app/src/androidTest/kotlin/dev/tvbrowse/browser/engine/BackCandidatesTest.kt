@@ -43,10 +43,23 @@ class BackCandidatesTest {
         try {
             robot.typeAddress(robot.pageUrl("i1-push.html"))
             robot.waitForPageText("Timer history entry added")
-            check(robot.historySnapshot()?.historySize?.let { it >= 3 } == true) {
-                "pushState fixture did not add both entries"
+            val history = checkNotNull(robot.historySnapshot()) { "no history snapshot" }
+            val expectedRoot = robot.pageUrl("i1-push.html")
+            val entries = history.entryUrls
+            val paths = entries.joinToString { entry ->
+                val uri = entry.toUri()
+                "${uri.path}${uri.query?.let { "?$it" }.orEmpty()}"
             }
-            walkBack()
+            reportObservation("pushStateHistory", "size=${history.historySize}, index=${history.currentIndex}, $paths")
+            check(entries.isNotEmpty() && entries.first().substringBefore('?').substringBefore('#') == expectedRoot) {
+                "first history entry is not the root document: $entries"
+            }
+            check(entries.any { it.toUri().getQueryParameter("step") == "timer" }) {
+                "timer history entry is missing: $entries"
+            }
+            val walk = walkBack()
+            check(walk.startsWith("reached Home after 1 Back presses")) { walk }
+            "$walk; root=${entries.first().toUri().path}, timer=present, historySize=${history.historySize}"
         } finally {
             reportTrace("pushStateSignals")
         }
@@ -244,8 +257,11 @@ class BackCandidatesTest {
     }
 
     private fun reportTrace(name: String) {
-        val trace = robot.describeNavigationTrace().ifEmpty { "no callbacks observed" }
-        val status = Bundle().apply { putString("i1_result", "$name: $trace") }
+        reportObservation(name, robot.describeNavigationTrace().ifEmpty { "no callbacks observed" })
+    }
+
+    private fun reportObservation(name: String, value: String) {
+        val status = Bundle().apply { putString("i1_result", "$name: $value") }
         InstrumentationRegistry.getInstrumentation().sendStatus(0, status)
     }
 

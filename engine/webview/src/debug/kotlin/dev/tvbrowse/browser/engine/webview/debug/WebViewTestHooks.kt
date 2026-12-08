@@ -43,6 +43,7 @@ data class TestHistorySnapshot(
     val historySize: Int,
     val canGoBack: Boolean,
     val progress: Int,
+    val entryUrls: List<String>,
 )
 
 /** Synthetic callback probe results; real requests are covered separately by LocationRequestTest. */
@@ -87,7 +88,8 @@ class WebViewTestHooks @Inject constructor(
     /** Main-thread snapshot of a pending load and its back-forward list (I-1). */
     fun historySnapshot(): TestHistorySnapshot? = owner.liveWebView?.let { view ->
         val history = view.copyBackForwardList()
-        TestHistorySnapshot(view.url, history.currentIndex, history.size, view.canGoBack(), view.progress)
+        val entries = (0 until history.size).map { index -> history.getItemAtIndex(index).url }
+        TestHistorySnapshot(view.url, history.currentIndex, history.size, view.canGoBack(), view.progress, entries)
     }
 
     /** Runs [script] in the live page; [onResult] gets the JSON result, or null without a live WebView. */

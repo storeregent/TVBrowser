@@ -15,10 +15,10 @@ import dev.tvbrowse.browser.core.engine.CertificateFailure
 import dev.tvbrowse.browser.core.engine.EngineEvent
 import dev.tvbrowse.browser.core.engine.ExternalNavigationPolicy
 import dev.tvbrowse.browser.core.engine.GuardReason
-import dev.tvbrowse.browser.core.engine.NetworkFailure
 import dev.tvbrowse.browser.core.engine.PageNavigationPolicy
 import dev.tvbrowse.browser.core.engine.SignInPolicy
 import dev.tvbrowse.browser.core.engine.TabManager
+import dev.tvbrowse.browser.core.engine.WebViewNetworkFailure
 import dev.tvbrowse.browser.core.engine.isBackLandingGuardAllowed
 
 /**
@@ -170,9 +170,9 @@ internal class EngineWebViewClient(
         if (view === owner.liveWebView && request.isForMainFrame) {
             cancelRoot()
             val url = request.url.toString()
-            val failure = failureFor(error.errorCode)
-            observer?.onEvent(NavigationEventKind.Error, view, url, request)
-            if (failure != null) failedUrl = url
+            val failure = WebViewNetworkFailure.classify(error.errorCode, networkAvailable())
+            observer?.onEvent(NavigationEventKind.Error, view, url, request, errorCode = error.errorCode)
+            failedUrl = url
             bus.emit(EngineEvent.NavigationError(navigationId, failure, url))
         }
     }
@@ -188,18 +188,6 @@ internal class EngineWebViewClient(
             val host = error.url?.toUri()?.host.orEmpty()
             bus.emit(EngineEvent.SslFailure(navigationId, host, certificateFailure(error.primaryError)))
         }
-    }
-
-    private fun failureFor(code: Int): NetworkFailure? = when {
-        code !in NETWORK_ERRORS -> null
-        !networkAvailable() -> NetworkFailure.NoConnection
-        code == ERROR_HOST_LOOKUP -> NetworkFailure.Dns
-        code == ERROR_TIMEOUT -> NetworkFailure.Timeout
-        else -> NetworkFailure.Connection
-    }
-
-    private companion object {
-        val NETWORK_ERRORS = setOf(ERROR_HOST_LOOKUP, ERROR_TIMEOUT, ERROR_CONNECT, ERROR_IO)
     }
 
     private fun certificateFailure(code: Int): CertificateFailure = when (code) {

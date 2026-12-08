@@ -3,6 +3,7 @@ package dev.tvbrowse.browser.feature.browser
 import dev.tvbrowse.browser.core.engine.EngineCommand
 import dev.tvbrowse.browser.core.engine.EngineEvent
 import dev.tvbrowse.browser.core.engine.EngineUnavailableReason
+import dev.tvbrowse.browser.core.engine.NetworkFailure
 import dev.tvbrowse.browser.core.engine.SignInPolicy
 import dev.tvbrowse.browser.core.engine.UrlDecision
 import dev.tvbrowse.browser.core.engine.isSameDocumentNavigation
@@ -214,7 +215,7 @@ object BrowserReducer {
     private fun networkError(state: UiState, event: EngineEvent.NavigationError): UiState {
         if (state.screen != Screen.Page || event.navigationId != state.navigationId) return state
         if (state.pageError is PageError.Ssl) return state
-        val failure = event.failure ?: return finishNavigation(state, event.navigationId)
+        val failure = event.failure ?: NetworkFailure.Connection
         val url = event.url ?: state.pageUrl ?: return state.copy(loading = false)
         return state.copy(
             loading = false,

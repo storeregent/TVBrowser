@@ -28,6 +28,13 @@ class PageErrorTest {
     }
 
     @Test
+    fun unknownNetworkErrorUsesGenericPanelAndRetry() {
+        val failure = BrowserReducer.reduce(loading, BrowserIntent.Engine(EngineEvent.NavigationError(7, null, url)))
+        assertEquals(PageError.Network(NetworkFailure.Connection, url), failure.state.pageError)
+        assertEquals(EngineCommand.LoadUrl(url), BrowserReducer.reduce(failure.state, BrowserIntent.RetryError).command)
+    }
+
+    @Test
     fun staleErrorsCannotReplaceCurrentPage() {
         val error = BrowserIntent.Engine(EngineEvent.NavigationError(6, NetworkFailure.Dns))
         val result = BrowserReducer.reduce(loading, error)

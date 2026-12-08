@@ -41,7 +41,7 @@ class ErrorPanelTest {
 
     @Test
     fun t15RefusedPortShowsRetryAndRetries() {
-        assertErrorAndRetry("refused", "http://10.0.2.2:1/", "Unable to connect")
+        assertErrorAndRetry("refused", "http://10.0.2.2:59999/", "Unable to connect")
     }
 
     private fun assertErrorAndRetry(case: String, url: String, title: String) {

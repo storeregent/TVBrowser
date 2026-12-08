@@ -90,7 +90,12 @@ def main(args: list[str]) -> int:
     if args[:1] == ["reverse"] and os.environ.get("FAKE_ADB_REVERSE_FAIL", "0") == "1":
         print("reverse forwarding unavailable", file=sys.stderr)
         return 1
-    if args[:1] in (["install"], ["uninstall"]):
+    if args[:1] == ["install"] and "75235e3-baseline.apk" in joined:
+        if os.environ.get("FAKE_ADB_BASELINE_INSTALL_FAIL", "0") == "1":
+            print("Failure [INSTALL_FAILED]", file=sys.stderr)
+            return 1
+        print("Success")
+    elif args[:1] in (["install"], ["uninstall"]):
         print("Success")
     elif args[:2] == ["logcat", "-d"]:
         sys.stdout.write(Path(os.environ["FAKE_ADB_LOGCAT"]).read_text())
@@ -133,11 +138,21 @@ def main(args: list[str]) -> int:
             sys.stdout.write(dump.read_text())
     elif "dumpsys package" in joined:
         version_code = os.environ.get("FAKE_ADB_VERSION_CODE", "1")
-        print(f"    versionCode={version_code} minSdk=26 targetSdk=36\n    versionName={os.environ['FAKE_ADB_VERSION_NAME']}")
+        version = os.environ['FAKE_ADB_VERSION_NAME']
+        if "dev.tvbrowse.browser.baseline" in joined:
+            version = os.environ.get("FAKE_ADB_BASELINE_VERSION_NAME", version.rsplit("+", 1)[0] + "+75235e3")
+        print(f"    versionCode={version_code} minSdk=26 targetSdk=36\n    versionName={version}")
     elif "am start -S -W" in joined:
-        resumed.write_text(APP)
-        duration = os.environ.get("FAKE_ADB_COLD_START_MS", "500")
-        print(f"Status: ok\nLaunchState: COLD\nActivity: {APP}\nTotalTime: {duration}\nWaitTime: 820\nComplete")
+        baseline = "dev.tvbrowse.browser.baseline/" in joined
+        component = "dev.tvbrowse.browser.baseline/dev.tvbrowse.browser.MainActivity" if baseline else APP
+        resumed.write_text(component)
+        env_name = "FAKE_ADB_BASELINE_COLD_START_MS" if baseline else "FAKE_ADB_COLD_START_MS"
+        duration = os.environ.get(env_name, "500")
+        series = os.environ.get(env_name + "_SERIES", "")
+        if series:
+            values = series.split(",")
+            duration = values[(_counter("cold-main" if baseline else "cold-head") - 1) % len(values)]
+        print(f"Status: ok\nLaunchState: COLD\nActivity: {component}\nTotalTime: {duration}\nWaitTime: 820\nComplete")
     elif "dumpsys activity activities" in joined:
         current = resumed.read_text() if resumed.exists() else LAUNCHER
         print(f"  mResumedActivity: ActivityRecord{{1a2b u0 {current} t5}}")

@@ -26,6 +26,7 @@ class NavigationTrace @Inject constructor() : NavigationObserver {
         url: String?,
         request: WebResourceRequest?,
         accessibility: AccessibilityState?,
+        errorCode: Int?,
     ) {
         val history = view.copyBackForwardList()
         add(
@@ -38,6 +39,7 @@ class NavigationTrace @Inject constructor() : NavigationObserver {
                 hasGesture = request?.hasGesture(),
                 isRedirect = request?.isRedirect,
                 accessibility = accessibility,
+                errorCode = errorCode,
             ),
         )
     }
@@ -76,6 +78,7 @@ data class NavigationTraceEvent(
     val isRedirect: Boolean?,
     val reason: GuardReason? = null,
     val accessibility: AccessibilityState? = null,
+    val errorCode: Int? = null,
 )
 
 @Module

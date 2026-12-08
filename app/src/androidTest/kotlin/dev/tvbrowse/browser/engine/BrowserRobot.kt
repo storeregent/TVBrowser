@@ -177,7 +177,7 @@ internal class BrowserRobot(private val compose: ComposeTestRule) {
         }.orEmpty()
         "${event.kind}:${uri?.path ?: "?"}$query[${event.index + 1}/${event.size}," +
             "main=${event.isMainFrame},gesture=${event.hasGesture},redirect=${event.isRedirect}," +
-            "reason=${event.reason}$accessibility]"
+            "reason=${event.reason},errorCode=${event.errorCode}$accessibility]"
     }
 
     fun liveWebViewId(): Int? {

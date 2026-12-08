@@ -36,6 +36,7 @@ interface NavigationObserver {
         url: String?,
         request: WebResourceRequest? = null,
         accessibility: AccessibilityState? = null,
+        errorCode: Int? = null,
     )
 
     fun onGuardTransition(transition: GuardTransition)

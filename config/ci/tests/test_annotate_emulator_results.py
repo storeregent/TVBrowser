@@ -178,11 +178,13 @@ class AnnotateEmulatorResultsTest(unittest.TestCase):
         trace = "; ".join(f"History-{i}-" + "x" * 100 for i in range(50))
         (self.out / "instrumentation.txt").write_text(
             f"INSTRUMENTATION_STATUS: i1_result=pushStateSignals: {trace}\n"
+            "INSTRUMENTATION_STATUS: i1_result=pushStateHistory: size=2, index=1, /i1-push.html?step=timer\n"
             f"INSTRUMENTATION_STATUS: shell_result=T-15 DNS: screen=Page,error=Network:Dns,loading=false,id=7; {trace}\n"
             "INSTRUMENTATION_STATUS_CODE: 0\n"
         )
         notices = self.notice_text(self.annotate(HEALTHY, "success"))
         self.assertIn("I-1 pushStateSignals: History-0-", notices)
+        self.assertIn("I-1 pushStateHistory: size=2, index=1", notices)
         self.assertIn("History-49-", notices)
         self.assertIn("T-15 DNS: screen=Page,error=Network:Dns,loading=false,id=7", notices)
         self.assertIn("T-15 refused: NOT TESTED", notices)

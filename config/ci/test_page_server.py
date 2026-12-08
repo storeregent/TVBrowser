@@ -12,7 +12,9 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import errno
 import functools
+import socket
 import sys
 import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -23,6 +25,8 @@ DEFAULT_DIRECTORY = Path(__file__).resolve().parent / "test-pages"
 PENDING_STARTED = threading.Event()
 PENDING_RELEASE = threading.Event()
 PENDING_TIMEOUT_SECONDS = 30
+# Kept bound without listen() so it is provably refused and cannot be claimed by another service.
+REFUSED_PORT = 59999
 
 
 class NoCacheHandler(SimpleHTTPRequestHandler):
@@ -73,10 +77,26 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
         super().end_headers()
 
 
+def reserve_refused_port(port: int = REFUSED_PORT) -> socket.socket:
+    """Reserve a TCP port without listening, so connections are refused for the lifetime of the server."""
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        sock.bind(("0.0.0.0", port))
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+            probe.settimeout(2)
+            result = probe.connect_ex(("127.0.0.1", sock.getsockname()[1]))
+            if result != errno.ECONNREFUSED:
+                raise OSError(f"refused-port probe returned {result}, expected ECONNREFUSED")
+    except OSError:
+        sock.close()
+        raise
+    return sock
+
+
 def serve(port_file: Path, directory: Path) -> None:
     handler = functools.partial(NoCacheHandler, directory=str(directory))
-    # All interfaces: the emulator reaches the host as 10.0.2.2, not through the loopback interface.
-    with ThreadingHTTPServer(("0.0.0.0", 0), handler) as server:
+    # Reserve the refused port first: a listening service or competing owner fails the setup, not the test.
+    with reserve_refused_port(), ThreadingHTTPServer(("0.0.0.0", 0), handler) as server:
         tmp = port_file.with_suffix(".tmp")
         tmp.write_text(f"{server.server_address[1]}\n")
         tmp.replace(port_file)

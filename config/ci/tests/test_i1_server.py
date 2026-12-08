@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import functools
 import importlib.util
+import socket
 import threading
 import unittest
 from http.server import ThreadingHTTPServer
@@ -36,6 +37,15 @@ class I1ServerTest(unittest.TestCase):
         cls.server.shutdown()
         cls.server.server_close()
         cls.thread.join()
+
+    def test_refused_port_is_reserved_without_listening(self):
+        with SERVER.reserve_refused_port(0) as reserved:
+            port = reserved.getsockname()[1]
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as client:
+                client.settimeout(2)
+                self.assertNotEqual(0, client.connect_ex(("127.0.0.1", port)))
+            with self.assertRaises(OSError):
+                SERVER.reserve_refused_port(port)
 
     def test_server_redirects_twice_before_the_final_page(self):
         opener = build_opener(NoRedirect())

@@ -11,7 +11,7 @@
 #   6. Install gmsReleaseLike OVER gmsDebug with `adb install -r` (no uninstall): same package and FD-10 key.
 #      The installed versionName must be <tvbrowse.versionName in gradle.properties>+<short SHA of the APK>;
 #      versionCode must match BuildVersion's fixed offset plus the workflow run number (B-7).
-#   7. Cold start of gmsReleaseLike: 5 x `am start -S -W`, median of TotalTime.
+#   7. Cold start A/B: 5 interleaved launches each of W1.2 main and head gmsReleaseLike on the same emulator.
 #   8. T-8: on gmsReleaseLike, the focused address field takes typed keys + Enter; chrome://crash is refused.
 #   9. Screenshot of Home, then Back: the app must leave the foreground (Back exits on Home).
 #
@@ -26,6 +26,8 @@ apk_dir="$1"
 out="$2"
 pkg="dev.tvbrowse.browser"
 activity="$pkg/.MainActivity"
+baseline_pkg="dev.tvbrowse.browser.baseline"
+baseline_activity="$baseline_pkg/dev.tvbrowse.browser.MainActivity"
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd "$script_dir/../.." && pwd)"
 mkdir -p "$out"
@@ -73,7 +75,12 @@ on_error() {
 }
 trap on_error ERR
 server_pid=""
-stop_server() { if [ -n "$server_pid" ]; then kill "$server_pid" 2>/dev/null || true; fi; }
+stop_server() {
+  if [ -n "$server_pid" ]; then
+    kill "$server_pid" 2>/dev/null || true
+    wait "$server_pid" 2>/dev/null || true
+  fi
+}
 trap stop_server EXIT
 
 # R2: wait for a condition, never for a fixed time. Polls every 0.5 s; returns 1 at the ceiling.
@@ -118,7 +125,8 @@ find_apk() { find "$apk_dir" -name "$1" -print -quit; }
 debug_apk="$(find_apk '*-gms-debug.apk')"
 test_apk="$(find_apk 'app-gms-debug-androidTest.apk')"
 release_like_apk="$(find_apk '*-gms-releaseLike.apk')"
-for apk in "$debug_apk" "$test_apk" "$release_like_apk"; do
+baseline_apk="$(find_apk 'tvbrowse-main-75235e3-baseline.apk')"
+for apk in "$debug_apk" "$test_apk" "$release_like_apk" "$baseline_apk"; do
   if [ -z "$apk" ]; then
     fail "APK missing in $apk_dir (the fast-job artifact is incomplete)"
     publish_summary
@@ -150,6 +158,7 @@ expected 1 (AddressKeyboardTest cannot see the keyboard)"
 fi
 
 begin_step "test page server"
+rm -f "$out/test-page-server.port"
 python3 -B "$script_dir/test_page_server.py" "$out/test-page-server.port" 2>"$out/test-page-server.log" &
 server_pid=$!
 if ! wait_for "$wait_ceiling_s" server_ready; then
@@ -159,6 +168,7 @@ if ! wait_for "$wait_ceiling_s" server_ready; then
 fi
 test_page_port="$(tr -d '[:space:]' <"$out/test-page-server.port")"
 test_page_base="http://10.0.2.2:$test_page_port"
+pass "test host reserves unlistened TCP port 59999 for T-15 connection refusal"
 # WebView treats localhost as a secure context; use it for a real geolocation request without bypassing TLS.
 if adb reverse "tcp:$test_page_port" "tcp:$test_page_port" >"$out/reverse-port.txt" 2>&1; then
   pass "local secure-context test page port forwarded to CI host"
@@ -232,36 +242,64 @@ else
   fail "installed versionCode '$version_code', expected '$version_code_expected'"
 fi
 
-begin_step "cold start x5"
+begin_step "cold start A/B x5"
+# Baseline is built from main with only its applicationId changed, so both versions coexist and each
+# force-stopped launch is measured without reinstalling, downgrading or deleting either app's data.
+if adb install -r "$baseline_apk" >"$out/install-baseline.txt" 2>&1 \
+  && grep -q "Success" "$out/install-baseline.txt"; then
+  pass "baseline gmsReleaseLike installed alongside head (main 75235e3; isolated applicationId)"
+else
+  fail "cold start A/B baseline install failed; see install-baseline.txt"
+  publish_summary
+  exit 1
+fi
+baseline_version="$({ adb shell dumpsys package "$baseline_pkg" || true; } | tr -d '\r' \
+  | grep -m 1 -oE 'versionName=[^ ]+' | cut -d= -f2 || true)"
+if [[ "$baseline_version" != *+75235e3 ]]; then
+  fail "cold start A/B baseline version '$baseline_version' does not identify 75235e3"
+  publish_summary
+  exit 1
+fi
 adb shell input keyevent KEYCODE_WAKEUP || true
-times=()
+main_times=()
+head_times=()
 for run in 1 2 3 4 5; do
-  adb shell am start -S -W -n "$activity" >"$out/cold-start-$run.txt" 2>&1 || true
-  t="$(grep -E '^TotalTime:' "$out/cold-start-$run.txt" | awk '{print $2}' | tr -d '\r' || true)"
-  if [ -n "$t" ]; then times+=("$t"); fi
-  # Spacing between the runs so the device settles; `am start -W` already waits for each launch.
-  sleep "$cold_start_spacing_s"
+  for variant in main head; do
+    if [ "$variant" = main ]; then
+      component="$baseline_activity"
+      force_stop="$pkg"
+      expected_pkg="$baseline_pkg"
+    else
+      component="$activity"
+      force_stop="$baseline_pkg"
+      expected_pkg="$pkg"
+    fi
+    adb shell am force-stop "$force_stop" >/dev/null 2>&1 || true
+    output="$out/cold-start-$variant-$run.txt"
+    adb shell am start -S -W -n "$component" >"$output" 2>&1 || true
+    t="$(grep -E '^TotalTime:' "$output" | awk '{print $2}' | tr -d '\r' || true)"
+    if grep -q '^Status: ok' "$output" && grep -q "^Activity: $expected_pkg/" "$output" \
+      && [[ "$t" =~ ^[0-9]+$ ]] && [ "$t" -gt 0 ]; then
+      if [ "$variant" = main ]; then main_times+=("$t"); else head_times+=("$t"); fi
+    fi
+    # am start -W waits for launch; space measurements to allow the emulator to settle.
+    sleep "$cold_start_spacing_s"
+  done
 done
-if [ "${#times[@]}" -eq 5 ]; then
-  median="$(printf '%s\n' "${times[@]}" | sort -n | sed -n '3p')"
-  pass "cold start gmsReleaseLike (am start -S -W TotalTime, ms): ${times[*]}; median $median"
-  # W1.3a brief §A.5 and Lead review: W1.2 medians 191 ms (API 26), 529 ms (API 36), +20%.
-  case "$sdk" in
-    26) limit=229 ;;
-    36) limit=635 ;;
-    *) limit="" ;;
-  esac
-  if [ -z "$limit" ]; then
-    note "- UNVERIFIED cold start threshold: no W1.2 baseline for API $sdk"
-  elif ! [[ "$median" =~ ^[0-9]+$ ]]; then
-    fail "cold start threshold: invalid median '$median'"
-  elif [ "$median" -le "$limit" ]; then
-    pass "cold start threshold: $median ms <= $limit ms"
+if [ "${#main_times[@]}" -eq 5 ] && [ "${#head_times[@]}" -eq 5 ]; then
+  main_median="$(printf '%s\n' "${main_times[@]}" | sort -n | sed -n '3p')"
+  head_median="$(printf '%s\n' "${head_times[@]}" | sort -n | sed -n '3p')"
+  ratio="$(awk -v head="$head_median" -v main="$main_median" 'BEGIN { printf "%.3f", head / main }')"
+  note "- INFO cold start A/B TotalTime (ms): main ${main_times[*]}; head ${head_times[*]}"
+  result="main median $main_median ms, head median $head_median ms, ratio $ratio (limit 1.200)"
+  # Exact integer comparison: head / main <= 6/5, without rounding the gate.
+  if [ "$((head_median * 5))" -le "$((main_median * 6))" ]; then
+    pass "cold start A/B: $result"
   else
-    fail "cold start threshold: $median ms > $limit ms"
+    fail "cold start A/B: $result"
   fi
 else
-  fail "cold start: only ${#times[@]} of 5 runs reported TotalTime"
+  fail "cold start A/B: valid launches main ${#main_times[@]}/5, head ${#head_times[@]}/5; see cold-start files"
 fi
 
 begin_step "T-8 releaseLike refuses chrome://crash"
