@@ -54,6 +54,14 @@ class HudReducerTest {
     }
 
     @Test
+    fun hudBackButtonNavigatesEvenWhenHudHasFocus() {
+        val page = home.copy(screen = Screen.Page, canGoBack = true, hudVisible = true, hudFocused = true)
+        val result = BrowserReducer.reduce(page, BrowserIntent.NavigateBack)
+        assertEquals(EngineCommand.GoBack, result.command)
+        assertEquals(Screen.Page, result.state.screen)
+    }
+
+    @Test
     fun backClosesFocusedHudBeforeNavigating() {
         val page = home.copy(screen = Screen.Page, canGoBack = true, hudVisible = true, hudFocused = true)
         val back = BrowserReducer.reduce(page, BrowserIntent.Back)

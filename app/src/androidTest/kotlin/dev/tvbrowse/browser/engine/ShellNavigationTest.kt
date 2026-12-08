@@ -104,6 +104,20 @@ class ShellNavigationTest {
     }
 
     @Test
+    fun focusedHudBackButtonNavigatesThePage() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openDeepPage()
+            robot.shell("input keyevent --longpress DPAD_CENTER")
+            robot.waitUntilFocused(BrowserTestTags.HUD_HOME)
+            robot.pressKey("BACK")
+            robot.waitUntilFocused(BrowserTestTags.HUD_BACK)
+            robot.pressKey("DPAD_CENTER")
+            robot.waitForPageText(PAGE_A_TEXT)
+            waitForPage()
+        }
+    }
+
+    @Test
     fun t14TypedGoogleAccountShowsTheFocusedDialog() {
         ActivityScenario.launch(MainActivity::class.java).use {
             robot.typeAddress("accounts.google.com")

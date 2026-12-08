@@ -66,6 +66,9 @@ data class UiState(
 sealed interface BrowserIntent {
     data object Back : BrowserIntent
 
+    /** The HUD Back button navigates the page rather than dismissing focused chrome. */
+    data object NavigateBack : BrowserIntent
+
     data object GoHome : BrowserIntent
 
     data object Forward : BrowserIntent

@@ -15,6 +15,7 @@ object BrowserReducer {
 
     fun reduce(state: UiState, intent: BrowserIntent): Reduction = when (intent) {
         BrowserIntent.Back -> back(state)
+        BrowserIntent.NavigateBack -> navigateBack(state)
         BrowserIntent.GoHome -> goHome(state)
         BrowserIntent.Forward -> if (state.canGoForward) Reduction(state, EngineCommand.GoForward) else Reduction(state)
         BrowserIntent.Reload -> Reduction(state, EngineCommand.Reload)
@@ -23,8 +24,7 @@ object BrowserReducer {
         BrowserIntent.DismissSignIn,
         BrowserIntent.FocusHud,
         BrowserIntent.OpenHudMenu,
-        BrowserIntent.HidePassiveHud,
-        -> chrome(state, intent)
+        BrowserIntent.HidePassiveHud -> chrome(state, intent)
         is BrowserIntent.Engine -> Reduction(onEngineEvent(state, intent.event))
     }
 
@@ -56,9 +56,14 @@ object BrowserReducer {
         state.signInDialog -> Reduction(state.copy(signInDialog = false))
         state.hudMenuOpen -> Reduction(state.copy(hudMenuOpen = false))
         state.hudFocused -> Reduction(state.copy(hudFocused = false, hudVisible = false))
-        state.screen == Screen.Page && state.canGoBack -> Reduction(state.copy(hudVisible = true), EngineCommand.GoBack)
-        state.screen == Screen.Page -> goHome(state)
+        state.screen == Screen.Page -> navigateBack(state)
         else -> Reduction(state)
+    }
+
+    private fun navigateBack(state: UiState): Reduction = when {
+        state.screen != Screen.Page -> Reduction(state)
+        state.canGoBack -> Reduction(state.copy(hudVisible = true), EngineCommand.GoBack)
+        else -> goHome(state)
     }
 
     private fun goHome(state: UiState): Reduction = Reduction(

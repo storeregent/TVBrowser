@@ -111,7 +111,7 @@ private fun HudRow(
             state.hudFocused,
             true,
             Modifier.focusRequester(backFocus),
-        ) { onIntent(BrowserIntent.Back) }
+        ) { onIntent(BrowserIntent.NavigateBack) }
         HudIcon(
             HudIconSpec(UiR.drawable.ic_forward, R.string.hud_forward, BrowserTestTags.HUD_FORWARD),
             state.hudFocused,
@@ -210,7 +210,13 @@ private fun HudSpinner() {
         label = "loadingRotation",
     )
     Canvas(Modifier.size(TvLayout.IconSize).graphicsLayer { rotationZ = rotation }) {
-        drawArc(TvColors.Accent, 0f, TvMotion.SpinnerSweepDegrees, useCenter = false, style = Stroke(TvLayout.ProgressThickness.toPx()))
+        drawArc(
+            TvColors.Accent,
+            0f,
+            TvMotion.SpinnerSweepDegrees,
+            useCenter = false,
+            style = Stroke(TvLayout.ProgressThickness.toPx()),
+        )
     }
 }
 
