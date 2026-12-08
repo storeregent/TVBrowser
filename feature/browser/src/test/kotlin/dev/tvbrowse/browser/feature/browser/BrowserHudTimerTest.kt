@@ -84,5 +84,4 @@ class BrowserHudTimerTest {
             viewModel.onIntent(BrowserIntent.Back)
         }
     }
-
 }
