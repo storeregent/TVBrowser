@@ -13,6 +13,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -65,4 +66,23 @@ class BrowserHudTimerTest {
         assertTrue(viewModel.state.value.hudVisible)
         assertTrue(viewModel.state.value.hudFocused)
     }
+
+    @Test
+    fun hintRevealCountIsLimitedBySessionRevealsNotRecomposition() = runTest(dispatcher) {
+        val viewModel = BrowserViewModel(TabManager(), FakeEngine(), UrlPolicy(false))
+        viewModel.onAddressSubmitted("example.com")
+        viewModel.onIntent(BrowserIntent.Engine(EngineEvent.PageStarted("https://example.com", 1)))
+        viewModel.onIntent(BrowserIntent.Engine(EngineEvent.PageFinished("https://example.com", 1)))
+        assertEquals(1, viewModel.state.value.hudRevealCount)
+        runCurrent()
+        advanceTimeBy(3_500)
+        runCurrent()
+        assertFalse(viewModel.state.value.hudVisible)
+        for (reveal in 2..4) {
+            viewModel.onIntent(BrowserIntent.FocusHud)
+            assertEquals(reveal, viewModel.state.value.hudRevealCount)
+            viewModel.onIntent(BrowserIntent.Back)
+        }
+    }
+
 }

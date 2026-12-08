@@ -57,6 +57,8 @@ class EmulatorSmokeScriptTest(unittest.TestCase):
             TVBROWSE_COLD_START_SPACING_S="0",
         )
         env.update(fake)
+        # Repeated calls in one test must wait for the new server, not reuse the old port file.
+        (self.out / "test-page-server.port").unlink(missing_ok=True)
         result = subprocess.run(
             ["bash", str(SCRIPT), str(self.apks), str(self.out)],
             env=env,
@@ -79,7 +81,7 @@ class EmulatorSmokeScriptTest(unittest.TestCase):
         self.assertIn("PASS diagnostics JSONL pulled: 2 line(s) in diagnostics-events.jsonl", summary)
         self.assertIn(f"PASS installed versionName {VERSION_BASE}+{SHORT_SHA}", summary)
         self.assertIn(f'PASS T-8 gmsReleaseLike: chrome://crash shows "{REFUSAL}"', summary)
-        self.assertIn("TotalTime, ms): 812 812 812 812 812; median 812", summary)
+        self.assertIn("TotalTime, ms): 500 500 500 500 500; median 500", summary)
         self.assertIn("PASS Back on Home leaves the app", summary)
         self.assertTrue(summary.endswith("Result: 0 failure(s)\n"), summary)
 
@@ -151,6 +153,17 @@ class EmulatorSmokeScriptTest(unittest.TestCase):
 
         self.assertEqual(1, code, summary)
         self.assertIn(f"**FAIL** installed versionName '0.1.0-w1.1', expected '{VERSION_BASE}+{SHORT_SHA}'", summary)
+
+    def test_cold_start_enforces_each_milestone_threshold(self) -> None:
+        for sdk, limit in (("26", 229), ("36", 635)):
+            with self.subTest(sdk=sdk, median=limit):
+                code, summary = self.run_smoke(FAKE_ADB_SDK=sdk, FAKE_ADB_COLD_START_MS=str(limit))
+                self.assertEqual(0, code, summary)
+                self.assertIn(f"PASS cold start threshold: {limit} ms <= {limit} ms", summary)
+            with self.subTest(sdk=sdk, median=limit + 1):
+                code, summary = self.run_smoke(FAKE_ADB_SDK=sdk, FAKE_ADB_COLD_START_MS=str(limit + 1))
+                self.assertEqual(1, code, summary)
+                self.assertIn(f"**FAIL** cold start threshold: {limit + 1} ms > {limit} ms", summary)
 
     def test_installed_ci_version_code_is_checked(self) -> None:
         code, summary = self.run_smoke(GITHUB_RUN_NUMBER="17", FAKE_ADB_VERSION_CODE="100017")

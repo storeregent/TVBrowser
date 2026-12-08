@@ -3,6 +3,8 @@ package dev.tvbrowse.browser.engine.webview
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Looper
 import android.view.accessibility.AccessibilityManager
 import androidx.core.net.toUri
@@ -36,7 +38,15 @@ class SystemWebViewEngine @Inject constructor(
     @param:ApplicationContext private val context: Context,
 ) : BrowserEngine {
     private val navigationObserver = observer.orElse(null)
-    private val client = EngineWebViewClient(owner, tabManager, bus, navigationObserver, guard, ::touchExploration)
+    private val client = EngineWebViewClient(
+        owner,
+        tabManager,
+        bus,
+        navigationObserver,
+        guard,
+        ::touchExploration,
+        ::networkAvailable,
+    )
 
     init {
         navigationObserver?.let { observer -> guard.onTransition = observer::onGuardTransition }
@@ -48,6 +58,12 @@ class SystemWebViewEngine @Inject constructor(
         context.getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
 
     private fun touchExploration(): Boolean = accessibilityManager().isTouchExplorationEnabled
+
+    private fun networkAvailable(): Boolean {
+        val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        return manager.getNetworkCapabilities(manager.activeNetwork)
+            ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+    }
 
     override fun execute(command: EngineCommand) {
         check(Looper.myLooper() == Looper.getMainLooper()) { "BrowserEngine commands run on the main thread" }

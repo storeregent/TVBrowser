@@ -5,6 +5,9 @@ import android.content.res.Configuration
 import android.os.Build
 import android.view.WindowInsets
 import android.view.inputmethod.InputMethodManager
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -80,6 +83,27 @@ class AddressKeyboardTest {
                     "within $KEYBOARD_TIMEOUT_MS ms",
                 keyboardShown(scenario),
             )
+        }
+    }
+
+    @Test
+    fun okOnTheFocusedHudAddressFieldShowsTheKeyboard() {
+        assumeTrue("keyboard visibility needs API 30+", Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+        val methods = context.getSystemService(InputMethodManager::class.java).enabledInputMethodList
+        assumeTrue("no enabled input method", methods.isNotEmpty())
+        robot.assumeSupportedWebView()
+        robot.resetEngine()
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            robot.typeAddress(robot.pageUrl("a.html"))
+            robot.waitForPageText(BrowserRobot.PAGE_A_TEXT)
+            compose.waitUntil(PAGE_TIMEOUT_MS) { !robot.exists(BrowserTestTags.LOADING_PANEL) }
+            robot.shell("input keyevent --longpress DPAD_CENTER")
+            robot.waitUntilFocused(BrowserTestTags.HUD_HOME)
+            compose.onNodeWithTag(BrowserTestTags.HUD_URL).performSemanticsAction(SemanticsActions.RequestFocus)
+            robot.waitUntilFocused(BrowserTestTags.HUD_URL)
+            robot.pressKey("DPAD_CENTER")
+            compose.waitUntil(KEYBOARD_TIMEOUT_MS) { keyboardShown(scenario) }
+            assertTrue("OK on the HUD address field did not show the keyboard", keyboardShown(scenario))
         }
     }
 

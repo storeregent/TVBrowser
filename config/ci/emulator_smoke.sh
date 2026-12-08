@@ -238,6 +238,21 @@ done
 if [ "${#times[@]}" -eq 5 ]; then
   median="$(printf '%s\n' "${times[@]}" | sort -n | sed -n '3p')"
   pass "cold start gmsReleaseLike (am start -S -W TotalTime, ms): ${times[*]}; median $median"
+  # W1.3a brief §A.5 and Lead review: W1.2 medians 191 ms (API 26), 529 ms (API 36), +20%.
+  case "$sdk" in
+    26) limit=229 ;;
+    36) limit=635 ;;
+    *) limit="" ;;
+  esac
+  if [ -z "$limit" ]; then
+    note "- UNVERIFIED cold start threshold: no W1.2 baseline for API $sdk"
+  elif ! [[ "$median" =~ ^[0-9]+$ ]]; then
+    fail "cold start threshold: invalid median '$median'"
+  elif [ "$median" -le "$limit" ]; then
+    pass "cold start threshold: $median ms <= $limit ms"
+  else
+    fail "cold start threshold: $median ms > $limit ms"
+  fi
 else
   fail "cold start: only ${#times[@]} of 5 runs reported TotalTime"
 fi

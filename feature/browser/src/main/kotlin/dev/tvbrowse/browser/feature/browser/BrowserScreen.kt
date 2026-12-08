@@ -46,6 +46,9 @@ fun BrowserScreen(
                 onSubmit = viewModel::onAddressSubmitted,
             )
         }
+        state.pageError?.let { error ->
+            ErrorPanel(error, onIntent = viewModel::onIntent)
+        }
         if (state.externalTarget != null) {
             ExternalDialog(
                 onCancel = { viewModel.onIntent(BrowserIntent.CancelExternal) },

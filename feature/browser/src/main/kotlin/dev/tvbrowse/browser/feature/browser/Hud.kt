@@ -79,7 +79,12 @@ internal fun Hud(state: UiState, onIntent: (BrowserIntent) -> Unit, onSubmit: (S
             )
         }
         if (state.hudRevealCount <= MAX_HINT_REVEALS) {
-            Text(stringResource(R.string.hud_hint), color = TvColors.TextSecondary, style = TvType.Caption)
+            Text(
+                stringResource(R.string.hud_hint),
+                color = TvColors.TextSecondary,
+                style = TvType.Caption,
+                modifier = Modifier.testTag(BrowserTestTags.HUD_HINT),
+            )
         }
         if (state.hudMenuOpen) {
             TvAction(

@@ -19,7 +19,8 @@ object BrowserReducer {
         BrowserIntent.GoHome -> goHome(state)
         BrowserIntent.Forward -> if (state.canGoForward) Reduction(state, EngineCommand.GoForward) else Reduction(state)
         BrowserIntent.Reload -> Reduction(state, EngineCommand.Reload)
-        BrowserIntent.RetryError, BrowserIntent.ShowErrorDetails -> Reduction(state)
+        BrowserIntent.RetryError -> retryError(state)
+        BrowserIntent.ShowErrorDetails -> showErrorDetails(state)
         BrowserIntent.ConfirmExternal -> Reduction(
             state.copy(externalTarget = null),
             state.externalTarget?.let { EngineCommand.OpenExternal(it) },
@@ -67,6 +68,7 @@ object BrowserReducer {
         state.recoveryLimitShown -> Reduction(state.copy(recoveryLimitShown = false))
         state.signInDialog -> Reduction(state.copy(signInDialog = false))
         state.externalTarget != null -> Reduction(state.copy(externalTarget = null))
+        state.pageError != null -> backFromError(state)
         state.hudMenuOpen -> closeMenu(state)
         state.hudFocused -> Reduction(state.copy(hudFocused = false, hudVisible = false))
         state.screen == Screen.Page -> navigateBack(state)
@@ -96,6 +98,7 @@ object BrowserReducer {
             hudMenuOpen = false,
             loading = false,
             externalTarget = null,
+            pageError = null,
         ),
         EngineCommand.StopForHome,
     )
@@ -110,6 +113,7 @@ object BrowserReducer {
                     screen = Screen.Page,
                     pageUrl = decision.url,
                     message = null,
+                    pageError = null,
                     hudVisible = true,
                     hudFocused = false,
                     hudMenuOpen = false,
@@ -130,6 +134,7 @@ object BrowserReducer {
                 pageUrl = event.url,
                 navigationId = event.navigationId,
                 message = pageMessageCleared(state.message),
+                pageError = null,
                 hudVisible = true,
                 loading = true,
             )
@@ -138,7 +143,8 @@ object BrowserReducer {
         }
         is EngineEvent.PageVisualCommit -> finishNavigation(state, event.navigationId, event.url)
         is EngineEvent.PageFinished -> finishNavigation(state, event.navigationId, event.url)
-        is EngineEvent.NavigationError -> finishNavigation(state, event.navigationId)
+        is EngineEvent.NavigationError -> networkError(state, event)
+        is EngineEvent.SslFailure -> sslError(state, event)
         is EngineEvent.NavigationCancelled -> finishNavigation(state, event.navigationId)
         else -> onOtherEngineEvent(state, event)
     }
@@ -186,8 +192,55 @@ object BrowserReducer {
         else -> state
     }
 
+    @Suppress("ReturnCount")
+    private fun networkError(state: UiState, event: EngineEvent.NavigationError): UiState {
+        if (state.screen != Screen.Page || event.navigationId != state.navigationId) return state
+        if (state.pageError is PageError.Ssl) return state
+        val failure = event.failure ?: return finishNavigation(state, event.navigationId)
+        val url = event.url ?: state.pageUrl ?: return state.copy(loading = false)
+        return state.copy(
+            loading = false,
+            hudVisible = false,
+            hudFocused = false,
+            hudMenuOpen = false,
+            pageError = PageError.Network(failure, url),
+        )
+    }
+
+    private fun sslError(state: UiState, event: EngineEvent.SslFailure): UiState =
+        if (state.screen == Screen.Page && event.navigationId == state.navigationId) {
+            state.copy(
+                loading = false,
+                hudVisible = false,
+                hudFocused = false,
+                hudMenuOpen = false,
+                pageError = PageError.Ssl(event.host, event.errorType),
+            )
+        } else {
+            state
+        }
+
+    private fun retryError(state: UiState): Reduction {
+        val error = state.pageError as? PageError.Network ?: return Reduction(state)
+        return Reduction(
+            state.copy(pageError = null, loading = true, hudVisible = true, navigationId = AWAITING_START),
+            EngineCommand.LoadUrl(error.url),
+        )
+    }
+
+    private fun showErrorDetails(state: UiState): Reduction {
+        val error = state.pageError as? PageError.Ssl ?: return Reduction(state)
+        return Reduction(state.copy(pageError = error.copy(detailsVisible = true)))
+    }
+
+    private fun backFromError(state: UiState): Reduction {
+        val ssl = state.pageError as? PageError.Ssl
+        if (ssl?.detailsVisible == true) return Reduction(state.copy(pageError = ssl.copy(detailsVisible = false)))
+        return navigateBack(state.copy(pageError = null))
+    }
+
     private fun finishNavigation(state: UiState, navigationId: Long, url: String? = null): UiState =
-        if (state.screen == Screen.Page && navigationId == state.navigationId) {
+        if (state.screen == Screen.Page && state.pageError == null && navigationId == state.navigationId) {
             state.copy(loading = false, pageUrl = url ?: state.pageUrl, committedUrl = url ?: state.committedUrl)
         } else {
             state

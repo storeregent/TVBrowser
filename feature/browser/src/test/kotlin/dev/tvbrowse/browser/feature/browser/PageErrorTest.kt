@@ -1,5 +1,6 @@
 package dev.tvbrowse.browser.feature.browser
 
+import dev.tvbrowse.browser.core.engine.CertificateFailure
 import dev.tvbrowse.browser.core.engine.EngineCommand
 import dev.tvbrowse.browser.core.engine.EngineEvent
 import dev.tvbrowse.browser.core.engine.NetworkFailure
@@ -19,6 +20,8 @@ class PageErrorTest {
         val result = BrowserReducer.reduce(loading, error)
         assertEquals(PageError.Network(NetworkFailure.Dns, url), result.state.pageError)
         assertFalse(result.state.loading)
+        val lateFinish = BrowserIntent.Engine(EngineEvent.PageFinished(url, 7))
+        assertEquals(result.state, BrowserReducer.reduce(result.state, lateFinish).state)
         val retry = BrowserReducer.reduce(result.state, BrowserIntent.RetryError)
         assertNull(retry.state.pageError)
         assertEquals(EngineCommand.LoadUrl(url), retry.command)
@@ -33,12 +36,15 @@ class PageErrorTest {
 
     @Test
     fun sslErrorShowsDetailsButCannotProceed() {
-        val failure = BrowserIntent.Engine(EngineEvent.SslFailure(7, "example.test", "expired"))
+        val failure = BrowserIntent.Engine(EngineEvent.SslFailure(7, "example.test", CertificateFailure.Expired))
         val result = BrowserReducer.reduce(loading, failure)
-        assertEquals(PageError.Ssl("example.test", "expired"), result.state.pageError)
+        assertEquals(PageError.Ssl("example.test", CertificateFailure.Expired), result.state.pageError)
         val details = BrowserReducer.reduce(result.state, BrowserIntent.ShowErrorDetails)
-        assertEquals(PageError.Ssl("example.test", "expired", detailsVisible = true), details.state.pageError)
+        val expected = PageError.Ssl("example.test", CertificateFailure.Expired, detailsVisible = true)
+        assertEquals(expected, details.state.pageError)
         assertNull(details.command)
         assertNull(BrowserReducer.reduce(result.state, BrowserIntent.RetryError).command)
+        val afterNetworkError = BrowserIntent.Engine(EngineEvent.NavigationError(7, NetworkFailure.Connection))
+        assertEquals(result.state, BrowserReducer.reduce(result.state, afterNetworkError).state)
     }
 }

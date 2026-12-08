@@ -14,6 +14,17 @@ enum class NetworkFailure {
     Connection,
 }
 
+/** Certificate error category, rendered from localised resources rather than platform error text. */
+enum class CertificateFailure {
+    NotYetValid,
+    Expired,
+    IdMismatch,
+    Untrusted,
+    DateInvalid,
+    Invalid,
+    Other,
+}
+
 /** Events that a [BrowserEngine] reports, always on the main thread. */
 sealed interface EngineEvent {
     /** A page load for [url] started. */
@@ -26,10 +37,14 @@ sealed interface EngineEvent {
     data class PageFinished(val url: String, val navigationId: Long) : EngineEvent
 
     /** A current main-frame navigation failed. */
-    data class NavigationError(val navigationId: Long, val failure: NetworkFailure? = null) : EngineEvent
+    data class NavigationError(
+        val navigationId: Long,
+        val failure: NetworkFailure? = null,
+        val url: String? = null,
+    ) : EngineEvent
 
     /** A certificate failure was cancelled; it can never be proceeded through. */
-    data class SslFailure(val navigationId: Long, val host: String, val errorType: String) : EngineEvent
+    data class SslFailure(val navigationId: Long, val host: String, val errorType: CertificateFailure) : EngineEvent
 
     /** A current main-frame navigation was cancelled by browser policy. */
     data class NavigationCancelled(val navigationId: Long) : EngineEvent

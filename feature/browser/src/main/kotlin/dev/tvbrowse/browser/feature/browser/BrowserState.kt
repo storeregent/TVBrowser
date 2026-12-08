@@ -1,5 +1,6 @@
 package dev.tvbrowse.browser.feature.browser
 
+import dev.tvbrowse.browser.core.engine.CertificateFailure
 import dev.tvbrowse.browser.core.engine.EngineCommand
 import dev.tvbrowse.browser.core.engine.EngineEvent
 import dev.tvbrowse.browser.core.engine.NetworkFailure
@@ -45,7 +46,7 @@ sealed interface UserMessage {
 sealed interface PageError {
     data class Network(val failure: NetworkFailure, val url: String) : PageError
 
-    data class Ssl(val host: String, val errorType: String, val detailsVisible: Boolean = false) : PageError
+    data class Ssl(val host: String, val errorType: CertificateFailure, val detailsVisible: Boolean = false) : PageError
 }
 
 /** Immutable UI state (TECH_SPEC §3.4 MVI). */

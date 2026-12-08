@@ -10,6 +10,7 @@ import dev.tvbrowse.browser.engine.BrowserRobot.Companion.PAGE_A_TEXT
 import dev.tvbrowse.browser.feature.browser.BrowserTestTags
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -62,6 +63,31 @@ class HudInputTest {
             waitForPageFocus(scenario)
             assertFalse(robot.exists(BrowserTestTags.ADDRESS_FIELD))
             assertEquals("0", robot.evaluate("window.okDowns"))
+        }
+    }
+
+    @Test
+    fun hintEventuallyStopsAndDoesNotReappearInTheSession() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            openRemotePage()
+            var seen = false
+            var hidden = false
+            repeat(4) {
+                robot.pressKey("MENU")
+                robot.waitUntilFocused(BrowserTestTags.HUD_HOME)
+                val visible = robot.exists(BrowserTestTags.HUD_HINT)
+                if (visible) {
+                    assertFalse("hint reappeared after its reveal budget", hidden)
+                    seen = true
+                } else {
+                    hidden = true
+                }
+                robot.pressKey("MENU")
+                compose.waitUntil(PAGE_TIMEOUT_MS) { !robot.exists(BrowserTestTags.HUD_HOME) }
+                waitForPageFocus(scenario)
+            }
+            assertTrue("the session never showed the hint", seen)
+            assertTrue("the hint never exhausted its reveal budget", hidden)
         }
     }
 

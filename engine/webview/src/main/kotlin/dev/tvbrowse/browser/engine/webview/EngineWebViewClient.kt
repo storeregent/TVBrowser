@@ -9,10 +9,13 @@ import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.core.net.toUri
 import dev.tvbrowse.browser.core.engine.BackLandingGuard
+import dev.tvbrowse.browser.core.engine.CertificateFailure
 import dev.tvbrowse.browser.core.engine.EngineEvent
 import dev.tvbrowse.browser.core.engine.ExternalNavigationPolicy
 import dev.tvbrowse.browser.core.engine.GuardReason
+import dev.tvbrowse.browser.core.engine.NetworkFailure
 import dev.tvbrowse.browser.core.engine.PageNavigationPolicy
 import dev.tvbrowse.browser.core.engine.SignInPolicy
 import dev.tvbrowse.browser.core.engine.TabManager
@@ -26,7 +29,7 @@ import dev.tvbrowse.browser.core.engine.isBackLandingGuardAllowed
  * longer the live one (for example during a teardown) are ignored.
  */
 // WebView dispatches each lifecycle and security callback separately; keep the sole client as their owner.
-@Suppress("TooManyFunctions")
+@Suppress("LongParameterList", "TooManyFunctions")
 internal class EngineWebViewClient(
     private val owner: WebViewProcessOwner,
     private val tabManager: TabManager,
@@ -34,6 +37,7 @@ internal class EngineWebViewClient(
     private val observer: NavigationObserver?,
     private val guard: BackLandingGuard,
     private val touchExploration: () -> Boolean,
+    private val networkAvailable: () -> Boolean,
 ) : WebViewClient() {
     private var navigationId = 0L
     private var pendingRoot = false
@@ -163,7 +167,7 @@ internal class EngineWebViewClient(
     override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
         if (view === owner.liveWebView && request.isForMainFrame) {
             cancelRoot()
-            bus.emit(EngineEvent.NavigationError(navigationId))
+            bus.emit(EngineEvent.NavigationError(navigationId, failureFor(error.errorCode), request.url.toString()))
         }
     }
 
@@ -173,8 +177,31 @@ internal class EngineWebViewClient(
         if (view === owner.liveWebView) {
             cancelRoot()
             bus.emit(EngineEvent.NavigationCancelled(navigationId))
-            bus.emit(EngineEvent.SslErrorCancelled)
+            val host = error.url?.toUri()?.host.orEmpty()
+            bus.emit(EngineEvent.SslFailure(navigationId, host, certificateFailure(error.primaryError)))
         }
+    }
+
+    private fun failureFor(code: Int): NetworkFailure? = when {
+        code !in NETWORK_ERRORS -> null
+        !networkAvailable() -> NetworkFailure.NoConnection
+        code == ERROR_HOST_LOOKUP -> NetworkFailure.Dns
+        code == ERROR_TIMEOUT -> NetworkFailure.Timeout
+        else -> NetworkFailure.Connection
+    }
+
+    private companion object {
+        val NETWORK_ERRORS = setOf(ERROR_HOST_LOOKUP, ERROR_TIMEOUT, ERROR_CONNECT, ERROR_IO)
+    }
+
+    private fun certificateFailure(code: Int): CertificateFailure = when (code) {
+        SslError.SSL_NOTYETVALID -> CertificateFailure.NotYetValid
+        SslError.SSL_EXPIRED -> CertificateFailure.Expired
+        SslError.SSL_IDMISMATCH -> CertificateFailure.IdMismatch
+        SslError.SSL_UNTRUSTED -> CertificateFailure.Untrusted
+        SslError.SSL_DATE_INVALID -> CertificateFailure.DateInvalid
+        SslError.SSL_INVALID -> CertificateFailure.Invalid
+        else -> CertificateFailure.Other
     }
 
     override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean =

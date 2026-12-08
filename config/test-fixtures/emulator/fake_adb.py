@@ -92,7 +92,7 @@ def main(args: list[str]) -> int:
     elif args[:2] == ["logcat", "-d"]:
         sys.stdout.write(Path(os.environ["FAKE_ADB_LOGCAT"]).read_text())
     elif "getprop ro.build.version.sdk" in joined:
-        print("36")
+        print(os.environ.get("FAKE_ADB_SDK", "36"))
     elif "am instrument" in joined:
         print(_instrument(args[1:] if args[:1] == ["shell"] else args))
     elif "settings put secure show_ime_with_hard_keyboard" in joined:
@@ -133,7 +133,8 @@ def main(args: list[str]) -> int:
         print(f"    versionCode={version_code} minSdk=26 targetSdk=36\n    versionName={os.environ['FAKE_ADB_VERSION_NAME']}")
     elif "am start -S -W" in joined:
         resumed.write_text(APP)
-        print("Status: ok\nLaunchState: COLD\nActivity: " + APP + "\nTotalTime: 812\nWaitTime: 820\nComplete")
+        duration = os.environ.get("FAKE_ADB_COLD_START_MS", "500")
+        print(f"Status: ok\nLaunchState: COLD\nActivity: {APP}\nTotalTime: {duration}\nWaitTime: 820\nComplete")
     elif "dumpsys activity activities" in joined:
         current = resumed.read_text() if resumed.exists() else LAUNCHER
         print(f"  mResumedActivity: ActivityRecord{{1a2b u0 {current} t5}}")
