@@ -11,6 +11,7 @@ import dev.tvbrowse.browser.core.engine.BrowserEngine
 import dev.tvbrowse.browser.core.engine.EngineCommand
 import dev.tvbrowse.browser.core.engine.EngineEvent
 import dev.tvbrowse.browser.core.engine.TabManager
+import dev.tvbrowse.browser.core.engine.isSameDocumentNavigation
 import kotlinx.coroutines.flow.Flow
 import java.util.Optional
 import javax.inject.Inject
@@ -48,7 +49,10 @@ class SystemWebViewEngine @Inject constructor(
         when (command) {
             is EngineCommand.LoadUrl -> {
                 guard.command()
-                owner.webViewForNavigation(client)?.loadUrl(command.url)
+                owner.webViewForNavigation(client)?.let { view ->
+                    if (!isSameDocumentNavigation(view.url, command.url)) client.beginNavigation(command.url)
+                    view.loadUrl(command.url)
+                }
             }
             EngineCommand.GoBack -> owner.liveWebView?.takeIf { it.canGoBack() }?.let { view ->
                 val ime = ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) == true
@@ -56,12 +60,16 @@ class SystemWebViewEngine @Inject constructor(
                 val accessibility = AccessibilityState(manager.isEnabled, manager.isTouchExplorationEnabled)
                 navigationObserver?.onEvent(NavigationEventKind.GoBack, view, view.url, accessibility = accessibility)
                 guard.arm(view.url, imeVisible = ime, touchExploration = accessibility.touchExploration)
+                view.url?.let(client::beginNavigation)
                 view.goBack()
             }
             EngineCommand.UserInput -> guard.input()
             EngineCommand.Reload -> {
                 guard.command()
-                owner.liveWebView?.reload()
+                owner.liveWebView?.let { view ->
+                    view.url?.let(client::beginNavigation)
+                    view.reload()
+                }
             }
         }
     }

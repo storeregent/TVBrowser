@@ -9,10 +9,10 @@ import kotlinx.coroutines.launch
 internal class PassiveHudTimer(private val scope: CoroutineScope, private val delayMillis: Long) {
     private var job: Job? = null
 
-    // Stub for the fail-first timing tests. The actual policy is installed after the red run.
     fun schedule(hide: () -> Unit) {
+        cancel()
         job = scope.launch {
-            delay(delayMillis * 2)
+            delay(delayMillis)
             hide()
         }
     }

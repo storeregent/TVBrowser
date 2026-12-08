@@ -91,7 +91,7 @@ private fun HomeClock() {
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
         while (true) {
-            delay(TvMotion.ClockRefreshMillis)
+            delay(TvMotion.ClockMinuteMillis - now % TvMotion.ClockMinuteMillis)
             now = System.currentTimeMillis()
         }
     }

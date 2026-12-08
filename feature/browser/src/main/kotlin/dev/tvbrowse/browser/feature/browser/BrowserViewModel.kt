@@ -5,8 +5,11 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.tvbrowse.browser.core.engine.BrowserEngine
 import dev.tvbrowse.browser.core.engine.EngineCommand
+import dev.tvbrowse.browser.core.engine.EngineEvent
 import dev.tvbrowse.browser.core.engine.TabManager
+import dev.tvbrowse.browser.core.engine.UrlDecision
 import dev.tvbrowse.browser.core.engine.UrlPolicy
+import dev.tvbrowse.browser.core.ui.theme.TvMotion
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,6 +29,7 @@ class BrowserViewModel @Inject constructor(
     private val mutableState = MutableStateFlow(BrowserReducer.initialState(openTabs = tabManager.tabs.value.size))
 
     val state: StateFlow<UiState> = mutableState.asStateFlow()
+    private val hudTimer = PassiveHudTimer(viewModelScope, TvMotion.HudVisibleMillis)
 
     init {
         viewModelScope.launch {
@@ -42,8 +46,25 @@ class BrowserViewModel @Inject constructor(
     fun onUserInput() = engine.execute(EngineCommand.UserInput)
 
     fun onIntent(intent: BrowserIntent) {
-        val reduction = BrowserReducer.reduce(mutableState.value, intent)
+        val before = mutableState.value
+        val reduction = BrowserReducer.reduce(before, intent)
         mutableState.value = reduction.state
+        updateHudTimer(before, reduction.state, intent)
         reduction.command?.let(engine::execute)
+    }
+
+    /** Own one replaceable job: a new load cancels it, and the first visible terminal event starts it. */
+    private fun updateHudTimer(before: UiState, after: UiState, intent: BrowserIntent) {
+        val navigationStarted = intent is BrowserIntent.Engine && intent.event is EngineEvent.PageStarted
+        val startedLoading = after.loading &&
+            (!before.loading || navigationStarted || intent is BrowserIntent.SubmitAddress)
+        if (startedLoading || after.screen == Screen.Home || after.hudFocused) hudTimer.cancel()
+        val sameDocument = intent is BrowserIntent.SubmitAddress && intent.decision is UrlDecision.Allowed &&
+            before.screen == Screen.Page && !after.loading
+        if ((before.loading || sameDocument) && !after.loading &&
+            after.screen == Screen.Page && after.hudVisible && !after.hudFocused
+        ) {
+            hudTimer.schedule { onIntent(BrowserIntent.HidePassiveHud) }
+        }
     }
 }

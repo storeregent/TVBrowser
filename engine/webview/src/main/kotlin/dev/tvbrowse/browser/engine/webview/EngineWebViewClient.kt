@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.net.http.SslError
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -29,24 +30,32 @@ internal class EngineWebViewClient(
     private val guard: BackLandingGuard,
     private val touchExploration: () -> Boolean,
 ) : WebViewClient() {
+    private var navigationId = 0L
+
+    /** Begin a browser command before invoking WebView, including commands with no PageStarted callback. */
+    fun beginNavigation(url: String) {
+        navigationId++
+        bus.emit(EngineEvent.PageStarted(url, navigationId))
+    }
+
     override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
         if (url != null && view === owner.liveWebView) {
             observer?.onEvent(NavigationEventKind.Started, view, url)
-            bus.emit(EngineEvent.PageStarted(url))
+            beginNavigation(url)
         }
     }
 
     override fun onPageFinished(view: WebView, url: String?) {
         if (url != null && view === owner.liveWebView) {
             observer?.onEvent(NavigationEventKind.Finished, view, url)
-            bus.emit(EngineEvent.PageFinished(url))
+            bus.emit(EngineEvent.PageFinished(url, navigationId))
         }
     }
 
     override fun onPageCommitVisible(view: WebView, url: String?) {
         if (view === owner.liveWebView) {
             guard.commit(url)
-            if (url != null) bus.emit(EngineEvent.PageVisualCommit(url))
+            if (url != null) bus.emit(EngineEvent.PageVisualCommit(url, navigationId))
         }
     }
 
@@ -87,21 +96,36 @@ internal class EngineWebViewClient(
         return when {
             cancelLandingReturn -> {
                 observer?.onEvent(NavigationEventKind.Cancelled, view, null)
+                bus.emit(EngineEvent.NavigationCancelled(navigationId))
                 bus.emit(EngineEvent.BackLandingReturnCancelled)
                 true
             }
             PageNavigationPolicy.isWebScheme(request.url.scheme) -> false
-            else -> {
-                if (view === owner.liveWebView) bus.emit(EngineEvent.NonWebSchemeBlocked)
-                true
-            }
+            else -> blockNonWebScheme(view, request)
+        }
+    }
+
+    private fun blockNonWebScheme(view: WebView, request: WebResourceRequest): Boolean {
+        if (view === owner.liveWebView) {
+            if (request.isForMainFrame) bus.emit(EngineEvent.NavigationCancelled(navigationId))
+            bus.emit(EngineEvent.NonWebSchemeBlocked)
+        }
+        return true
+    }
+
+    override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+        if (view === owner.liveWebView && request.isForMainFrame) {
+            bus.emit(EngineEvent.NavigationError(navigationId))
         }
     }
 
     /** §5.1: a certificate error always cancels the load. There is no "proceed anyway". */
     override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
         handler.cancel()
-        if (view === owner.liveWebView) bus.emit(EngineEvent.SslErrorCancelled)
+        if (view === owner.liveWebView) {
+            bus.emit(EngineEvent.NavigationCancelled(navigationId))
+            bus.emit(EngineEvent.SslErrorCancelled)
+        }
     }
 
     override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean =

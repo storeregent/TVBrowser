@@ -36,9 +36,9 @@ internal class DiagnosticsJournal(private val directory: File) {
 
     fun append(event: EngineEvent) {
         val fields: Map<String, Any?> = when (event) {
-            is EngineEvent.PageStarted -> mapOf("url" to event.url)
-            is EngineEvent.PageFinished -> mapOf("url" to event.url)
-            is EngineEvent.PageVisualCommit -> mapOf("url" to event.url)
+            is EngineEvent.PageStarted -> mapOf("url" to event.url, "navigation_id" to event.navigationId)
+            is EngineEvent.PageFinished -> mapOf("url" to event.url, "navigation_id" to event.navigationId)
+            is EngineEvent.PageVisualCommit -> mapOf("url" to event.url, "navigation_id" to event.navigationId)
             is EngineEvent.NavigationError -> mapOf("navigation_id" to event.navigationId)
             is EngineEvent.NavigationCancelled -> mapOf("navigation_id" to event.navigationId)
             is EngineEvent.HistoryChanged -> mapOf(
