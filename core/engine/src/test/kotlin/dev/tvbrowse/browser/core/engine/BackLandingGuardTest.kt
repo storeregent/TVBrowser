@@ -1,5 +1,6 @@
 package dev.tvbrowse.browser.core.engine
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -59,7 +60,7 @@ class BackLandingGuardTest {
     @Test
     fun noCancellationWithoutBackOrWhenAccessibilityOrImeIsActive() {
         assertFalse(guard.cancelRequest(left, true, false))
-        guard.arm(left, blocked = true)
+        guard.arm(left, imeVisible = true)
         guard.commit(landing)
         assertFalse(guard.cancelRequest(left, true, false))
         guard.arm(left)
@@ -86,6 +87,54 @@ class BackLandingGuardTest {
         guard.commit(landing)
         assertFalse(guard.cancelRequest(left, true, false))
         assertTrue(guard.cancelRequest("https://example.org/new", true, false))
+    }
+
+    @Test
+    fun touchExplorationAloneDeterminesAccessibilityBlocking() {
+        assertTrue(isBackLandingGuardAllowed(touchExploration = false))
+        assertFalse(isBackLandingGuardAllowed(touchExploration = true))
+        guard.arm(left, touchExploration = true)
+        assertFalse(guard.cancelRequest(left, true, false))
+    }
+
+    @Test
+    fun transitionListenerReportsReasonsWithoutUrls() {
+        val transitions = mutableListOf<GuardTransition>()
+        guard.onTransition = transitions::add
+        guard.arm(left, imeVisible = true)
+        guard.arm(left, touchExploration = true)
+        guard.arm(left)
+        guard.input()
+        guard.arm(left)
+        guard.command()
+        guard.arm(left)
+        guard.commit(landing)
+        guard.commit("https://example.com/elsewhere")
+        guard.arm(left)
+        guard.reset(GuardReason.HostReset)
+        guard.arm(left)
+        guard.reset(GuardReason.RendererGone)
+        guard.arm(left)
+        guard.reset(GuardReason.TouchExploration)
+        assertEquals(
+            listOf(
+                GuardTransition(GuardTransitionKind.Blocked, GuardReason.Ime),
+                GuardTransition(GuardTransitionKind.Blocked, GuardReason.TouchExploration),
+                GuardTransition(GuardTransitionKind.Armed),
+                GuardTransition(GuardTransitionKind.Disarmed, GuardReason.Input),
+                GuardTransition(GuardTransitionKind.Armed),
+                GuardTransition(GuardTransitionKind.Disarmed, GuardReason.Command),
+                GuardTransition(GuardTransitionKind.Armed),
+                GuardTransition(GuardTransitionKind.Disarmed, GuardReason.CommitElsewhere),
+                GuardTransition(GuardTransitionKind.Armed),
+                GuardTransition(GuardTransitionKind.Disarmed, GuardReason.HostReset),
+                GuardTransition(GuardTransitionKind.Armed),
+                GuardTransition(GuardTransitionKind.Disarmed, GuardReason.RendererGone),
+                GuardTransition(GuardTransitionKind.Armed),
+                GuardTransition(GuardTransitionKind.Disarmed, GuardReason.TouchExploration),
+            ),
+            transitions,
+        )
     }
 
     @Test
