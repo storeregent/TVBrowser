@@ -49,6 +49,8 @@ data class UiState(
     val hudMenuOpen: Boolean = false,
     /** A new page is hidden until the engine reports its first visual commit. */
     val loading: Boolean = false,
+    /** The engine-assigned generation of the active main-frame navigation. */
+    val navigationId: Long = 0,
 ) {
     /** The "Not secure" label on `http://` pages (the real security chip comes with the HUD in W1.3). */
     val notSecure: Boolean get() = screen == Screen.Page && pageUrl?.startsWith("http://", ignoreCase = true) == true

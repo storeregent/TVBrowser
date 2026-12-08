@@ -9,13 +9,19 @@ enum class EngineUnavailableReason {
 /** Events that a [BrowserEngine] reports, always on the main thread. */
 sealed interface EngineEvent {
     /** A page load for [url] started. */
-    data class PageStarted(val url: String) : EngineEvent
+    data class PageStarted(val url: String, val navigationId: Long = 0) : EngineEvent
 
     /** The new main-frame page has its first committed visual; it can replace the loading panel. */
-    data class PageVisualCommit(val url: String) : EngineEvent
+    data class PageVisualCommit(val url: String, val navigationId: Long = 0) : EngineEvent
 
     /** The page load for [url] finished. */
-    data class PageFinished(val url: String) : EngineEvent
+    data class PageFinished(val url: String, val navigationId: Long = 0) : EngineEvent
+
+    /** A current main-frame navigation failed. */
+    data class NavigationError(val navigationId: Long) : EngineEvent
+
+    /** A current main-frame navigation was cancelled by browser policy. */
+    data class NavigationCancelled(val navigationId: Long) : EngineEvent
 
     /**
      * The engine's back/forward list changed. [canGoBack] is the engine's truth (TECH_SPEC §3.5); [currentUrl]

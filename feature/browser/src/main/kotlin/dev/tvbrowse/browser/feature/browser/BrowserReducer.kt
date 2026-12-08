@@ -53,12 +53,14 @@ object BrowserReducer {
     private fun onEngineEvent(state: UiState, event: EngineEvent): UiState = when (event) {
         is EngineEvent.PageStarted -> state.copy(
             pageUrl = event.url,
+            navigationId = event.navigationId,
             message = pageMessageCleared(state.message),
             hudVisible = true,
             loading = true,
         )
         is EngineEvent.PageVisualCommit -> if (event.url == state.pageUrl) state.copy(loading = false) else state
         is EngineEvent.PageFinished -> state.copy(pageUrl = event.url)
+        is EngineEvent.NavigationError, is EngineEvent.NavigationCancelled -> state
         is EngineEvent.HistoryChanged -> state.copy(
             canGoBack = event.canGoBack,
             pageUrl = event.currentUrl ?: state.pageUrl,
