@@ -36,16 +36,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import dev.tvbrowse.browser.core.ui.TvSafeArea
 import dev.tvbrowse.browser.core.ui.theme.TvColors
 import dev.tvbrowse.browser.core.ui.theme.TvLayout
 import dev.tvbrowse.browser.core.ui.theme.TvType
 import dev.tvbrowse.browser.core.ui.R as UiR
-
-/** Width of the temporary address field: room for a long address at the Body size. */
-private val AddressFieldMaxWidth = 960.dp
 
 /** Home: the wordmark and the temporary address field (brief §4.2). */
 @Composable
@@ -123,7 +119,7 @@ private fun AddressField(onSubmit: (String) -> Unit) {
             .onPreviewKeyEvent { event -> act(AddressFieldKeys.decide(event.toAddressInput(), keyboardOpened)) }
             .focusRequester(focusRequester)
             .onFocusChanged { focused = it.isFocused }
-            .widthIn(max = AddressFieldMaxWidth)
+            .widthIn(max = TvLayout.ColumnMaxWidth)
             .fillMaxWidth()
             .heightIn(min = TvLayout.MinFocusable)
             .background(if (focused) TvColors.SurfaceElevated else TvColors.Surface)

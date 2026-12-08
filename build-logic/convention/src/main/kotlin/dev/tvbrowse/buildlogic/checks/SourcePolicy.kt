@@ -143,6 +143,16 @@ object SourcePolicy {
             appliesTo = { isProductionSource(it) && "/logging/" !in it },
         ),
         SourceRule(
+            id = "feature-ui-literals",
+            description = "Browser feature chrome uses the shared :core:ui colour, size and motion tokens (W1.3)",
+            pattern = Regex(
+                """\b\d+(?:\.\d+)?\.(?:dp|sp|milliseconds)\b|\bColor\s*\(\s*0x|""" +
+                    """\bColor\.(?:Black|White|Red|Blue|Green|Yellow|Gray|DarkGray|LightGray)\b|""" +
+                    """\b(?:tween|delay)\s*\(\s*\d+|\bdurationMillis\s*=\s*\d+""",
+            ),
+            appliesTo = { isMainSource(it) && it.startsWith("feature/") },
+        ),
+        SourceRule(
             id = "literal-dependency-version",
             description = "No literal dependency or plugin versions in build scripts (ES-7.1)",
             pattern = Regex(
