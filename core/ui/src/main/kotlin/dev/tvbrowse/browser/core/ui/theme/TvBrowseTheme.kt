@@ -17,6 +17,7 @@ private val TvColorScheme = darkColorScheme(
 )
 
 private val TvTypography = Typography(
+    displayMedium = TvType.Display,
     displaySmall = TvType.Hero,
     titleLarge = TvType.Title,
     bodyLarge = TvType.Body,

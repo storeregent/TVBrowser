@@ -10,5 +10,6 @@ android {
 dependencies {
     api(libs.compose.ui)
     implementation(libs.compose.foundation)
+    implementation(libs.compose.animation.core)
     implementation(libs.tv.material)
 }
