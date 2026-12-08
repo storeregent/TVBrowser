@@ -40,6 +40,7 @@ internal class DiagnosticsJournal(private val directory: File) {
             is EngineEvent.PageFinished -> mapOf("url" to event.url, "navigation_id" to event.navigationId)
             is EngineEvent.PageVisualCommit -> mapOf("url" to event.url, "navigation_id" to event.navigationId)
             is EngineEvent.NavigationError -> mapOf("navigation_id" to event.navigationId)
+            is EngineEvent.SslFailure -> mapOf("navigation_id" to event.navigationId)
             is EngineEvent.NavigationCancelled -> mapOf("navigation_id" to event.navigationId)
             is EngineEvent.HistoryChanged -> mapOf(
                 "can_go_back" to event.canGoBack,

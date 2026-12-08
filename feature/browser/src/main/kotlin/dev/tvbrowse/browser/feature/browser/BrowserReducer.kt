@@ -19,6 +19,7 @@ object BrowserReducer {
         BrowserIntent.GoHome -> goHome(state)
         BrowserIntent.Forward -> if (state.canGoForward) Reduction(state, EngineCommand.GoForward) else Reduction(state)
         BrowserIntent.Reload -> Reduction(state, EngineCommand.Reload)
+        BrowserIntent.RetryError, BrowserIntent.ShowErrorDetails -> Reduction(state)
         BrowserIntent.ConfirmExternal -> Reduction(
             state.copy(externalTarget = null),
             state.externalTarget?.let { EngineCommand.OpenExternal(it) },

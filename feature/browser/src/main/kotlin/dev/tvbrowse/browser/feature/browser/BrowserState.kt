@@ -2,6 +2,7 @@ package dev.tvbrowse.browser.feature.browser
 
 import dev.tvbrowse.browser.core.engine.EngineCommand
 import dev.tvbrowse.browser.core.engine.EngineEvent
+import dev.tvbrowse.browser.core.engine.NetworkFailure
 import dev.tvbrowse.browser.core.engine.RefusalReason
 import dev.tvbrowse.browser.core.engine.UrlDecision
 
@@ -40,6 +41,13 @@ sealed interface UserMessage {
     data object WebViewTooOld : UserMessage
 }
 
+/** Browser-owned network or SSL error, never an HTTP response with a site-provided body. */
+sealed interface PageError {
+    data class Network(val failure: NetworkFailure, val url: String) : PageError
+
+    data class Ssl(val host: String, val errorType: String, val detailsVisible: Boolean = false) : PageError
+}
+
 /** Immutable UI state (TECH_SPEC §3.4 MVI). */
 data class UiState(
     val screen: Screen,
@@ -58,6 +66,7 @@ data class UiState(
     val signInDialog: Boolean = false,
     /** A sanitised external target awaiting explicit confirmation. */
     val externalTarget: String? = null,
+    val pageError: PageError? = null,
     /** The passive HUD does not take focus or consume Back. */
     val hudVisible: Boolean = false,
     val hudRevealCount: Int = 0,
@@ -84,6 +93,10 @@ sealed interface BrowserIntent {
     data object Forward : BrowserIntent
 
     data object Reload : BrowserIntent
+
+    data object RetryError : BrowserIntent
+
+    data object ShowErrorDetails : BrowserIntent
 
     /** The address field was submitted; `UrlPolicy` already decided. */
     data class SubmitAddress(val decision: UrlDecision) : BrowserIntent

@@ -6,6 +6,14 @@ enum class EngineUnavailableReason {
     WebViewTooOld,
 }
 
+/** Network-level failures only; HTTP response bodies remain the site's own page. */
+enum class NetworkFailure {
+    NoConnection,
+    Dns,
+    Timeout,
+    Connection,
+}
+
 /** Events that a [BrowserEngine] reports, always on the main thread. */
 sealed interface EngineEvent {
     /** A page load for [url] started. */
@@ -18,7 +26,10 @@ sealed interface EngineEvent {
     data class PageFinished(val url: String, val navigationId: Long) : EngineEvent
 
     /** A current main-frame navigation failed. */
-    data class NavigationError(val navigationId: Long) : EngineEvent
+    data class NavigationError(val navigationId: Long, val failure: NetworkFailure? = null) : EngineEvent
+
+    /** A certificate failure was cancelled; it can never be proceeded through. */
+    data class SslFailure(val navigationId: Long, val host: String, val errorType: String) : EngineEvent
 
     /** A current main-frame navigation was cancelled by browser policy. */
     data class NavigationCancelled(val navigationId: Long) : EngineEvent
