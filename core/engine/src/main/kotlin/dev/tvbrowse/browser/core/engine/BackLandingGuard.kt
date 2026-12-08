@@ -44,21 +44,23 @@ class BackLandingGuard {
         left != null && mainFrame && !hasGesture && normalized(url) == left
 
     private fun normalized(value: String?): String? {
-        if (value == null) return null
-        val uri = try {
-            URI(value)
-        } catch (_: IllegalArgumentException) {
-            return null
-        } catch (_: java.net.URISyntaxException) {
-            return null
+        val uri = value?.let(::parseUri)
+        val scheme = uri?.scheme?.lowercase(Locale.ROOT)
+        val host = uri?.host?.lowercase(Locale.ROOT)
+        return if (uri == null || scheme !in setOf("http", "https") || host == null) {
+            null
+        } else {
+            val port = if (uri.port >= 0) ":${uri.port}" else ""
+            val user = uri.rawUserInfo?.let { "$it@" }.orEmpty()
+            val path = uri.rawPath.orEmpty().ifEmpty { "/" }
+            val query = uri.rawQuery?.let { "?$it" }.orEmpty()
+            "$scheme://$user$host$port$path$query"
         }
-        val scheme = uri.scheme?.lowercase(Locale.ROOT) ?: return null
-        val host = uri.host?.lowercase(Locale.ROOT) ?: return null
-        if (scheme != "http" && scheme != "https") return null
-        val port = if (uri.port >= 0) ":${uri.port}" else ""
-        val user = uri.rawUserInfo?.let { "$it@" }.orEmpty()
-        val path = uri.rawPath.orEmpty().ifEmpty { "/" }
-        val query = uri.rawQuery?.let { "?$it" }.orEmpty()
-        return "$scheme://$user$host$port$path$query"
+    }
+
+    private fun parseUri(value: String): URI? = try {
+        URI(value)
+    } catch (_: java.net.URISyntaxException) {
+        null
     }
 }

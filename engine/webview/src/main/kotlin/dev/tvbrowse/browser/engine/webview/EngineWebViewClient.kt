@@ -70,23 +70,25 @@ internal class EngineWebViewClient(
         if (view === owner.liveWebView) {
             observer?.onEvent(NavigationEventKind.Request, view, request.url.toString(), request)
         }
-        if (view === owner.liveWebView && request.isForMainFrame) {
-            if (accessibilityEnabled()) guard.reset()
-            if (
-                guard.cancelRequest(
-                    request.url.toString(),
-                    mainFrame = true,
-                    hasGesture = request.hasGesture(),
-                )
-            ) {
+        val isLiveMainFrame = view === owner.liveWebView && request.isForMainFrame
+        if (isLiveMainFrame && accessibilityEnabled()) guard.reset()
+        val cancelLandingReturn = isLiveMainFrame && guard.cancelRequest(
+            request.url.toString(),
+            mainFrame = true,
+            hasGesture = request.hasGesture(),
+        )
+        return when {
+            cancelLandingReturn -> {
                 observer?.onEvent(NavigationEventKind.Cancelled, view, null)
                 bus.emit(EngineEvent.BackLandingReturnCancelled)
-                return true
+                true
+            }
+            PageNavigationPolicy.isWebScheme(request.url.scheme) -> false
+            else -> {
+                if (view === owner.liveWebView) bus.emit(EngineEvent.NonWebSchemeBlocked)
+                true
             }
         }
-        if (PageNavigationPolicy.isWebScheme(request.url.scheme)) return false
-        if (view === owner.liveWebView) bus.emit(EngineEvent.NonWebSchemeBlocked)
-        return true
     }
 
     /** §5.1: a certificate error always cancels the load. There is no "proceed anyway". */
