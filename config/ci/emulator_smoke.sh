@@ -157,7 +157,14 @@ if ! wait_for "$wait_ceiling_s" server_ready; then
   publish_summary
   exit 1
 fi
-test_page_base="http://10.0.2.2:$(tr -d '[:space:]' <"$out/test-page-server.port")"
+test_page_port="$(tr -d '[:space:]' <"$out/test-page-server.port")"
+test_page_base="http://10.0.2.2:$test_page_port"
+# WebView treats localhost as a secure context; use it for a real geolocation request without bypassing TLS.
+if adb reverse "tcp:$test_page_port" "tcp:$test_page_port" >"$out/reverse-port.txt" 2>&1; then
+  pass "local secure-context test page port forwarded to CI host"
+else
+  fail "could not forward localhost test page port; see reverse-port.txt"
+fi
 
 begin_step "instrumented tests on gmsDebug"
 adb install -r "$debug_apk" >"$out/install-debug.txt" 2>&1

@@ -87,6 +87,9 @@ def main(args: list[str]) -> int:
         return 1
     joined = " ".join(args)
     resumed = STATE / "resumed"
+    if args[:1] == ["reverse"] and os.environ.get("FAKE_ADB_REVERSE_FAIL", "0") == "1":
+        print("reverse forwarding unavailable", file=sys.stderr)
+        return 1
     if args[:1] in (["install"], ["uninstall"]):
         print("Success")
     elif args[:2] == ["logcat", "-d"]:

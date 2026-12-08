@@ -154,6 +154,11 @@ class EmulatorSmokeScriptTest(unittest.TestCase):
         self.assertEqual(1, code, summary)
         self.assertIn(f"**FAIL** installed versionName '0.1.0-w1.1', expected '{VERSION_BASE}+{SHORT_SHA}'", summary)
 
+    def test_missing_localhost_forward_is_a_failure(self) -> None:
+        code, summary = self.run_smoke(FAKE_ADB_REVERSE_FAIL="1")
+        self.assertEqual(1, code, summary)
+        self.assertIn("**FAIL** could not forward localhost test page port", summary)
+
     def test_cold_start_enforces_each_milestone_threshold(self) -> None:
         for sdk, limit in (("26", 229), ("36", 635)):
             with self.subTest(sdk=sdk, median=limit):

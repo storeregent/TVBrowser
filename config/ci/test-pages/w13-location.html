@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Location request test</title>
+<script>
+window.geoResult = 'not-requested';
+function askLocation() {
+  window.geoResult = 'pending';
+  navigator.geolocation.getCurrentPosition(
+    function () { window.geoResult = 'granted'; },
+    function (error) { window.geoResult = 'denied-' + error.code; }
+  );
+}
+</script></head>
+<body><h1>Location request test</h1><button id="to-next" onclick="askLocation()">Request location</button></body></html>

@@ -1,0 +1,45 @@
+package dev.tvbrowse.browser.engine
+
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.tvbrowse.browser.MainActivity
+import dev.tvbrowse.browser.feature.browser.BrowserTestTags
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Exercise a real secure-context request; a synthetic Chrome callback would not prove delivery. */
+@RunWith(AndroidJUnit4::class)
+class LocationRequestTest {
+    @get:Rule
+    val compose = engineComposeRule()
+    private val robot = BrowserRobot(compose)
+
+    @Before
+    fun setUp() {
+        robot.assumeSupportedWebView()
+        robot.resetEngine()
+    }
+
+    @Test
+    fun locationRequestIsDeniedAndExplainedToTheUser() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            val url = robot.pageUrl("w13-location.html").replace("10.0.2.2", "localhost")
+            robot.typeAddress(url)
+            robot.waitForPageText("Location request test")
+            compose.waitUntil(PAGE_TIMEOUT_MS) { !robot.exists(BrowserTestTags.LOADING_PANEL) }
+            assertEquals("localhost must be a secure context", "true", robot.evaluate("window.isSecureContext"))
+            robot.focusPageElementWithDpad("to-next")
+            robot.pressKey("DPAD_CENTER")
+            compose.waitUntil(PAGE_TIMEOUT_MS) { robot.evaluate("window.geoResult") != "\"not-requested\"" }
+            compose.waitUntil(PAGE_TIMEOUT_MS) { robot.evaluate("window.geoResult") != "\"pending\"" }
+            assertEquals("location is denied", "\"denied-1\"", robot.evaluate("window.geoResult"))
+            compose.waitUntil(PAGE_TIMEOUT_MS) { robot.exists(BrowserTestTags.MESSAGE) }
+            compose.onNodeWithTag(BrowserTestTags.MESSAGE).assertTextEquals("Location isn't supported in TVBrowse")
+        }
+    }
+}
