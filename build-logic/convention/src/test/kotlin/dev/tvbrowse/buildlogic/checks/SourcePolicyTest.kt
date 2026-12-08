@@ -122,6 +122,19 @@ class SourcePolicyTest {
     }
 
     @Test
+    fun featureChromeMustUseSharedTokensInsteadOfLiterals() {
+        val path = "feature/browser/src/main/kotlin/a/Chrome.kt"
+        val file = SourceFile(
+            path,
+            "val x = 24.dp\nval text = 16.sp\nval c = Color(0xFF000000)\nval a = tween(180)\n",
+        )
+        assertEquals(setOf("feature-ui-literals@$path"), keys(file))
+        val shared = SourceFile("core/ui/src/main/kotlin/a/Tokens.kt", "val x = 24.dp\n")
+        val test = SourceFile("feature/browser/src/test/kotlin/a/Test.kt", "val x = 24.dp\n")
+        assertTrue(keys(shared, test).isEmpty())
+    }
+
+    @Test
     fun failFirstOutcomeDetectsMissingAndUnexpectedHits() {
         val outcome = FailFirstOutcome.compare(expected = setOf("a", "b"), actual = setOf("b", "c"))
         assertEquals(setOf("a"), outcome.missing)

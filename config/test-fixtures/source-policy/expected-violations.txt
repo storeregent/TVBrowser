@@ -16,3 +16,4 @@ thread-sleep@app/src/test/kotlin/fixture/TestOnlyAllowed.kt
 thread-sleep@app/src/androidTest/kotlin/fixture/SleepInAndroidTest.kt
 intent-extras-in-main@app/src/main/kotlin/fixture/W12Violations.kt
 external-storage-in-main@app/src/main/kotlin/fixture/W12Violations.kt
+feature-ui-literals@feature/browser/src/main/kotlin/fixture/UiLiterals.kt

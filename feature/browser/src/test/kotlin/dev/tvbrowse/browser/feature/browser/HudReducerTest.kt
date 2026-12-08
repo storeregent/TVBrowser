@@ -1,0 +1,65 @@
+package dev.tvbrowse.browser.feature.browser
+
+import dev.tvbrowse.browser.core.engine.EngineCommand
+import dev.tvbrowse.browser.core.engine.EngineEvent
+import dev.tvbrowse.browser.core.engine.UrlDecision
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** L-1/L-3: a passive HUD does not intercept Back, but focused chrome does. */
+class HudReducerTest {
+    private val home = BrowserReducer.initialState(openTabs = 1)
+    private val url = "https://example.com/"
+
+    @Test
+    fun submissionShowsRequestedUrlAndPassiveLoadingImmediately() {
+        val page = BrowserReducer.reduce(home, BrowserIntent.SubmitAddress(UrlDecision.Allowed(url))).state
+        assertEquals(url, page.pageUrl)
+        assertTrue(page.loading)
+        assertTrue(page.hudVisible)
+        assertFalse(page.hudFocused)
+    }
+
+    @Test
+    fun visibleCommitFinishesLoadingAndIdleHideOnlyAffectsPassiveHud() {
+        val loading = home.copy(screen = Screen.Page, pageUrl = url, loading = true, hudVisible = true)
+        val visible = BrowserReducer.reduce(loading, BrowserIntent.Engine(EngineEvent.PageVisualCommit(url))).state
+        assertFalse(visible.loading)
+        assertTrue(visible.hudVisible)
+        val hidden = BrowserReducer.reduce(visible, BrowserIntent.HidePassiveHud).state
+        assertFalse(hidden.hudVisible)
+        val focused = visible.copy(hudFocused = true)
+        assertEquals(focused, BrowserReducer.reduce(focused, BrowserIntent.HidePassiveHud).state)
+    }
+
+    @Test
+    fun backWithPassiveHudGoesBackImmediately() {
+        val page = home.copy(screen = Screen.Page, canGoBack = true, hudVisible = true)
+        val back = BrowserReducer.reduce(page, BrowserIntent.Back)
+        assertEquals(EngineCommand.GoBack, back.command)
+        assertEquals(Screen.Page, back.state.screen)
+    }
+
+    @Test
+    fun backClosesFocusedHudBeforeNavigating() {
+        val page = home.copy(screen = Screen.Page, canGoBack = true, hudVisible = true, hudFocused = true)
+        val back = BrowserReducer.reduce(page, BrowserIntent.Back)
+        assertNull(back.command)
+        assertFalse(back.state.hudFocused)
+        assertFalse(back.state.hudVisible)
+    }
+
+    @Test
+    fun backClosesMenuBeforeFocusedHud() {
+        val page = home.copy(screen = Screen.Page, canGoBack = true, hudVisible = true, hudFocused = true)
+        val menu = BrowserReducer.reduce(page, BrowserIntent.OpenHudMenu).state
+        assertTrue(menu.hudMenuOpen)
+        val back = BrowserReducer.reduce(menu, BrowserIntent.Back)
+        assertNull(back.command)
+        assertFalse(back.state.hudMenuOpen)
+        assertTrue(back.state.hudFocused)
+    }
+}
