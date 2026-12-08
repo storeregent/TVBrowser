@@ -28,6 +28,7 @@ class WebViewFactory @Inject constructor(
     @param:ApplicationContext private val appContext: Context,
     private val defaults: SecurityDefaults,
     private val logger: Logger,
+    private val bus: EngineEventBus,
 ) {
     /**
      * The version name of the current WebView package, or null when none is installed or enabled (NFR-12).
@@ -72,6 +73,7 @@ class WebViewFactory @Inject constructor(
         }
         CookieManager.getInstance().setAcceptThirdPartyCookies(view, defaults.acceptThirdPartyCookies)
         view.webViewClient = client
+        view.webChromeClient = EngineWebChromeClient(bus)
     }
 
     // §5.1 sets both to false explicitly; the setters are deprecated since API 30 but still apply on API 26-29.

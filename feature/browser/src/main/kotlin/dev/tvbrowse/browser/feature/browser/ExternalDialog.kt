@@ -46,7 +46,11 @@ internal fun ExternalDialog(onCancel: () -> Unit, onOpen: () -> Unit) {
                         onClick = onCancel,
                         modifier = Modifier.focusRequester(cancelFocus).testTag(BrowserTestTags.EXTERNAL_CANCEL),
                     ) {
-                        Text(stringResource(R.string.external_cancel), style = TvType.Body, color = TvColors.TextPrimary)
+                        Text(
+                            stringResource(R.string.external_cancel),
+                            style = TvType.Body,
+                            color = TvColors.TextPrimary,
+                        )
                     }
                     TvAction(onClick = onOpen, modifier = Modifier.testTag(BrowserTestTags.EXTERNAL_OPEN)) {
                         Text(stringResource(R.string.external_open), style = TvType.Body, color = TvColors.TextPrimary)

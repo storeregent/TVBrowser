@@ -52,6 +52,8 @@ internal class DiagnosticsJournal(private val directory: File) {
             is EngineEvent.EngineUnavailable -> mapOf("reason" to event.reason.name)
             is EngineEvent.ExternalNavigationRequested -> emptyMap()
             EngineEvent.NoExternalApp,
+            EngineEvent.LocationUnsupported,
+            EngineEvent.MediaPermissionUnsupported,
             EngineEvent.UnhandledUp,
             EngineEvent.SignInBlocked,
             EngineEvent.BackLandingReturnCancelled,

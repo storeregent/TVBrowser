@@ -56,6 +56,12 @@ sealed interface EngineEvent {
     /** No activity resolved or the page requested a disallowed external target. */
     data object NoExternalApp : EngineEvent
 
+    /** The WebView asked for geolocation; the engine denied it. */
+    data object LocationUnsupported : EngineEvent
+
+    /** The WebView asked for a protected media resource; the engine denied it. */
+    data object MediaPermissionUnsupported : EngineEvent
+
     /** The Back landing guard cancelled an attempted return; contains no URL. */
     data object BackLandingReturnCancelled : EngineEvent
 

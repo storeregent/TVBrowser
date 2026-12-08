@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="message_location_unsupported">Location isn\'t supported in TVBrowse</string>
+    <string name="message_media_permission_unsupported">This site\'s permission request isn\'t supported yet</string>
     <string name="external_title">Open another app?</string>
     <string name="external_body">This link opens another app.</string>
     <string name="external_cancel">Cancel</string>

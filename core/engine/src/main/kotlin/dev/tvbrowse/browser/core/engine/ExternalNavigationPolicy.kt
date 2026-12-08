@@ -11,7 +11,8 @@ import java.util.Locale
  */
 object ExternalNavigationPolicy {
     fun sanitizedTarget(input: String): String? {
-        if (input.isEmpty() || input.length > MAX_LENGTH || input.any { it.isWhitespace() || it.isISOControl() }) {
+        val invalidCharacters = input.any { it.isWhitespace() || it.isISOControl() }
+        if (input.isEmpty() || input.length > MAX_LENGTH || invalidCharacters) {
             return null
         }
         val candidate = if (input.startsWith("intent:", ignoreCase = true)) intentData(input) else input

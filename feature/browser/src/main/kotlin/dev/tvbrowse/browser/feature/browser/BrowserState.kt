@@ -25,6 +25,11 @@ sealed interface UserMessage {
     /** A confirmed or malformed external link has no safe handler. */
     data object NoExternalApp : UserMessage
 
+    /** Site location or protected media permission was denied. */
+    data object LocationUnsupported : UserMessage
+
+    data object MediaPermissionUnsupported : UserMessage
+
     /** A TLS certificate error cancelled the load (§5.1). */
     data object SslError : UserMessage
 

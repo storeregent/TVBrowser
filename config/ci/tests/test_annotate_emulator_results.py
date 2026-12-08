@@ -146,6 +146,15 @@ class AnnotateEmulatorResultsTest(unittest.TestCase):
             self.notice_text(lines),
         )
 
+    def test_shell_observations_are_visible_and_missing_ones_not_tested(self) -> None:
+        (self.out / "instrumentation.txt").write_text(
+            "INSTRUMENTATION_STATUS: shell_result=T-17: NOT TESTED UP did not focus HUD Back\n"
+            "INSTRUMENTATION_STATUS_CODE: 0\n"
+        )
+        notices = self.notice_text(self.annotate(HEALTHY, "success"))
+        self.assertIn("T-17: NOT TESTED UP did not focus HUD Back", notices)
+        self.assertIn("T-18: NOT TESTED (no result reported)", notices)
+
     def test_i1_results_and_missing_cases_are_visible_in_annotations(self) -> None:
         (self.out / "instrumentation.txt").write_text(
             "INSTRUMENTATION_STATUS: i1_result=pushState: reached Home after 3 Back presses\n"

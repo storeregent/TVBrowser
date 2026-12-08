@@ -214,11 +214,24 @@ def i1_results(out: Path) -> list[str]:
     return [f"I-1 {case}: {results.get(case, 'NOT TESTED (no result reported)')}" for case in I1_CASES]
 
 
+def shell_results(out: Path) -> list[str]:
+    """Record T-17/T-18 observations, including unavailable signals and skipped tests."""
+    found: dict[str, str] = {}
+    prefix = "INSTRUMENTATION_STATUS: shell_result="
+    for line in _read(out / "instrumentation.txt").splitlines():
+        if line.startswith(prefix):
+            case, separator, value = line[len(prefix):].partition(": ")
+            if separator and case in ("T-17", "T-18"):
+                found[case] = value
+    return [f"{case}: {found.get(case, 'NOT TESTED (no result reported)')}" for case in ("T-17", "T-18")]
+
+
 MODES = {
     "tests": lambda out: [tests_line(out)],
     "details": details,
     "history": lambda out: [history_line(out)],
     "i1": i1_results,
+    "shell": shell_results,
 }
 
 

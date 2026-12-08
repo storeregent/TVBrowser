@@ -53,12 +53,13 @@ object BrowserReducer {
      * The §3.5 Back stack for W1.2: the recovery-limit message first, then the page history (case 1), then Home
      * (case 2). On Home the callback is disabled and the system finishes the Activity.
      */
-    fun backDecision(state: UiState): BackDecision = if (
-        state.recoveryLimitShown || state.signInDialog || state.externalTarget != null || state.screen == Screen.Page
-    ) {
-        BackDecision.AppHandles
-    } else {
-        BackDecision.SystemFinishes
+    fun backDecision(state: UiState): BackDecision {
+        val modalVisible = state.recoveryLimitShown || state.signInDialog || state.externalTarget != null
+        return if (modalVisible || state.screen == Screen.Page) {
+            BackDecision.AppHandles
+        } else {
+            BackDecision.SystemFinishes
+        }
     }
 
     private fun back(state: UiState): Reduction = when {
@@ -170,9 +171,15 @@ object BrowserReducer {
             loading = false,
             pageUrl = state.committedUrl ?: state.pageUrl,
         )
+        else -> onSecurityEvent(state, event)
+    }
+
+    private fun onSecurityEvent(state: UiState, event: EngineEvent): UiState = when (event) {
         EngineEvent.NonWebSchemeBlocked -> state.copy(message = UserMessage.NonWebSchemeBlocked, loading = false)
         is EngineEvent.ExternalNavigationRequested -> state.copy(externalTarget = event.target, loading = false)
         EngineEvent.NoExternalApp -> state.copy(message = UserMessage.NoExternalApp, loading = false)
+        EngineEvent.LocationUnsupported -> state.copy(message = UserMessage.LocationUnsupported)
+        EngineEvent.MediaPermissionUnsupported -> state.copy(message = UserMessage.MediaPermissionUnsupported)
         EngineEvent.BackLandingReturnCancelled -> state.copy(loading = false)
         EngineEvent.SslErrorCancelled -> state.copy(message = UserMessage.SslError, loading = false)
         else -> state
@@ -190,7 +197,11 @@ object BrowserReducer {
 
     /** A new page load clears the messages about the previous page, but not the address field message. */
     private fun pageMessageCleared(message: UserMessage?): UserMessage? = when (message) {
-        UserMessage.NonWebSchemeBlocked, UserMessage.NoExternalApp, UserMessage.SslError -> null
+        UserMessage.NonWebSchemeBlocked,
+        UserMessage.NoExternalApp,
+        UserMessage.LocationUnsupported,
+        UserMessage.MediaPermissionUnsupported,
+        UserMessage.SslError -> null
         else -> message
     }
 
