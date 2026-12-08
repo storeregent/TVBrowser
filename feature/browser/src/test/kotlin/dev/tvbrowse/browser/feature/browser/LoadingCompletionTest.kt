@@ -1,6 +1,7 @@
 package dev.tvbrowse.browser.feature.browser
 
 import dev.tvbrowse.browser.core.engine.EngineEvent
+import dev.tvbrowse.browser.core.engine.UrlDecision
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -9,7 +10,8 @@ import org.junit.Test
 class LoadingCompletionTest {
     private val initial = BrowserReducer.initialState(1).copy(screen = Screen.Page)
 
-    private fun UiState.event(event: EngineEvent): UiState = BrowserReducer.reduce(this, BrowserIntent.Engine(event)).state
+    private fun UiState.event(event: EngineEvent): UiState =
+        BrowserReducer.reduce(this, BrowserIntent.Engine(event)).state
 
     @Test
     fun visualCommitUsesGenerationNotExactUrl() {
@@ -38,6 +40,21 @@ class LoadingCompletionTest {
         assertFalse(current.event(EngineEvent.NavigationCancelled(6)).loading)
         assertTrue(current.event(EngineEvent.NavigationError(5)).loading)
         assertTrue(current.event(EngineEvent.NavigationCancelled(5)).loading)
+    }
+
+    @Test
+    fun aFragmentOnlyAddressChangeKeepsTheCurrentPageVisible() {
+        val page = initial.copy(pageUrl = "https://example.test/path#one")
+        val fragment = BrowserReducer.reduce(
+            page,
+            BrowserIntent.SubmitAddress(UrlDecision.Allowed("https://example.test/path#two")),
+        ).state
+        assertFalse(fragment.loading)
+        val query = BrowserReducer.reduce(
+            page,
+            BrowserIntent.SubmitAddress(UrlDecision.Allowed("https://example.test/path?q=other")),
+        ).state
+        assertTrue(query.loading)
     }
 
     @Test
