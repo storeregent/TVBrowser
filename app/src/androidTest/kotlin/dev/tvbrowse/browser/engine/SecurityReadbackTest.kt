@@ -74,6 +74,10 @@ class SecurityReadbackTest {
             robot.typeAddress(url)
 
             robot.waitForPageText(PAGE_A_TEXT)
+            if (!robot.exists(BrowserTestTags.NOT_SECURE)) {
+                robot.shell("input keyevent --longpress DPAD_CENTER")
+                compose.waitUntil(PAGE_TIMEOUT_MS) { robot.exists(BrowserTestTags.NOT_SECURE) }
+            }
             compose.onNodeWithTag(BrowserTestTags.NOT_SECURE).assertIsDisplayed()
         }
     }

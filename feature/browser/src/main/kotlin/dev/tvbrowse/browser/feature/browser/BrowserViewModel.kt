@@ -48,8 +48,13 @@ class BrowserViewModel @Inject constructor(
     fun onIntent(intent: BrowserIntent) {
         val before = mutableState.value
         val reduction = BrowserReducer.reduce(before, intent)
-        mutableState.value = reduction.state
-        updateHudTimer(before, reduction.state, intent)
+        val after = if (!before.hudVisible && reduction.state.hudVisible) {
+            reduction.state.copy(hudRevealCount = before.hudRevealCount + 1)
+        } else {
+            reduction.state
+        }
+        mutableState.value = after
+        updateHudTimer(before, after, intent)
         reduction.command?.let(engine::execute)
     }
 

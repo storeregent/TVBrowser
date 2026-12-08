@@ -11,6 +11,9 @@ sealed interface EngineCommand {
     /** Go one entry back in the engine's own history (TECH_SPEC §3.5). */
     data object GoBack : EngineCommand
 
+    /** Go one entry forward in the engine history. */
+    data object GoForward : EngineCommand
+
     /** Disarm the Back landing guard after user input or IME visibility. */
     data object UserInput : EngineCommand
 

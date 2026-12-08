@@ -129,7 +129,8 @@ def main(args: list[str]) -> int:
         if dump.exists():
             sys.stdout.write(dump.read_text())
     elif "dumpsys package" in joined:
-        print(f"    versionCode=1 minSdk=26 targetSdk=36\n    versionName={os.environ['FAKE_ADB_VERSION_NAME']}")
+        version_code = os.environ.get("FAKE_ADB_VERSION_CODE", "1")
+        print(f"    versionCode={version_code} minSdk=26 targetSdk=36\n    versionName={os.environ['FAKE_ADB_VERSION_NAME']}")
     elif "am start -S -W" in joined:
         resumed.write_text(APP)
         print("Status: ok\nLaunchState: COLD\nActivity: " + APP + "\nTotalTime: 812\nWaitTime: 820\nComplete")

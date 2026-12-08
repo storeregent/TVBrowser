@@ -9,7 +9,8 @@
 #   4. StrictMode gate (P-3): no StrictMode violation from dev.tvbrowse in the logcat of the debug run.
 #   5. Pull the debug diagnostics JSONL (brief §4.5) with `adb exec-out run-as`, before the debug build is gone.
 #   6. Install gmsReleaseLike OVER gmsDebug with `adb install -r` (no uninstall): same package and FD-10 key.
-#      The installed versionName must be <tvbrowse.versionName in gradle.properties>+<short SHA of the APK>.
+#      The installed versionName must be <tvbrowse.versionName in gradle.properties>+<short SHA of the APK>;
+#      versionCode must match BuildVersion's fixed offset plus the workflow run number (B-7).
 #   7. Cold start of gmsReleaseLike: 5 x `am start -S -W`, median of TotalTime.
 #   8. T-8: on gmsReleaseLike, the focused address field takes typed keys + Enter; chrome://crash is refused.
 #   9. Screenshot of Home, then Back: the app must leave the foreground (Back exits on Home).
@@ -206,6 +207,22 @@ if [ "$version_name" = "$version_base+$short_sha" ]; then
   pass "installed versionName $version_name (shown in TV Settings → Apps)"
 else
   fail "installed versionName '${version_name}', expected '$version_base+$short_sha'"
+fi
+
+# Keep the B-7 offset in sync with BuildVersion.VERSION_CODE_OFFSET. Local builds use 1.
+version_code_expected=1
+if [ -n "${GITHUB_RUN_NUMBER:-}" ]; then
+  if [[ "$GITHUB_RUN_NUMBER" =~ ^[0-9]+$ ]] && [ "${#GITHUB_RUN_NUMBER}" -le 10 ]; then
+    version_code_expected=$((100000 + 10#$GITHUB_RUN_NUMBER))
+  else
+    fail "invalid GITHUB_RUN_NUMBER for B-7 versionCode"
+  fi
+fi
+version_code="$({ adb shell dumpsys package "$pkg" || true; } | tr -d '\r' | grep -m 1 -oE 'versionCode=[0-9]+' | cut -d= -f2 || true)"
+if [ "$version_code" = "$version_code_expected" ]; then
+  pass "installed versionCode $version_code"
+else
+  fail "installed versionCode '$version_code', expected '$version_code_expected'"
 fi
 
 begin_step "cold start x5"

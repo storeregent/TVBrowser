@@ -39,7 +39,15 @@ fun BrowserScreen(
                 onDismiss = { viewModel.onIntent(BrowserIntent.DismissRecoveryLimit) },
             )
             state.screen == Screen.Home -> HomeContent(state = state, onSubmit = viewModel::onAddressSubmitted)
-            else -> PageContent(state = state, engineSurface = engineSurface)
+            else -> PageContent(
+                state = state,
+                engineSurface = engineSurface,
+                onIntent = viewModel::onIntent,
+                onSubmit = viewModel::onAddressSubmitted,
+            )
+        }
+        if (state.signInDialog) {
+            SignInDialog(onDismiss = { viewModel.onIntent(BrowserIntent.DismissSignIn) })
         }
     }
 }

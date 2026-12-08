@@ -88,6 +88,11 @@ class WebViewProcessOwner @Inject constructor(
         }
     }
 
+    /** Return input focus to the live page when focused browser chrome closes. */
+    fun focusPage() {
+        host.webView?.let(host::focus)
+    }
+
     /** Home covers the page: pause its media and rendering (the WebView itself stays alive). */
     fun onSurfaceHidden() {
         surfaceShown = false

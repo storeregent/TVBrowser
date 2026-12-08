@@ -32,6 +32,7 @@ sealed interface EngineEvent {
         val currentUrl: String?,
         val currentIndex: Int = -1,
         val historySize: Int = 0,
+        val canGoForward: Boolean = false,
     ) : EngineEvent
 
     /**
@@ -51,6 +52,9 @@ sealed interface EngineEvent {
 
     /** The Back landing guard cancelled an attempted return; contains no URL. */
     data object BackLandingReturnCancelled : EngineEvent
+
+    /** The page did not consume the remote's Up key. */
+    data object UnhandledUp : EngineEvent
 
     /** A main-frame Google Accounts navigation was blocked by FR-56. */
     data object SignInBlocked : EngineEvent

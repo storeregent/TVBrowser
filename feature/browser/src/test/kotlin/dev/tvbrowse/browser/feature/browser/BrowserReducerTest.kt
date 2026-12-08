@@ -32,7 +32,7 @@ class BrowserReducerTest {
         val reduction = BrowserReducer.reduce(home, open("https://example.com"))
 
         assertEquals(Screen.Page, reduction.state.screen)
-        assertEquals(EngineCommand.LoadUrl("https://example.com"), reduction.command)
+        assertEquals(EngineCommand.LoadUrl("https://example.com", newRoot = true), reduction.command)
         assertEquals(BackDecision.AppHandles, BrowserReducer.backDecision(reduction.state))
     }
 
@@ -63,7 +63,7 @@ class BrowserReducerTest {
         // §3.5 case 2: on the first page Back shows Home; on Home the system finishes the Activity.
         val pageA = backOnB.state.after(engine(EngineEvent.HistoryChanged(false, "https://a.example/")))
         val backOnA = BrowserReducer.reduce(pageA, BrowserIntent.Back)
-        assertNull(backOnA.command)
+        assertEquals(EngineCommand.StopForHome, backOnA.command)
         assertEquals(Screen.Home, backOnA.state.screen)
         assertEquals(BackDecision.SystemFinishes, BrowserReducer.backDecision(backOnA.state))
     }

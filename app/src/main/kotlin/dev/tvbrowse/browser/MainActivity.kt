@@ -38,7 +38,11 @@ class MainActivity : ComponentActivity() {
     private val viewModel: BrowserViewModel by viewModels()
 
     private val inputController by lazy {
-        InputController(onBack = { viewModel.onIntent(BrowserIntent.Back) }, onInput = viewModel::onUserInput)
+        InputController(
+            onBack = { viewModel.onIntent(BrowserIntent.Back) },
+            onInput = viewModel::onUserInput,
+            onMenu = { viewModel.onIntent(BrowserIntent.OpenHudMenu) },
+        )
     }
 
     @Inject
@@ -56,7 +60,10 @@ class MainActivity : ComponentActivity() {
         // The WebView is created later, on the first navigation, with this Activity as its context.
         processOwner.attachHost(this, lifecycle)
         val overlay = diagnostics.orElse(null)
-        window.callback = ObservingWindowCallback(window.callback, inputController)
+        window.callback = ObservingWindowCallback(window.callback, inputController) {
+            engineSurface.hasPageFocus() && !viewModel.state.value.hudFocused && !viewModel.state.value.signInDialog &&
+                ViewCompat.getRootWindowInsets(window.decorView)?.isVisible(WindowInsetsCompat.Type.ime()) != true
+        }
         ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { _, insets ->
             if (insets.isVisible(WindowInsetsCompat.Type.ime())) inputController.onUserInput()
             insets
@@ -90,10 +97,15 @@ class MainActivity : ComponentActivity() {
 private class ObservingWindowCallback(
     private val original: Window.Callback,
     private val input: InputController,
+    private val pageFocused: () -> Boolean,
 ) : Window.Callback by original {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN) input.onUserInput()
-        return original.dispatchKeyEvent(event)
+        return if (input.handlePageKey(event, pageFocused) { original.dispatchKeyEvent(it) }) {
+            true
+        } else {
+            original.dispatchKeyEvent(event)
+        }
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {

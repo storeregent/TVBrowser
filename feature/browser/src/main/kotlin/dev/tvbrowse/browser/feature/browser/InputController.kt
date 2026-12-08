@@ -1,5 +1,10 @@
 package dev.tvbrowse.browser.feature.browser
 
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.view.KeyEvent
+import android.view.ViewConfiguration
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.OnBackPressedDispatcher
 import androidx.annotation.VisibleForTesting
@@ -10,7 +15,90 @@ import androidx.lifecycle.LifecycleOwner
  * No other class registers Back callbacks. W1.1 has one callback, derived from [BackDecision]:
  * on Home it is disabled, so the system finishes the Activity.
  */
-class InputController(private val onBack: () -> Unit, private val onInput: () -> Unit = {}) {
+class InputController(
+    private val onBack: () -> Unit,
+    private val onInput: () -> Unit = {},
+    private val onMenu: () -> Unit = {},
+) {
+    private val handler by lazy { Handler(Looper.getMainLooper()) }
+    private val longPressMillis by lazy { ViewConfiguration.getLongPressTimeout().toLong() }
+    private val okPress by lazy { OkPressClassifier(longPressMillis) }
+    private var initialDown: KeyEvent? = null
+    private var deadline: Runnable? = null
+    private var menuCaptured = false
+
+    /**
+     * Defer page OK until key-up or the system deadline. Replay copies the original native DOWN and UP unchanged,
+     * including device ID, source, scan code, meta state and timing. Browser chrome and the IME bypass this path.
+     */
+    fun handlePageKey(event: KeyEvent, pageFocused: () -> Boolean, replay: (KeyEvent) -> Unit): Boolean = when {
+        event.keyCode == KeyEvent.KEYCODE_MENU -> handleMenuKey(event, pageFocused())
+        event.keyCode != KeyEvent.KEYCODE_DPAD_CENTER -> false
+        event.action == KeyEvent.ACTION_DOWN && initialDown == null && pageFocused() -> {
+            initialDown = KeyEvent(event)
+            okPress.down(SystemClock.uptimeMillis())
+            scheduleDeadline(pageFocused)
+            true
+        }
+        initialDown == null -> false
+        else -> handlePendingOk(event, pageFocused, replay)
+    }
+
+    private fun handleMenuKey(event: KeyEvent, pageFocused: Boolean): Boolean = when {
+        event.action == KeyEvent.ACTION_DOWN && pageFocused -> {
+            if (!menuCaptured && event.repeatCount == 0) onMenu()
+            menuCaptured = true
+            true
+        }
+        event.action == KeyEvent.ACTION_UP && menuCaptured -> {
+            menuCaptured = false
+            true
+        }
+        else -> false
+    }
+
+    private fun handlePendingOk(event: KeyEvent, pageFocused: () -> Boolean, replay: (KeyEvent) -> Unit): Boolean =
+        when (event.action) {
+            KeyEvent.ACTION_DOWN -> {
+                // A fresh down with a new downTime means the preceding up was lost.
+                if (event.repeatCount == 0 && event.downTime != initialDown?.downTime) {
+                    clearPress()
+                    handlePageKey(event, pageFocused, replay)
+                } else {
+                    okPress.down(SystemClock.uptimeMillis())
+                    true
+                }
+            }
+            KeyEvent.ACTION_UP -> finishOk(event, pageFocused, replay)
+            else -> false
+        }
+
+    private fun finishOk(event: KeyEvent, pageFocused: () -> Boolean, replay: (KeyEvent) -> Unit): Boolean {
+        val result = okPress.up(SystemClock.uptimeMillis())
+        if (result == OkPressResult.OpenMenu && pageFocused()) onMenu()
+        if (result == OkPressResult.Replay && pageFocused()) {
+            initialDown?.let(replay)
+            replay(KeyEvent(event))
+        }
+        clearPress()
+        return true
+    }
+
+    private fun scheduleDeadline(pageFocused: () -> Boolean) {
+        val action = Runnable {
+            if (pageFocused() && okPress.timeout(SystemClock.uptimeMillis()) == OkPressResult.OpenMenu) onMenu()
+        }
+        deadline = action
+        handler.postDelayed(action, longPressMillis)
+    }
+
+    private fun clearPress() {
+        deadline?.let(handler::removeCallbacks)
+        deadline = null
+        initialDown = null
+        okPress.cancel()
+    }
+
     /** Observe user input without consuming it or registering an additional Back callback. */
     fun onUserInput() = onInput()
 
@@ -26,6 +114,8 @@ class InputController(private val onBack: () -> Unit, private val onInput: () ->
     }
 
     fun detach() {
+        if (initialDown != null) clearPress()
+        menuCaptured = false
         backCallback.remove()
     }
 

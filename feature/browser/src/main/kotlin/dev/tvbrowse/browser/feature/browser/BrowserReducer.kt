@@ -3,6 +3,7 @@ package dev.tvbrowse.browser.feature.browser
 import dev.tvbrowse.browser.core.engine.EngineCommand
 import dev.tvbrowse.browser.core.engine.EngineEvent
 import dev.tvbrowse.browser.core.engine.EngineUnavailableReason
+import dev.tvbrowse.browser.core.engine.SignInPolicy
 import dev.tvbrowse.browser.core.engine.UrlDecision
 import dev.tvbrowse.browser.core.engine.isSameDocumentNavigation
 
@@ -12,10 +13,12 @@ object BrowserReducer {
 
     fun reduce(state: UiState, intent: BrowserIntent): Reduction = when (intent) {
         BrowserIntent.Back -> back(state)
-        BrowserIntent.GoHome -> Reduction(state)
+        BrowserIntent.GoHome -> goHome(state)
+        BrowserIntent.Forward -> if (state.canGoForward) Reduction(state, EngineCommand.GoForward) else Reduction(state)
+        BrowserIntent.Reload -> Reduction(state, EngineCommand.Reload)
         is BrowserIntent.SubmitAddress -> submit(state, intent.decision)
         BrowserIntent.DismissRecoveryLimit -> Reduction(state.copy(recoveryLimitShown = false))
-        BrowserIntent.DismissSignIn -> Reduction(state)
+        BrowserIntent.DismissSignIn -> Reduction(state.copy(signInDialog = false))
         BrowserIntent.FocusHud -> Reduction(state.copy(hudVisible = true, hudFocused = true, hudMenuOpen = false))
         BrowserIntent.OpenHudMenu -> Reduction(state.copy(hudVisible = true, hudFocused = true, hudMenuOpen = true))
         BrowserIntent.HidePassiveHud -> Reduction(
@@ -28,7 +31,9 @@ object BrowserReducer {
      * The §3.5 Back stack for W1.2: the recovery-limit message first, then the page history (case 1), then Home
      * (case 2). On Home the callback is disabled and the system finishes the Activity.
      */
-    fun backDecision(state: UiState): BackDecision = if (state.recoveryLimitShown || state.screen == Screen.Page) {
+    fun backDecision(state: UiState): BackDecision = if (
+        state.recoveryLimitShown || state.signInDialog || state.screen == Screen.Page
+    ) {
         BackDecision.AppHandles
     } else {
         BackDecision.SystemFinishes
@@ -36,17 +41,34 @@ object BrowserReducer {
 
     private fun back(state: UiState): Reduction = when {
         state.recoveryLimitShown -> Reduction(state.copy(recoveryLimitShown = false))
+        state.signInDialog -> Reduction(state.copy(signInDialog = false))
         state.hudMenuOpen -> Reduction(state.copy(hudMenuOpen = false))
         state.hudFocused -> Reduction(state.copy(hudFocused = false, hudVisible = false))
         state.screen == Screen.Page && state.canGoBack -> Reduction(state.copy(hudVisible = true), EngineCommand.GoBack)
-        state.screen == Screen.Page -> Reduction(
-            state.copy(screen = Screen.Home, message = null, hudVisible = false, loading = false),
-        )
+        state.screen == Screen.Page -> goHome(state)
         else -> Reduction(state)
     }
 
+    private fun goHome(state: UiState): Reduction = Reduction(
+        state.copy(
+            screen = Screen.Home,
+            pageUrl = null,
+            committedUrl = null,
+            canGoBack = false,
+            canGoForward = false,
+            message = null,
+            hudVisible = false,
+            hudFocused = false,
+            hudMenuOpen = false,
+            loading = false,
+        ),
+        EngineCommand.StopForHome,
+    )
+
     private fun submit(state: UiState, decision: UrlDecision): Reduction = when (decision) {
-        is UrlDecision.Allowed -> {
+        is UrlDecision.Allowed -> if (SignInPolicy.isBlockedUrl(decision.url)) {
+            Reduction(state.copy(signInDialog = true, loading = false))
+        } else {
             val sameDocument = state.screen == Screen.Page && isSameDocumentNavigation(state.pageUrl, decision.url)
             Reduction(
                 state.copy(
@@ -54,10 +76,14 @@ object BrowserReducer {
                     pageUrl = decision.url,
                     message = null,
                     hudVisible = true,
+                    hudFocused = false,
+                    hudMenuOpen = false,
                     loading = !sameDocument,
+                    canGoBack = if (state.screen == Screen.Home) false else state.canGoBack,
+                    canGoForward = if (state.screen == Screen.Home) false else state.canGoForward,
                     navigationId = if (sameDocument) state.navigationId else AWAITING_START,
                 ),
-                EngineCommand.LoadUrl(decision.url),
+                EngineCommand.LoadUrl(decision.url, newRoot = state.screen == Screen.Home),
             )
         }
         is UrlDecision.Refused -> Reduction(state.copy(message = UserMessage.Refused(decision.reason)))
@@ -85,6 +111,7 @@ object BrowserReducer {
     private fun onOtherEngineEvent(state: UiState, event: EngineEvent): UiState = when (event) {
         is EngineEvent.HistoryChanged -> state.copy(
             canGoBack = event.canGoBack,
+            canGoForward = event.canGoForward,
             pageUrl = event.currentUrl ?: state.pageUrl,
         )
         // §3.5 case 4: the reloaded page is the first page of a new WebView, so Back shows Home.
@@ -104,6 +131,12 @@ object BrowserReducer {
             message = unavailable(event.reason),
             loading = false,
         )
+        EngineEvent.UnhandledUp -> state.copy(hudVisible = true, hudFocused = true)
+        EngineEvent.SignInBlocked -> state.copy(
+            signInDialog = true,
+            loading = false,
+            pageUrl = state.committedUrl ?: state.pageUrl,
+        )
         EngineEvent.NonWebSchemeBlocked -> state.copy(message = UserMessage.NonWebSchemeBlocked, loading = false)
         EngineEvent.BackLandingReturnCancelled -> state.copy(loading = false)
         EngineEvent.SslErrorCancelled -> state.copy(message = UserMessage.SslError, loading = false)
@@ -112,7 +145,7 @@ object BrowserReducer {
 
     private fun finishNavigation(state: UiState, navigationId: Long, url: String? = null): UiState =
         if (state.screen == Screen.Page && navigationId == state.navigationId) {
-            state.copy(loading = false, pageUrl = url ?: state.pageUrl)
+            state.copy(loading = false, pageUrl = url ?: state.pageUrl, committedUrl = url ?: state.committedUrl)
         } else {
             state
         }

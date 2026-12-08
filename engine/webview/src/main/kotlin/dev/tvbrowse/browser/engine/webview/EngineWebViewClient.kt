@@ -2,6 +2,7 @@ package dev.tvbrowse.browser.engine.webview
 
 import android.graphics.Bitmap
 import android.net.http.SslError
+import android.view.KeyEvent
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
 import android.webkit.WebResourceError
@@ -12,6 +13,7 @@ import dev.tvbrowse.browser.core.engine.BackLandingGuard
 import dev.tvbrowse.browser.core.engine.EngineEvent
 import dev.tvbrowse.browser.core.engine.GuardReason
 import dev.tvbrowse.browser.core.engine.PageNavigationPolicy
+import dev.tvbrowse.browser.core.engine.SignInPolicy
 import dev.tvbrowse.browser.core.engine.TabManager
 import dev.tvbrowse.browser.core.engine.isBackLandingGuardAllowed
 
@@ -31,6 +33,19 @@ internal class EngineWebViewClient(
     private val touchExploration: () -> Boolean,
 ) : WebViewClient() {
     private var navigationId = 0L
+    private var pendingRoot = false
+    private var rootStarted = false
+
+    /** The next real main-frame commit should become the first entry after a navigation from Home. */
+    fun startRoot() {
+        pendingRoot = true
+        rootStarted = false
+    }
+
+    fun cancelRoot() {
+        pendingRoot = false
+        rootStarted = false
+    }
 
     /** Begin a browser command before invoking WebView, including commands with no PageStarted callback. */
     fun beginNavigation(url: String) {
@@ -41,6 +56,7 @@ internal class EngineWebViewClient(
     override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
         if (url != null && view === owner.liveWebView) {
             observer?.onEvent(NavigationEventKind.Started, view, url)
+            if (pendingRoot) rootStarted = true
             beginNavigation(url)
         }
     }
@@ -55,7 +71,23 @@ internal class EngineWebViewClient(
     override fun onPageCommitVisible(view: WebView, url: String?) {
         if (view === owner.liveWebView) {
             guard.commit(url)
+            if (pendingRoot && rootStarted && url != null) clearRootHistory(view, url)
             if (url != null) bus.emit(EngineEvent.PageVisualCommit(url, navigationId))
+        }
+    }
+
+    private fun clearRootHistory(view: WebView, url: String) {
+        view.clearHistory()
+        cancelRoot()
+        tabManager.onHistoryChanged(listOf(url), 0)
+        bus.emit(EngineEvent.HistoryChanged(false, url, currentIndex = 0, historySize = 1))
+    }
+
+    override fun onUnhandledKeyEvent(view: WebView, event: KeyEvent) {
+        if (view === owner.liveWebView && event.keyCode == KeyEvent.KEYCODE_DPAD_UP &&
+            event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0
+        ) {
+            bus.emit(EngineEvent.UnhandledUp)
         }
     }
 
@@ -72,6 +104,7 @@ internal class EngineWebViewClient(
                 currentUrl = list.currentItem?.url ?: url,
                 currentIndex = list.currentIndex,
                 historySize = list.size,
+                canGoForward = view.canGoForward(),
             ),
         )
     }
@@ -94,6 +127,12 @@ internal class EngineWebViewClient(
             hasGesture = request.hasGesture(),
         )
         return when {
+            isLiveMainFrame && SignInPolicy.isBlockedUrl(request.url.toString()) -> {
+                cancelRoot()
+                bus.emit(EngineEvent.NavigationCancelled(navigationId))
+                bus.emit(EngineEvent.SignInBlocked)
+                true
+            }
             cancelLandingReturn -> {
                 observer?.onEvent(NavigationEventKind.Cancelled, view, null)
                 bus.emit(EngineEvent.NavigationCancelled(navigationId))
@@ -115,6 +154,7 @@ internal class EngineWebViewClient(
 
     override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
         if (view === owner.liveWebView && request.isForMainFrame) {
+            cancelRoot()
             bus.emit(EngineEvent.NavigationError(navigationId))
         }
     }
@@ -123,6 +163,7 @@ internal class EngineWebViewClient(
     override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
         handler.cancel()
         if (view === owner.liveWebView) {
+            cancelRoot()
             bus.emit(EngineEvent.NavigationCancelled(navigationId))
             bus.emit(EngineEvent.SslErrorCancelled)
         }

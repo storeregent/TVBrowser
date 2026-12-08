@@ -27,6 +27,7 @@ object TvLayout {
     val RadiusTile = 16.dp
     val RadiusDialog = 24.dp
     val ProgressThickness = 3.dp
+    val IconSize = 24.dp
 
     /** Vertical gap between a title and its text. */
     val Gap: Dp = 16.dp

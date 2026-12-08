@@ -38,8 +38,11 @@ data class UiState(
     val openTabs: Int,
     /** The engine's `canGoBack` (§3.5 case 1). */
     val canGoBack: Boolean = false,
+    val canGoForward: Boolean = false,
     /** The URL of the current page, or null before the first page. */
     val pageUrl: String? = null,
+    /** The last page confirmed visible, retained when a redirect is blocked. */
+    val committedUrl: String? = null,
     val message: UserMessage? = null,
     /** FR-43: the renderer crashed too often; the message stays until OK or Back dismisses it. */
     val recoveryLimitShown: Boolean = false,
@@ -47,6 +50,7 @@ data class UiState(
     val signInDialog: Boolean = false,
     /** The passive HUD does not take focus or consume Back. */
     val hudVisible: Boolean = false,
+    val hudRevealCount: Int = 0,
     val hudFocused: Boolean = false,
     val hudMenuOpen: Boolean = false,
     /** A new page is hidden until the engine reports its first visual commit. */
@@ -63,6 +67,10 @@ sealed interface BrowserIntent {
     data object Back : BrowserIntent
 
     data object GoHome : BrowserIntent
+
+    data object Forward : BrowserIntent
+
+    data object Reload : BrowserIntent
 
     /** The address field was submitted; `UrlPolicy` already decided. */
     data class SubmitAddress(val decision: UrlDecision) : BrowserIntent

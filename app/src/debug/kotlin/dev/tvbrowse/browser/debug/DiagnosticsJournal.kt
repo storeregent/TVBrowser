@@ -43,12 +43,14 @@ internal class DiagnosticsJournal(private val directory: File) {
             is EngineEvent.NavigationCancelled -> mapOf("navigation_id" to event.navigationId)
             is EngineEvent.HistoryChanged -> mapOf(
                 "can_go_back" to event.canGoBack,
+                "can_go_forward" to event.canGoForward,
                 "url" to event.currentUrl,
                 "history_index" to event.currentIndex,
                 "history_size" to event.historySize,
             )
             is EngineEvent.RendererRecovered -> mapOf("count" to event.count, "reloading" to event.reloading)
             is EngineEvent.EngineUnavailable -> mapOf("reason" to event.reason.name)
+            EngineEvent.UnhandledUp,
             EngineEvent.SignInBlocked,
             EngineEvent.BackLandingReturnCancelled,
             EngineEvent.RecoveryLimitReached,

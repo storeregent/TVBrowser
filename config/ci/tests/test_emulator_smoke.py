@@ -46,6 +46,7 @@ class EmulatorSmokeScriptTest(unittest.TestCase):
     def run_smoke(self, **fake: str) -> tuple[int, str]:
         env = dict(os.environ)
         env.pop("GITHUB_STEP_SUMMARY", None)
+        env.pop("GITHUB_RUN_NUMBER", None)
         env.update(
             PATH=f"{self.bin}{os.pathsep}{env['PATH']}",
             FAKE_ADB_DIR=str(self.state),
@@ -150,6 +151,15 @@ class EmulatorSmokeScriptTest(unittest.TestCase):
 
         self.assertEqual(1, code, summary)
         self.assertIn(f"**FAIL** installed versionName '0.1.0-w1.1', expected '{VERSION_BASE}+{SHORT_SHA}'", summary)
+
+    def test_installed_ci_version_code_is_checked(self) -> None:
+        code, summary = self.run_smoke(GITHUB_RUN_NUMBER="17", FAKE_ADB_VERSION_CODE="100017")
+        self.assertEqual(0, code, summary)
+        self.assertIn("PASS installed versionCode 100017", summary)
+
+        code, summary = self.run_smoke(GITHUB_RUN_NUMBER="17", FAKE_ADB_VERSION_CODE="1")
+        self.assertEqual(1, code, summary)
+        self.assertIn("**FAIL** installed versionCode '1', expected '100017'", summary)
 
     def test_the_summary_quotes_can_go_back_of_every_page_b_history_event(self) -> None:
         # Lead review R-5 of #62: the annotations must carry the JSONL evidence (artifacts cannot be downloaded).

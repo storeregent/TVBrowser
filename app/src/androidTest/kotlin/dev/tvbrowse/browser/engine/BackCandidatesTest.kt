@@ -51,6 +51,7 @@ class BackCandidatesTest {
     fun scriptHrefRedirectOnReturn() = observe("href") {
         openLink("href")
         robot.waitForPageText("I-1 redirect destination")
+        waitForLoadingPanelToEnd()
         robot.clearNavigationTrace()
         try {
             walkBack()
@@ -140,7 +141,8 @@ class BackCandidatesTest {
     fun serverRedirectChain() = observe("server302") {
         openLink("server")
         robot.waitForPageText("I-1 redirect destination")
-        walkBack()
+        waitForLoadingPanelToEnd()
+        "${walkBack()}; 302 loading panel ended"
     }
 
     @Test
@@ -294,12 +296,18 @@ class BackCandidatesTest {
                 current != null && current.progress == 100 && now - stableSince >= QUIET_PERIOD_MS
             }
         }
+        if (!robot.exists(BrowserTestTags.ADDRESS_FIELD)) waitForLoadingPanelToEnd()
+    }
+
+    /** A finished page or Back restore must not remain hidden by the loading overlay. */
+    private fun waitForLoadingPanelToEnd() {
+        compose.waitUntil(PAGE_TIMEOUT_MS) { !robot.exists(BrowserTestTags.LOADING_PANEL) }
     }
 
     private fun currentState(): String = if (robot.exists(BrowserTestTags.ADDRESS_FIELD)) {
         "Home"
     } else {
-        describe(robot.historySnapshot())
+        "${describe(robot.historySnapshot())},loading=${robot.exists(BrowserTestTags.LOADING_PANEL)}"
     }
 
     private fun describe(snapshot: TestHistorySnapshot?): String {

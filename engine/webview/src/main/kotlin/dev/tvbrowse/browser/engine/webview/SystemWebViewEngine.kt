@@ -10,6 +10,7 @@ import dev.tvbrowse.browser.core.engine.BackLandingGuard
 import dev.tvbrowse.browser.core.engine.BrowserEngine
 import dev.tvbrowse.browser.core.engine.EngineCommand
 import dev.tvbrowse.browser.core.engine.EngineEvent
+import dev.tvbrowse.browser.core.engine.SignInPolicy
 import dev.tvbrowse.browser.core.engine.TabManager
 import dev.tvbrowse.browser.core.engine.isSameDocumentNavigation
 import kotlinx.coroutines.flow.Flow
@@ -25,7 +26,7 @@ import javax.inject.Singleton
 class SystemWebViewEngine @Inject constructor(
     private val owner: WebViewProcessOwner,
     tabManager: TabManager,
-    bus: EngineEventBus,
+    private val bus: EngineEventBus,
     observer: Optional<NavigationObserver>,
     private val guard: BackLandingGuard,
     @param:ApplicationContext private val context: Context,
@@ -47,13 +48,7 @@ class SystemWebViewEngine @Inject constructor(
     override fun execute(command: EngineCommand) {
         check(Looper.myLooper() == Looper.getMainLooper()) { "BrowserEngine commands run on the main thread" }
         when (command) {
-            is EngineCommand.LoadUrl -> {
-                guard.command()
-                owner.webViewForNavigation(client)?.let { view ->
-                    if (!isSameDocumentNavigation(view.url, command.url)) client.beginNavigation(command.url)
-                    view.loadUrl(command.url)
-                }
-            }
+            is EngineCommand.LoadUrl -> loadUrl(command)
             EngineCommand.GoBack -> owner.liveWebView?.takeIf { it.canGoBack() }?.let { view ->
                 val ime = ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) == true
                 val manager = accessibilityManager()
@@ -63,8 +58,19 @@ class SystemWebViewEngine @Inject constructor(
                 view.url?.let(client::beginNavigation)
                 view.goBack()
             }
-            // Stub for the case-3 fail-first assertions; wired after the red run.
-            EngineCommand.StopForHome -> Unit
+            EngineCommand.GoForward -> owner.liveWebView?.takeIf { it.canGoForward() }?.let { view ->
+                guard.command()
+                view.url?.let(client::beginNavigation)
+                view.goForward()
+            }
+            EngineCommand.StopForHome -> {
+                guard.command()
+                client.cancelRoot()
+                owner.liveWebView?.let { view ->
+                    view.stopLoading()
+                    view.onPause()
+                }
+            }
             EngineCommand.UserInput -> guard.input()
             EngineCommand.Reload -> {
                 guard.command()
@@ -72,6 +78,20 @@ class SystemWebViewEngine @Inject constructor(
                     view.url?.let(client::beginNavigation)
                     view.reload()
                 }
+            }
+        }
+    }
+
+    private fun loadUrl(command: EngineCommand.LoadUrl) {
+        guard.command()
+        if (SignInPolicy.isBlockedUrl(command.url)) {
+            client.cancelRoot()
+            bus.emit(EngineEvent.SignInBlocked)
+        } else {
+            owner.webViewForNavigation(client)?.let { view ->
+                if (command.newRoot) client.startRoot() else client.cancelRoot()
+                if (!isSameDocumentNavigation(view.url, command.url)) client.beginNavigation(command.url)
+                view.loadUrl(command.url)
             }
         }
     }

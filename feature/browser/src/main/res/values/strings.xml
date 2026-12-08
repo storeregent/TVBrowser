@@ -1,5 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="hud_back">Back</string>
+    <string name="hud_forward">Forward</string>
+    <string name="hud_reload">Reload</string>
+    <string name="hud_menu">Menu</string>
+    <string name="hud_home">Home</string>
+    <string name="hud_hint">OK select · Back = previous page · Hold OK = menu</string>
+    <string name="loading_host">Loading %1$s…</string>
+    <string name="sign_in_title">Google sign-in can\'t open here</string>
+    <string name="sign_in_body">Google blocks its sign-in page inside apps with built-in browsers, to protect your account (code: disallowed_useragent). To continue, use this service\'s own TV app, or sign in on your phone or computer. If the site offers another sign-in method (email or code), you can use that instead.</string>
+    <string name="sign_in_ok">OK</string>
+
     <!-- W1.2 temporary address field on Home (W1.3 replaces it with the HUD URL/search bar). -->
     <string name="address_label">Web address</string>
     <string name="address_hint" translatable="false">example.com</string>

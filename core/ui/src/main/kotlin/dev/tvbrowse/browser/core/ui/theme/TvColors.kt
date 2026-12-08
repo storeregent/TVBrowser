@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.Color
 /** Colour tokens from TV_UI_BASELINE.md §3. Dark theme only. */
 object TvColors {
     val BgBase = Color(0xFF0B0E14)
+    val Scrim = Color(0xBF0B0E14)
     val Surface = Color(0xFF141A24)
 
     /** A focused surface is brighter; there is no focus ring (FD-14). */

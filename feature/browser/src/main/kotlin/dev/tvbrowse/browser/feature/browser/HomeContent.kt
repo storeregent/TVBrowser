@@ -69,7 +69,7 @@ internal fun HomeContent(state: UiState, onSubmit: (String) -> Unit, modifier: M
                 HomeClock()
             }
             Column(modifier = Modifier.align(Alignment.Center).widthIn(max = TvLayout.ColumnMaxWidth)) {
-                AddressField(onSubmit = onSubmit)
+                AddressField(onSubmit = onSubmit, dialogOpen = state.signInDialog)
                 state.message?.let { message ->
                     Spacer(modifier = Modifier.height(TvLayout.Gap))
                     Text(
@@ -115,7 +115,7 @@ private fun HomeClock() {
  * presses, for example after Back hid the keyboard, use the running session through the keyboard controller.
  */
 @Composable
-private fun AddressField(onSubmit: (String) -> Unit) {
+private fun AddressField(onSubmit: (String) -> Unit, dialogOpen: Boolean) {
     val text = rememberTextFieldState()
     var keyboardOpened by remember { mutableStateOf(false) }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -167,7 +167,7 @@ private fun AddressField(onSubmit: (String) -> Unit) {
         },
     )
     // Home opens with the field focused, so the first OK opens the keyboard.
-    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    LaunchedEffect(dialogOpen) { if (!dialogOpen) focusRequester.requestFocus() }
 }
 
 /**
@@ -175,7 +175,7 @@ private fun AddressField(onSubmit: (String) -> Unit) {
  * reports a non-alphabetic one. The virtual device (id -1, `KeyCharacterMap.VIRTUAL_KEYBOARD`) injects `adb input`
  * and instrumentation keys and is a full keyboard by definition.
  */
-private fun KeyEvent.toAddressInput(): AddressInput.Key {
+internal fun KeyEvent.toAddressInput(): AddressInput.Key {
     val native = nativeKeyEvent
     val device = native.device
     return AddressInput.Key(
