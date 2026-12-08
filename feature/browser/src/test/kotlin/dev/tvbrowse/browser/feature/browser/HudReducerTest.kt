@@ -78,6 +78,23 @@ class HudReducerTest {
         val back = BrowserReducer.reduce(menu, BrowserIntent.Back)
         assertNull(back.command)
         assertFalse(back.state.hudMenuOpen)
-        assertTrue(back.state.hudFocused)
+        assertFalse(back.state.hudFocused)
+        assertFalse(back.state.hudVisible)
+    }
+
+    @Test
+    fun longOkAndMenuKeyToggleTheMenuAndReturnFocusToThePage() {
+        val page = home.copy(screen = Screen.Page, pageUrl = url)
+        // Both remote gestures deliver the same intent.
+        repeat(2) {
+            val opened = BrowserReducer.reduce(page, BrowserIntent.OpenHudMenu).state
+            assertTrue(opened.hudMenuOpen)
+            assertTrue(opened.hudFocused)
+            val closed = BrowserReducer.reduce(opened, BrowserIntent.OpenHudMenu).state
+            assertFalse(closed.hudMenuOpen)
+            assertFalse(closed.hudFocused)
+            assertFalse(closed.hudVisible)
+            assertEquals(Screen.Page, closed.screen)
+        }
     }
 }
