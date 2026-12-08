@@ -4,4 +4,5 @@ package dev.tvbrowse.browser.core.ui.theme
 object TvMotion {
     const val FocusMillis = 180
     const val FocusScale = 1.02f
+    const val ClockRefreshMillis = 30_000L
 }
