@@ -7,4 +7,5 @@ object TvMotion {
     const val ClockMinuteMillis = 60_000L
     const val HudVisibleMillis = 3_500L
     const val SpinnerMillis = 1_000
+    const val SpinnerSweepDegrees = 270f
 }

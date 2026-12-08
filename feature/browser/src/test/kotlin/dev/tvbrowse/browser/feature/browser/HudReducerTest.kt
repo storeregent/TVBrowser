@@ -24,6 +24,16 @@ class HudReducerTest {
     }
 
     @Test
+    fun submittingFromHudReturnsFocusToThePageWhileLoading() {
+        val focused = home.copy(screen = Screen.Page, pageUrl = url, hudVisible = true, hudFocused = true)
+        val result = BrowserReducer.reduce(focused, BrowserIntent.SubmitAddress(UrlDecision.Allowed("https://c.test")))
+        assertEquals(EngineCommand.LoadUrl("https://c.test", newRoot = false), result.command)
+        assertTrue(result.state.loading)
+        assertTrue(result.state.hudVisible)
+        assertFalse(result.state.hudFocused)
+    }
+
+    @Test
     fun visibleCommitFinishesLoadingAndIdleHideOnlyAffectsPassiveHud() {
         val loading = home.copy(screen = Screen.Page, pageUrl = url, loading = true, hudVisible = true)
         val visible = BrowserReducer.reduce(loading, BrowserIntent.Engine(EngineEvent.PageVisualCommit(url))).state

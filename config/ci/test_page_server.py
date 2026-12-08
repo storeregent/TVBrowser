@@ -31,7 +31,11 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
     def do_GET(self) -> None:
         path = urlsplit(self.path).path
         redirects = {"/i1-redirect-1": "/i1-redirect-2", "/i1-redirect-2": "/i1-final.html"}
-        if path in redirects:
+        if path == "/w13-google-redirect":
+            self.send_response(302)
+            self.send_header("Location", "https://accounts.google.com/")
+            self.end_headers()
+        elif path in redirects:
             self.send_response(302)
             self.send_header("Location", redirects[path])
             self.end_headers()

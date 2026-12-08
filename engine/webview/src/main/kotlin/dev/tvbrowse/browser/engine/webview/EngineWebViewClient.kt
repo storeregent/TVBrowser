@@ -24,6 +24,8 @@ import dev.tvbrowse.browser.core.engine.isBackLandingGuardAllowed
  * WebResourceRequest)`, `onReceivedSslError` and `onRenderProcessGone`. Callbacks from a WebView that is no
  * longer the live one (for example during a teardown) are ignored.
  */
+// WebView dispatches each lifecycle and security callback separately; keep the sole client as their owner.
+@Suppress("TooManyFunctions")
 internal class EngineWebViewClient(
     private val owner: WebViewProcessOwner,
     private val tabManager: TabManager,
@@ -84,9 +86,9 @@ internal class EngineWebViewClient(
     }
 
     override fun onUnhandledKeyEvent(view: WebView, event: KeyEvent) {
-        if (view === owner.liveWebView && event.keyCode == KeyEvent.KEYCODE_DPAD_UP &&
+        val firstUpDown = event.keyCode == KeyEvent.KEYCODE_DPAD_UP &&
             event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0
-        ) {
+        if (view === owner.liveWebView && firstUpDown) {
             bus.emit(EngineEvent.UnhandledUp)
         }
     }

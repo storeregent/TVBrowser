@@ -66,34 +66,7 @@ internal fun Hud(state: UiState, onIntent: (BrowserIntent) -> Unit, onSubmit: (S
             .background(TvColors.SurfaceElevated, RoundedCornerShape(TvLayout.RadiusTile))
             .padding(TvLayout.Space2),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(TvLayout.Space2),
-        ) {
-            HudIcon(
-                HudIconSpec(UiR.drawable.ic_back, R.string.hud_back, BrowserTestTags.HUD_BACK),
-                state.hudFocused,
-                true,
-                Modifier.focusRequester(backFocus),
-            ) { onIntent(BrowserIntent.Back) }
-            HudIcon(
-                HudIconSpec(UiR.drawable.ic_forward, R.string.hud_forward, BrowserTestTags.HUD_FORWARD),
-                state.hudFocused,
-                state.canGoForward,
-            ) { onIntent(BrowserIntent.Forward) }
-            if (state.loading) HudSpinner()
-            HudAddress(state.pageUrl.orEmpty(), state.hudFocused, onSubmit, Modifier.weight(1f))
-            HudIcon(
-                HudIconSpec(UiR.drawable.ic_reload, R.string.hud_reload, "hud_reload"),
-                state.hudFocused,
-                true,
-            ) { onIntent(BrowserIntent.Reload) }
-            HudIcon(
-                HudIconSpec(UiR.drawable.ic_menu, R.string.hud_menu, BrowserTestTags.HUD_MENU),
-                state.hudFocused,
-                true,
-            ) { onIntent(BrowserIntent.OpenHudMenu) }
-        }
+        HudRow(state, onIntent, onSubmit, backFocus)
         if (state.loading) {
             Box(Modifier.fillMaxWidth().height(TvLayout.ProgressThickness).background(TvColors.Accent))
         }
@@ -119,6 +92,43 @@ internal fun Hud(state: UiState, onIntent: (BrowserIntent) -> Unit, onSubmit: (S
         if (state.hudFocused) {
             if (state.hudMenuOpen) homeFocus.requestFocus() else backFocus.requestFocus()
         }
+    }
+}
+
+@Composable
+private fun HudRow(
+    state: UiState,
+    onIntent: (BrowserIntent) -> Unit,
+    onSubmit: (String) -> Unit,
+    backFocus: FocusRequester,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(TvLayout.Space2),
+    ) {
+        HudIcon(
+            HudIconSpec(UiR.drawable.ic_back, R.string.hud_back, BrowserTestTags.HUD_BACK),
+            state.hudFocused,
+            true,
+            Modifier.focusRequester(backFocus),
+        ) { onIntent(BrowserIntent.Back) }
+        HudIcon(
+            HudIconSpec(UiR.drawable.ic_forward, R.string.hud_forward, BrowserTestTags.HUD_FORWARD),
+            state.hudFocused,
+            state.canGoForward,
+        ) { onIntent(BrowserIntent.Forward) }
+        if (state.loading) HudSpinner()
+        HudAddress(state.pageUrl.orEmpty(), state.hudFocused, onSubmit, Modifier.weight(1f))
+        HudIcon(
+            HudIconSpec(UiR.drawable.ic_reload, R.string.hud_reload, "hud_reload"),
+            state.hudFocused,
+            true,
+        ) { onIntent(BrowserIntent.Reload) }
+        HudIcon(
+            HudIconSpec(UiR.drawable.ic_menu, R.string.hud_menu, BrowserTestTags.HUD_MENU),
+            state.hudFocused,
+            true,
+        ) { onIntent(BrowserIntent.OpenHudMenu) }
     }
 }
 
@@ -200,7 +210,7 @@ private fun HudSpinner() {
         label = "loadingRotation",
     )
     Canvas(Modifier.size(TvLayout.IconSize).graphicsLayer { rotationZ = rotation }) {
-        drawArc(TvColors.Accent, 0f, 270f, useCenter = false, style = Stroke(TvLayout.ProgressThickness.toPx()))
+        drawArc(TvColors.Accent, 0f, TvMotion.SpinnerSweepDegrees, useCenter = false, style = Stroke(TvLayout.ProgressThickness.toPx()))
     }
 }
 

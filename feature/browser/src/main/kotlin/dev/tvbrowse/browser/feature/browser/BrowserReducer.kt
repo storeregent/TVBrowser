@@ -8,6 +8,8 @@ import dev.tvbrowse.browser.core.engine.UrlDecision
 import dev.tvbrowse.browser.core.engine.isSameDocumentNavigation
 
 /** Pure reducer and Back policy of the browser feature (TECH_SPEC §3.4, §3.5 cases 1, 2 and 4). */
+// All browser state transitions have one pure owner.
+@Suppress("TooManyFunctions")
 object BrowserReducer {
     fun initialState(openTabs: Int): UiState = UiState(screen = Screen.Home, openTabs = openTabs)
 
@@ -17,6 +19,16 @@ object BrowserReducer {
         BrowserIntent.Forward -> if (state.canGoForward) Reduction(state, EngineCommand.GoForward) else Reduction(state)
         BrowserIntent.Reload -> Reduction(state, EngineCommand.Reload)
         is BrowserIntent.SubmitAddress -> submit(state, intent.decision)
+        BrowserIntent.DismissRecoveryLimit,
+        BrowserIntent.DismissSignIn,
+        BrowserIntent.FocusHud,
+        BrowserIntent.OpenHudMenu,
+        BrowserIntent.HidePassiveHud,
+        -> chrome(state, intent)
+        is BrowserIntent.Engine -> Reduction(onEngineEvent(state, intent.event))
+    }
+
+    private fun chrome(state: UiState, intent: BrowserIntent): Reduction = when (intent) {
         BrowserIntent.DismissRecoveryLimit -> Reduction(state.copy(recoveryLimitShown = false))
         BrowserIntent.DismissSignIn -> Reduction(state.copy(signInDialog = false))
         BrowserIntent.FocusHud -> Reduction(state.copy(hudVisible = true, hudFocused = true, hudMenuOpen = false))
@@ -24,7 +36,7 @@ object BrowserReducer {
         BrowserIntent.HidePassiveHud -> Reduction(
             if (state.hudFocused || state.loading) state else state.copy(hudVisible = false),
         )
-        is BrowserIntent.Engine -> Reduction(onEngineEvent(state, intent.event))
+        else -> Reduction(state)
     }
 
     /**

@@ -41,7 +41,7 @@ import javax.inject.Singleton
  */
 @Singleton
 // This process-wide owner needs each dependency for its lifecycle, recovery and logging responsibilities.
-@Suppress("LongParameterList")
+@Suppress("LongParameterList", "TooManyFunctions")
 class WebViewProcessOwner @Inject constructor(
     private val host: WebViewHost,
     private val factory: WebViewFactory,

@@ -45,6 +45,13 @@ class I1ServerTest(unittest.TestCase):
             self.assertEqual(302, error.exception.code)
             self.assertEqual(expected, error.exception.headers["Location"])
 
+    def test_google_sign_in_fixture_returns_redirect_without_contacting_google(self):
+        opener = build_opener(NoRedirect())
+        with self.assertRaises(HTTPError) as error:
+            opener.open(self.base + "/w13-google-redirect", timeout=3)
+        self.assertEqual(302, error.exception.code)
+        self.assertEqual("https://accounts.google.com/", error.exception.headers["Location"])
+
     def test_pending_request_is_observable_and_released_explicitly(self):
         urlopen(self.base + "/i1-reset", timeout=3).close()
         result = []
