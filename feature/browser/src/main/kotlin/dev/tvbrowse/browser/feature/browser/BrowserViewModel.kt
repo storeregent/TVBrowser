@@ -55,16 +55,22 @@ class BrowserViewModel @Inject constructor(
 
     /** Own one replaceable job: a new load cancels it, and the first visible terminal event starts it. */
     private fun updateHudTimer(before: UiState, after: UiState, intent: BrowserIntent) {
-        val navigationStarted = intent is BrowserIntent.Engine && intent.event is EngineEvent.PageStarted
-        val startedLoading = after.loading &&
-            (!before.loading || navigationStarted || intent is BrowserIntent.SubmitAddress)
-        if (startedLoading || after.screen == Screen.Home || after.hudFocused) hudTimer.cancel()
-        val sameDocument = intent is BrowserIntent.SubmitAddress && intent.decision is UrlDecision.Allowed &&
-            before.screen == Screen.Page && !after.loading
-        if ((before.loading || sameDocument) && !after.loading &&
-            after.screen == Screen.Page && after.hudVisible && !after.hudFocused
-        ) {
+        if (shouldCancelHudTimer(before, after, intent)) hudTimer.cancel()
+        if (shouldScheduleHudTimer(before, after, intent)) {
             hudTimer.schedule { onIntent(BrowserIntent.HidePassiveHud) }
         }
+    }
+
+    private fun shouldCancelHudTimer(before: UiState, after: UiState, intent: BrowserIntent): Boolean {
+        val navigationStarted = intent is BrowserIntent.Engine && intent.event is EngineEvent.PageStarted
+        val newLoad = after.loading && (!before.loading || navigationStarted || intent is BrowserIntent.SubmitAddress)
+        return newLoad || after.screen == Screen.Home || after.hudFocused
+    }
+
+    private fun shouldScheduleHudTimer(before: UiState, after: UiState, intent: BrowserIntent): Boolean {
+        val allowedAddress = intent is BrowserIntent.SubmitAddress && intent.decision is UrlDecision.Allowed
+        val sameDocument = allowedAddress && before.screen == Screen.Page && !after.loading
+        val passivePage = after.screen == Screen.Page && after.hudVisible && !after.hudFocused
+        return (before.loading || sameDocument) && !after.loading && passivePage
     }
 }
