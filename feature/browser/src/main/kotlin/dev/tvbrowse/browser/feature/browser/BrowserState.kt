@@ -22,6 +22,9 @@ sealed interface UserMessage {
     /** A page tried to open another app (`intent:`, `market:`, ...); it was blocked (W1.2 staging). */
     data object NonWebSchemeBlocked : UserMessage
 
+    /** A confirmed or malformed external link has no safe handler. */
+    data object NoExternalApp : UserMessage
+
     /** A TLS certificate error cancelled the load (§5.1). */
     data object SslError : UserMessage
 
@@ -48,6 +51,8 @@ data class UiState(
     val recoveryLimitShown: Boolean = false,
     /** FR-56 blocks navigation and shows an informational dialog. */
     val signInDialog: Boolean = false,
+    /** A sanitised external target awaiting explicit confirmation. */
+    val externalTarget: String? = null,
     /** The passive HUD does not take focus or consume Back. */
     val hudVisible: Boolean = false,
     val hudRevealCount: Int = 0,
@@ -81,6 +86,10 @@ sealed interface BrowserIntent {
     data object DismissRecoveryLimit : BrowserIntent
 
     data object DismissSignIn : BrowserIntent
+
+    data object CancelExternal : BrowserIntent
+
+    data object ConfirmExternal : BrowserIntent
 
     data object FocusHud : BrowserIntent
 

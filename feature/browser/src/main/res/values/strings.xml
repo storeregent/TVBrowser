@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="external_title">Open another app?</string>
+    <string name="external_body">This link opens another app.</string>
+    <string name="external_cancel">Cancel</string>
+    <string name="external_open">Open</string>
+    <string name="message_no_external_app">No app can open this link</string>
     <string name="hud_back">Back</string>
     <string name="hud_forward">Forward</string>
     <string name="hud_reload">Reload</string>

@@ -50,6 +50,12 @@ sealed interface EngineEvent {
     /** The page tried to open a non-web scheme (`intent:`, `market:`, ...); it was blocked (§5.1, W1.2 staging). */
     data object NonWebSchemeBlocked : EngineEvent
 
+    /** A page requested a sanitised external target; the user must confirm before it is opened. */
+    data class ExternalNavigationRequested(val target: String) : EngineEvent
+
+    /** No activity resolved or the page requested a disallowed external target. */
+    data object NoExternalApp : EngineEvent
+
     /** The Back landing guard cancelled an attempted return; contains no URL. */
     data object BackLandingReturnCancelled : EngineEvent
 

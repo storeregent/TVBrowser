@@ -46,6 +46,12 @@ fun BrowserScreen(
                 onSubmit = viewModel::onAddressSubmitted,
             )
         }
+        if (state.externalTarget != null) {
+            ExternalDialog(
+                onCancel = { viewModel.onIntent(BrowserIntent.CancelExternal) },
+                onOpen = { viewModel.onIntent(BrowserIntent.ConfirmExternal) },
+            )
+        }
         if (state.signInDialog) {
             SignInDialog(onDismiss = { viewModel.onIntent(BrowserIntent.DismissSignIn) })
         }

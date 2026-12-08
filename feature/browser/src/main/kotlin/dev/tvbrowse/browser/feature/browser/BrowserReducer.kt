@@ -19,9 +19,14 @@ object BrowserReducer {
         BrowserIntent.GoHome -> goHome(state)
         BrowserIntent.Forward -> if (state.canGoForward) Reduction(state, EngineCommand.GoForward) else Reduction(state)
         BrowserIntent.Reload -> Reduction(state, EngineCommand.Reload)
+        BrowserIntent.ConfirmExternal -> Reduction(
+            state.copy(externalTarget = null),
+            state.externalTarget?.let { EngineCommand.OpenExternal(it) },
+        )
         is BrowserIntent.SubmitAddress -> submit(state, intent.decision)
         BrowserIntent.DismissRecoveryLimit,
         BrowserIntent.DismissSignIn,
+        BrowserIntent.CancelExternal,
         BrowserIntent.FocusHud,
         BrowserIntent.OpenHudMenu,
         BrowserIntent.HidePassiveHud -> chrome(state, intent)
@@ -31,6 +36,7 @@ object BrowserReducer {
     private fun chrome(state: UiState, intent: BrowserIntent): Reduction = when (intent) {
         BrowserIntent.DismissRecoveryLimit -> Reduction(state.copy(recoveryLimitShown = false))
         BrowserIntent.DismissSignIn -> Reduction(state.copy(signInDialog = false))
+        BrowserIntent.CancelExternal -> Reduction(state.copy(externalTarget = null))
         BrowserIntent.FocusHud -> Reduction(state.copy(hudVisible = true, hudFocused = true, hudMenuOpen = false))
         BrowserIntent.OpenHudMenu -> if (state.hudMenuOpen) {
             closeMenu(state)
@@ -48,7 +54,7 @@ object BrowserReducer {
      * (case 2). On Home the callback is disabled and the system finishes the Activity.
      */
     fun backDecision(state: UiState): BackDecision = if (
-        state.recoveryLimitShown || state.signInDialog || state.screen == Screen.Page
+        state.recoveryLimitShown || state.signInDialog || state.externalTarget != null || state.screen == Screen.Page
     ) {
         BackDecision.AppHandles
     } else {
@@ -58,6 +64,7 @@ object BrowserReducer {
     private fun back(state: UiState): Reduction = when {
         state.recoveryLimitShown -> Reduction(state.copy(recoveryLimitShown = false))
         state.signInDialog -> Reduction(state.copy(signInDialog = false))
+        state.externalTarget != null -> Reduction(state.copy(externalTarget = null))
         state.hudMenuOpen -> closeMenu(state)
         state.hudFocused -> Reduction(state.copy(hudFocused = false, hudVisible = false))
         state.screen == Screen.Page -> navigateBack(state)
@@ -86,6 +93,7 @@ object BrowserReducer {
             hudFocused = false,
             hudMenuOpen = false,
             loading = false,
+            externalTarget = null,
         ),
         EngineCommand.StopForHome,
     )
@@ -163,6 +171,8 @@ object BrowserReducer {
             pageUrl = state.committedUrl ?: state.pageUrl,
         )
         EngineEvent.NonWebSchemeBlocked -> state.copy(message = UserMessage.NonWebSchemeBlocked, loading = false)
+        is EngineEvent.ExternalNavigationRequested -> state.copy(externalTarget = event.target, loading = false)
+        EngineEvent.NoExternalApp -> state.copy(message = UserMessage.NoExternalApp, loading = false)
         EngineEvent.BackLandingReturnCancelled -> state.copy(loading = false)
         EngineEvent.SslErrorCancelled -> state.copy(message = UserMessage.SslError, loading = false)
         else -> state
@@ -180,7 +190,7 @@ object BrowserReducer {
 
     /** A new page load clears the messages about the previous page, but not the address field message. */
     private fun pageMessageCleared(message: UserMessage?): UserMessage? = when (message) {
-        UserMessage.NonWebSchemeBlocked, UserMessage.SslError -> null
+        UserMessage.NonWebSchemeBlocked, UserMessage.NoExternalApp, UserMessage.SslError -> null
         else -> message
     }
 

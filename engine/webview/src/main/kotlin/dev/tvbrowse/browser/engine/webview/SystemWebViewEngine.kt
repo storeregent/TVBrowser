@@ -1,8 +1,11 @@
 package dev.tvbrowse.browser.engine.webview
 
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import android.os.Looper
 import android.view.accessibility.AccessibilityManager
+import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -10,6 +13,7 @@ import dev.tvbrowse.browser.core.engine.BackLandingGuard
 import dev.tvbrowse.browser.core.engine.BrowserEngine
 import dev.tvbrowse.browser.core.engine.EngineCommand
 import dev.tvbrowse.browser.core.engine.EngineEvent
+import dev.tvbrowse.browser.core.engine.ExternalNavigationPolicy
 import dev.tvbrowse.browser.core.engine.SignInPolicy
 import dev.tvbrowse.browser.core.engine.TabManager
 import dev.tvbrowse.browser.core.engine.isSameDocumentNavigation
@@ -71,6 +75,7 @@ class SystemWebViewEngine @Inject constructor(
                     view.onPause()
                 }
             }
+            is EngineCommand.OpenExternal -> openExternal(command.target)
             EngineCommand.UserInput -> guard.input()
             EngineCommand.Reload -> {
                 guard.command()
@@ -79,6 +84,24 @@ class SystemWebViewEngine @Inject constructor(
                     view.reload()
                 }
             }
+        }
+    }
+
+    /** A new implicit intent contains only confirmed data and BROWSABLE; no page-supplied metadata survives. */
+    private fun openExternal(target: String) {
+        val safe = ExternalNavigationPolicy.sanitizedTarget(target)
+        if (safe == null) {
+            bus.emit(EngineEvent.NoExternalApp)
+            return
+        }
+        val intent = Intent(Intent.ACTION_VIEW, safe.toUri()).addCategory(Intent.CATEGORY_BROWSABLE)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            context.startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            bus.emit(EngineEvent.NoExternalApp)
+        } catch (_: SecurityException) {
+            bus.emit(EngineEvent.NoExternalApp)
         }
     }
 

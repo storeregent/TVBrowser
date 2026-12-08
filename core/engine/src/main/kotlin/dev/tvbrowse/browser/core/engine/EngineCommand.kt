@@ -14,6 +14,9 @@ sealed interface EngineCommand {
     /** Go one entry forward in the engine history. */
     data object GoForward : EngineCommand
 
+    /** Open a confirmed external target; engine revalidates it before launching. */
+    data class OpenExternal(val target: String) : EngineCommand
+
     /** Disarm the Back landing guard after user input or IME visibility. */
     data object UserInput : EngineCommand
 

@@ -51,8 +51,8 @@ internal fun PageContent(
             }
         }
     }
-    LaunchedEffect(state.hudFocused, state.signInDialog) {
-        if (!state.hudFocused && !state.signInDialog) engineSurface.requestPageFocus()
+    LaunchedEffect(state.hudFocused, state.signInDialog, state.externalTarget) {
+        if (!state.hudFocused && !state.signInDialog && state.externalTarget == null) engineSurface.requestPageFocus()
     }
 }
 

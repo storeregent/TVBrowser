@@ -11,6 +11,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import dev.tvbrowse.browser.core.engine.BackLandingGuard
 import dev.tvbrowse.browser.core.engine.EngineEvent
+import dev.tvbrowse.browser.core.engine.ExternalNavigationPolicy
 import dev.tvbrowse.browser.core.engine.GuardReason
 import dev.tvbrowse.browser.core.engine.PageNavigationPolicy
 import dev.tvbrowse.browser.core.engine.SignInPolicy
@@ -150,8 +151,11 @@ internal class EngineWebViewClient(
 
     private fun blockNonWebScheme(view: WebView, request: WebResourceRequest): Boolean {
         if (view === owner.liveWebView) {
-            if (request.isForMainFrame) bus.emit(EngineEvent.NavigationCancelled(navigationId))
-            bus.emit(EngineEvent.NonWebSchemeBlocked)
+            if (request.isForMainFrame) {
+                bus.emit(EngineEvent.NavigationCancelled(navigationId))
+                val target = ExternalNavigationPolicy.sanitizedTarget(request.url.toString())
+                bus.emit(target?.let { EngineEvent.ExternalNavigationRequested(it) } ?: EngineEvent.NoExternalApp)
+            }
         }
         return true
     }
