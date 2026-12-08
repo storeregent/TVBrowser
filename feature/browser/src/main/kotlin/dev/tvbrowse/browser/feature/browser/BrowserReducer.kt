@@ -32,7 +32,9 @@ object BrowserReducer {
         BrowserIntent.DismissRecoveryLimit -> Reduction(state.copy(recoveryLimitShown = false))
         BrowserIntent.DismissSignIn -> Reduction(state.copy(signInDialog = false))
         BrowserIntent.FocusHud -> Reduction(state.copy(hudVisible = true, hudFocused = true, hudMenuOpen = false))
-        BrowserIntent.OpenHudMenu -> if (state.hudMenuOpen) closeMenu(state) else {
+        BrowserIntent.OpenHudMenu -> if (state.hudMenuOpen) {
+            closeMenu(state)
+        } else {
             Reduction(state.copy(hudVisible = true, hudFocused = true, hudMenuOpen = true))
         }
         BrowserIntent.HidePassiveHud -> Reduction(

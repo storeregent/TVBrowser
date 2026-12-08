@@ -78,7 +78,6 @@ class BackLandingGuard {
 
     fun cancelRequest(url: String?, mainFrame: Boolean, hasGesture: Boolean): Boolean =
         left != null && mainFrame && !hasGesture && normalizeWebUrl(url) == left
-
 }
 
 internal fun normalizeWebUrl(value: String?): String? {

@@ -136,7 +136,10 @@ class BrowserReducerTest {
 
     @Test
     fun notSecureOnlyOnHttpPages() {
-        val http = home.after(open("http://plain.example/"), engine(EngineEvent.PageFinished("http://plain.example/", 0)))
+        val http = home.after(
+            open("http://plain.example/"),
+            engine(EngineEvent.PageFinished("http://plain.example/", 0)),
+        )
         val https = home.after(open("https://a.example/"))
 
         assertTrue(http.notSecure)
