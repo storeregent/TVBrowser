@@ -8,6 +8,7 @@ import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.core.net.toUri
 import dev.tvbrowse.browser.core.engine.EngineEvent
 import dev.tvbrowse.browser.engine.webview.EngineEventBus
 import dev.tvbrowse.browser.engine.webview.WebViewFactory
@@ -120,7 +121,12 @@ class WebViewTestHooks @Inject constructor(
         scope.cancel()
         if (!useLive) view.destroy()
         return PermissionCallbackProbe(
-            origin, allowed, retained, calls, request.denied, request.granted,
+            origin,
+            allowed,
+            retained,
+            calls,
+            request.denied,
+            request.granted,
             seen.count { it is EngineEvent.LocationUnsupported },
             seen.count { it == EngineEvent.MediaPermissionUnsupported },
         )
@@ -171,7 +177,7 @@ private class ProbePermissionRequest : PermissionRequest() {
     var denied = false
     var granted = false
 
-    override fun getOrigin(): Uri = Uri.parse("https://probe.example")
+    override fun getOrigin(): Uri = "https://probe.example".toUri()
 
     override fun getResources(): Array<String> = arrayOf(RESOURCE_VIDEO_CAPTURE)
 
