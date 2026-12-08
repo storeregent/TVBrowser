@@ -45,8 +45,7 @@ class WebViewProcessOwner @Inject constructor(
     private val crashLoopGuard: CrashLoopGuard,
     private val tabManager: TabManager,
     private val bus: EngineEventBus,
-    private val logger: Logger,
-    private val backLandingGuard: BackLandingGuard,
+    private val services: OwnerServices,
 ) {
     private var client: WebViewClient? = null
     private var hostStarted = false
@@ -63,7 +62,7 @@ class WebViewProcessOwner @Inject constructor(
 
     /** Called from `Activity.onCreate`, before the content is set. */
     fun attachHost(activity: Activity, lifecycle: Lifecycle) {
-        backLandingGuard.reset()
+        services.guard.reset()
         if (host.context != null) host.detach()
         host.attach(activity)
         lifecycle.addObserver(HostObserver(activity))
@@ -103,9 +102,9 @@ class WebViewProcessOwner @Inject constructor(
      */
     fun onRenderProcessGone(view: WebView, didCrash: Boolean): Boolean {
         val wasLive = view === host.webView
-        if (wasLive) backLandingGuard.reset()
+        if (wasLive) services.guard.reset()
         host.discard(view)
-        logger.log(LogLevel.Warn, TAG, "Renderer process gone (crash: $didCrash, live WebView: $wasLive)")
+        services.logger.log(LogLevel.Warn, TAG, "Renderer process gone (crash: $didCrash, live WebView: $wasLive)")
         if (wasLive) recover()
         return true
     }
@@ -133,7 +132,7 @@ class WebViewProcessOwner @Inject constructor(
         val view = if (reason == null) factory.create(context, client) else null
         if (view == null) {
             val unavailable = reason ?: EngineUnavailableReason.WebViewMissing
-            logger.log(LogLevel.Warn, TAG, "No WebView: $unavailable")
+            services.logger.log(LogLevel.Warn, TAG, "No WebView: $unavailable")
             bus.emit(EngineEvent.EngineUnavailable(unavailable))
         } else {
             if (timersPaused) {
@@ -159,7 +158,7 @@ class WebViewProcessOwner @Inject constructor(
                 if (url != null) view?.loadUrl(url)
             }
             CrashDecision.LimitReached -> {
-                logger.log(LogLevel.Warn, TAG, "Renderer crash loop: recovery limit reached")
+                services.logger.log(LogLevel.Warn, TAG, "Renderer crash loop: recovery limit reached")
                 tabManager.clear()
                 bus.emit(EngineEvent.RecoveryLimitReached)
             }
@@ -196,7 +195,7 @@ class WebViewProcessOwner @Inject constructor(
             } else {
                 restoreUrl = tabManager.activeTab.nav.lastRealUrl
             }
-            backLandingGuard.reset()
+            services.guard.reset()
             host.detach()
         }
     }
@@ -205,3 +204,6 @@ class WebViewProcessOwner @Inject constructor(
         const val TAG = "WebViewProcessOwner"
     }
 }
+
+/** Dependencies shared by the owner's lifecycle and recovery paths. */
+class OwnerServices @Inject constructor(val logger: Logger, val guard: BackLandingGuard)

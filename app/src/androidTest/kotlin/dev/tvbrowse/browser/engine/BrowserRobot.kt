@@ -172,7 +172,8 @@ internal class BrowserRobot(private val compose: ComposeTestRule) {
     fun describeNavigationTrace(): String = navigationTrace().joinToString("; ") { event ->
         val uri = event.url?.toUri()
         val query = uri?.query?.let { "?$it" }.orEmpty()
-        "${event.kind.name.replaceFirstChar { it.lowercase() }}:${uri?.path ?: "?"}$query[${event.index + 1}/${event.size}," +
+        val kind = event.kind.name.replaceFirstChar { it.lowercase() }
+        "$kind:${uri?.path ?: "?"}$query[${event.index + 1}/${event.size}," +
             "main=${event.isMainFrame},gesture=${event.hasGesture},redirect=${event.isRedirect}]"
     }
 

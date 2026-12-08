@@ -3,6 +3,7 @@ package dev.tvbrowse.browser
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.Window
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -20,8 +21,8 @@ import dev.tvbrowse.browser.diagnostics.DiagnosticsOverlay
 import dev.tvbrowse.browser.engine.webview.WebViewProcessOwner
 import dev.tvbrowse.browser.feature.browser.BrowserIntent
 import dev.tvbrowse.browser.feature.browser.BrowserScreen
-import dev.tvbrowse.browser.feature.browser.InputController
 import dev.tvbrowse.browser.feature.browser.BrowserViewModel
+import dev.tvbrowse.browser.feature.browser.InputController
 import java.util.Optional
 import javax.inject.Inject
 
@@ -36,21 +37,6 @@ class MainActivity : ComponentActivity() {
 
     private val inputController by lazy {
         InputController(onBack = { viewModel.onIntent(BrowserIntent.Back) }, onInput = viewModel::onUserInput)
-    }
-
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (event.action == KeyEvent.ACTION_DOWN) inputController.onUserInput()
-        return super.dispatchKeyEvent(event)
-    }
-
-    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        inputController.onUserInput()
-        return super.dispatchTouchEvent(event)
-    }
-
-    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
-        inputController.onUserInput()
-        return super.dispatchGenericMotionEvent(event)
     }
 
     @Inject
@@ -68,6 +54,7 @@ class MainActivity : ComponentActivity() {
         // The WebView is created later, on the first navigation, with this Activity as its context.
         processOwner.attachHost(this, lifecycle)
         val overlay = diagnostics.orElse(null)
+        window.callback = ObservingWindowCallback(window.callback, inputController)
         ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { _, insets ->
             if (insets.isVisible(WindowInsetsCompat.Type.ime())) inputController.onUserInput()
             insets
@@ -85,10 +72,35 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 Box(modifier = Modifier.fillMaxSize().then(keys)) {
-                    BrowserScreen(viewModel = viewModel, engineSurface = engineSurface, inputController = inputController)
+                    BrowserScreen(
+                        viewModel = viewModel,
+                        engineSurface = engineSurface,
+                        inputController = inputController,
+                    )
                     overlay?.Strip(modifier = Modifier.fillMaxSize())
                 }
             }
         }
+    }
+}
+
+/** Observes physical events before forwarding them to the original Activity callback. */
+private class ObservingWindowCallback(
+    private val original: Window.Callback,
+    private val input: InputController,
+) : Window.Callback by original {
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN) input.onUserInput()
+        return original.dispatchKeyEvent(event)
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        input.onUserInput()
+        return original.dispatchTouchEvent(event)
+    }
+
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        input.onUserInput()
+        return original.dispatchGenericMotionEvent(event)
     }
 }

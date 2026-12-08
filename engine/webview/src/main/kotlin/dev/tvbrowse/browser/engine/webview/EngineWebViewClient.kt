@@ -67,10 +67,18 @@ internal class EngineWebViewClient(
      * blocked and never launched (W1.2 staging, Lead-approved; the §5.1 confirmation dialog comes in W1.3).
      */
     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-        if (view === owner.liveWebView) observer?.onEvent(NavigationEventKind.Request, view, request.url.toString(), request)
+        if (view === owner.liveWebView) {
+            observer?.onEvent(NavigationEventKind.Request, view, request.url.toString(), request)
+        }
         if (view === owner.liveWebView && request.isForMainFrame) {
             if (accessibilityEnabled()) guard.reset()
-            if (guard.cancelRequest(request.url.toString(), mainFrame = true, hasGesture = request.hasGesture())) {
+            if (
+                guard.cancelRequest(
+                    request.url.toString(),
+                    mainFrame = true,
+                    hasGesture = request.hasGesture(),
+                )
+            ) {
                 observer?.onEvent(NavigationEventKind.Cancelled, view, null)
                 bus.emit(EngineEvent.BackLandingReturnCancelled)
                 return true

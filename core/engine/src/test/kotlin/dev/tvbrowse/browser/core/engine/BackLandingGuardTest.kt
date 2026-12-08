@@ -23,7 +23,9 @@ class BackLandingGuardTest {
     @Test
     fun inputCommandAndResetDisarm() {
         listOf<(BackLandingGuard) -> Unit>(
-            { it.input() }, { it.command() }, { it.reset() },
+            { it.input() },
+            { it.command() },
+            { it.reset() },
         ).forEach { disarm ->
             guard.arm(left)
             guard.commit(landing)
