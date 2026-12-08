@@ -41,21 +41,20 @@ internal class EngineWebViewClient(
 ) : WebViewClient() {
     private var navigationId = 0L
     private var pendingRoot = false
-    private var rootStarted = false
+    private var failedUrl: String? = null
 
     /** The next real main-frame commit should become the first entry after a navigation from Home. */
     fun startRoot() {
         pendingRoot = true
-        rootStarted = false
     }
 
     fun cancelRoot() {
         pendingRoot = false
-        rootStarted = false
     }
 
     /** Begin a browser command before invoking WebView, including commands with no PageStarted callback. */
     fun beginNavigation(url: String) {
+        failedUrl = null
         navigationId++
         bus.emit(EngineEvent.PageStarted(url, navigationId))
     }
@@ -63,8 +62,8 @@ internal class EngineWebViewClient(
     override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
         if (url != null && view === owner.liveWebView) {
             observer?.onEvent(NavigationEventKind.Started, view, url)
-            if (pendingRoot) rootStarted = true
-            beginNavigation(url)
+            // WebView may start its own error document for the failed URL: keep the failure generation.
+            if (url != failedUrl) beginNavigation(url)
         }
     }
 
@@ -77,6 +76,7 @@ internal class EngineWebViewClient(
 
     override fun onPageCommitVisible(view: WebView, url: String?) {
         if (view === owner.liveWebView) {
+            observer?.onEvent(NavigationEventKind.VisualCommit, view, url)
             guard.commit(url)
             if (url != null) bus.emit(EngineEvent.PageVisualCommit(url, navigationId))
         }
@@ -84,6 +84,7 @@ internal class EngineWebViewClient(
 
     private fun clearRootHistory(view: WebView, url: String) {
         view.clearHistory()
+        observer?.onEvent(NavigationEventKind.RootHistoryCleared, view, url)
         cancelRoot()
         tabManager.onHistoryChanged(listOf(url), 0)
         bus.emit(EngineEvent.HistoryChanged(false, url, currentIndex = 0, historySize = 1))
@@ -100,10 +101,11 @@ internal class EngineWebViewClient(
     /** FR-13 W1–2: mirror the back/forward list. The mirror is restore-only; the WebView list stays the truth. */
     override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
         if (view !== owner.liveWebView) return
-        observer?.onEvent(NavigationEventKind.History, view, url)
-        // The first root history update is its commit, before first paint and subsequent SPA pushState calls.
-        // The unchanged I-1 pushState fixture and T-12 must verify this callback ordering on each WebView.
-        if (pendingRoot && rootStarted && url != null) clearRootHistory(view, url)
+        val kind = if (isReload) NavigationEventKind.HistoryReload else NavigationEventKind.History
+        observer?.onEvent(kind, view, url)
+        // Lead's hypothesis: first non-reload history update after LoadUrl(newRoot) is the root commit.
+        // The pushState trace and T-12 must verify the ordering; no claim is made until the emulator run.
+        if (pendingRoot && !isReload && url != null) clearRootHistory(view, url)
         val list = view.copyBackForwardList()
         val entries = (0 until list.size).map { index -> list.getItemAtIndex(index).url }
         tabManager.onHistoryChanged(entries, list.currentIndex)
@@ -167,7 +169,11 @@ internal class EngineWebViewClient(
     override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
         if (view === owner.liveWebView && request.isForMainFrame) {
             cancelRoot()
-            bus.emit(EngineEvent.NavigationError(navigationId, failureFor(error.errorCode), request.url.toString()))
+            val url = request.url.toString()
+            val failure = failureFor(error.errorCode)
+            observer?.onEvent(NavigationEventKind.Error, view, url, request)
+            if (failure != null) failedUrl = url
+            bus.emit(EngineEvent.NavigationError(navigationId, failure, url))
         }
     }
 
@@ -177,6 +183,8 @@ internal class EngineWebViewClient(
         if (view === owner.liveWebView) {
             cancelRoot()
             bus.emit(EngineEvent.NavigationCancelled(navigationId))
+            failedUrl = error.url
+            observer?.onEvent(NavigationEventKind.Error, view, error.url)
             val host = error.url?.toUri()?.host.orEmpty()
             bus.emit(EngineEvent.SslFailure(navigationId, host, certificateFailure(error.primaryError)))
         }

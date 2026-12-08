@@ -129,7 +129,7 @@ object BrowserReducer {
     }
 
     private fun onEngineEvent(state: UiState, event: EngineEvent): UiState = when (event) {
-        is EngineEvent.PageStarted -> if (state.screen == Screen.Page) {
+        is EngineEvent.PageStarted -> if (state.screen == Screen.Page && !isErrorPageStart(state, event.url)) {
             state.copy(
                 pageUrl = event.url,
                 navigationId = event.navigationId,
@@ -148,6 +148,13 @@ object BrowserReducer {
         is EngineEvent.SslFailure -> sslError(state, event)
         is EngineEvent.NavigationCancelled -> finishNavigation(state, event.navigationId)
         else -> onOtherEngineEvent(state, event)
+    }
+
+    /** Error-document callbacks must not erase the panel; an explicit retry clears it before a new start. */
+    private fun isErrorPageStart(state: UiState, url: String): Boolean = when (val error = state.pageError) {
+        is PageError.Network -> error.url == url
+        is PageError.Ssl -> state.pageUrl == url
+        null -> false
     }
 
     private fun onOtherEngineEvent(state: UiState, event: EngineEvent): UiState = when (event) {

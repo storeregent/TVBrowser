@@ -14,6 +14,8 @@ import javax.inject.Inject
 class WebViewEngineSurface @Inject constructor(private val owner: WebViewProcessOwner) : EngineSurface {
     override fun hasPageFocus(): Boolean = owner.liveWebView?.hasFocus() == true
 
+    override fun setPageFocusable(focusable: Boolean) = owner.setPageFocusable(focusable)
+
     override fun requestPageFocus() = owner.focusPage()
 
     @Composable

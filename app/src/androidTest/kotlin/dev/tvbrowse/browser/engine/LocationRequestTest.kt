@@ -6,6 +6,8 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.tvbrowse.browser.MainActivity
+import dev.tvbrowse.browser.engine.webview.debug.LocationCallbackProbe
+import dev.tvbrowse.browser.engine.webview.debug.MediaCallbackProbe
 import dev.tvbrowse.browser.engine.webview.debug.PermissionCallbackProbe
 import dev.tvbrowse.browser.feature.browser.BrowserTestTags
 import org.junit.Assert.assertEquals
@@ -59,9 +61,15 @@ class LocationRequestTest {
                 live.set(hooks.probePermissionCallbacks(instrumentation.targetContext, useLive = true))
                 stale.set(hooks.probePermissionCallbacks(instrumentation.targetContext, useLive = false))
             }
-            val expected = PermissionCallbackProbe("https://probe.example", false, false, 1, true, false, 1, 1)
+            val expected = PermissionCallbackProbe(
+                LocationCallbackProbe("https://probe.example", false, false, 1, 1),
+                MediaCallbackProbe(true, false, 1),
+            )
             assertEquals(expected, live.get())
-            assertEquals(expected.copy(locationEvents = 0, mediaEvents = 0), stale.get())
+            assertEquals(
+                expected.copy(location = expected.location.copy(events = 0), media = expected.media.copy(events = 0)),
+                stale.get(),
+            )
         }
     }
 }

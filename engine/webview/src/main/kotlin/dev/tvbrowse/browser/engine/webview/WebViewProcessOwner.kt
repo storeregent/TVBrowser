@@ -54,6 +54,7 @@ class WebViewProcessOwner @Inject constructor(
     private var client: WebViewClient? = null
     private var hostStarted = false
     private var surfaceShown = false
+    private var pageFocusable = true
     private var timersPaused = false
     private var restoreUrl: String? = null
     private val mutableDiagnostics = MutableStateFlow(EngineDiagnostics())
@@ -90,6 +91,16 @@ class WebViewProcessOwner @Inject constructor(
         host.webView?.let { view ->
             if (hostStarted) view.onResume()
             host.focus(view)
+        }
+    }
+
+    /** An error panel owns focus; WebView cannot take it back on a late internal error-page commit. */
+    fun setPageFocusable(focusable: Boolean) {
+        pageFocusable = focusable
+        host.webView?.let { view ->
+            view.isFocusableInTouchMode = focusable
+            view.isFocusable = focusable
+            if (!focusable) view.clearFocus()
         }
     }
 
@@ -154,6 +165,7 @@ class WebViewProcessOwner @Inject constructor(
                 timersPaused = false
             }
             host.install(view)
+            setPageFocusable(pageFocusable)
             mutableDiagnostics.update { it.copy(webViewVersion = currentWebViewVersion()) }
             if (surfaceShown) host.focus(view)
         }

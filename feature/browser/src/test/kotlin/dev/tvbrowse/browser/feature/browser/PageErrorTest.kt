@@ -47,4 +47,50 @@ class PageErrorTest {
         val afterNetworkError = BrowserIntent.Engine(EngineEvent.NavigationError(7, NetworkFailure.Connection))
         assertEquals(result.state, BrowserReducer.reduce(result.state, afterNetworkError).state)
     }
+
+    @Test
+    fun sslErrorAlsoSurvivesItsErrorDocumentCallbacks() {
+        val state = BrowserReducer.reduce(
+            loading,
+            BrowserIntent.Engine(EngineEvent.SslFailure(7, "example.test", CertificateFailure.Expired)),
+        ).state
+        val events = listOf(
+            EngineEvent.PageStarted(url, 7),
+            EngineEvent.PageVisualCommit(url, 7),
+            EngineEvent.PageFinished(url, 7),
+        )
+        val after = events.fold(state) { current, event ->
+            BrowserReducer.reduce(current, BrowserIntent.Engine(event)).state
+        }
+        assertEquals(state, after)
+    }
+
+    @Test
+    fun sameFailedUrlStartCommitAndFinishCannotDismissThePanel() {
+        val initialError = BrowserReducer.reduce(
+            loading,
+            BrowserIntent.Engine(EngineEvent.NavigationError(7, NetworkFailure.Connection, url)),
+        ).state
+        val callbacks = listOf(
+            EngineEvent.PageStarted(url, 7),
+            EngineEvent.PageVisualCommit(url, 7),
+            EngineEvent.PageFinished(url, 7),
+            EngineEvent.PageStarted(url, 8),
+        )
+        val after = callbacks.fold(initialError) { state, event ->
+            BrowserReducer.reduce(state, BrowserIntent.Engine(event)).state
+        }
+        assertEquals(initialError, after)
+        val different = BrowserReducer.reduce(
+            after,
+            BrowserIntent.Engine(EngineEvent.PageStarted("https://other.test/", 9)),
+        ).state
+        assertNull(different.pageError)
+        assertEquals(9L, different.navigationId)
+        val retry = BrowserReducer.reduce(after, BrowserIntent.RetryError)
+        assertNull(retry.state.pageError)
+        val retryStarted = BrowserReducer.reduce(retry.state, BrowserIntent.Engine(EngineEvent.PageStarted(url, 10)))
+        assertEquals(10L, retryStarted.state.navigationId)
+        assertNull(retryStarted.state.pageError)
+    }
 }

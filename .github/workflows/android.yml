@@ -186,7 +186,10 @@ jobs:
   # One-off W1.3a size evidence: both unsigned gmsRelease APKs, built from their exact commits.
   apk-size:
     name: W1.3a release APK size comparison
-    if: github.event_name == 'push' && github.ref == 'refs/heads/arena/c5da2d51-tvbrowser'
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/arena/c5da2d51-tvbrowser') ||
+      (github.event_name == 'pull_request' && github.event.label.name == 'run-emulator' &&
+      github.event.pull_request.head.ref == 'arena/c5da2d51-tvbrowser')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

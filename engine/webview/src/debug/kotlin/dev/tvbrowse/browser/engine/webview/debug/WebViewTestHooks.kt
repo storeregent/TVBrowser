@@ -46,17 +46,17 @@ data class TestHistorySnapshot(
 )
 
 /** Synthetic callback probe results; real requests are covered separately by LocationRequestTest. */
-@Suppress("LongParameterList")
-data class PermissionCallbackProbe(
+data class LocationCallbackProbe(
     val origin: String?,
     val allow: Boolean?,
     val retain: Boolean?,
-    val locationCalls: Int,
-    val mediaDenied: Boolean,
-    val mediaGranted: Boolean,
-    val locationEvents: Int,
-    val mediaEvents: Int,
+    val calls: Int,
+    val events: Int,
 )
+
+data class MediaCallbackProbe(val denied: Boolean, val granted: Boolean, val events: Int)
+
+data class PermissionCallbackProbe(val location: LocationCallbackProbe, val media: MediaCallbackProbe)
 
 /**
  * WebView test hooks for the instrumented tests in `:app` (debug source set only; the P-10 check proves this
@@ -121,14 +121,18 @@ class WebViewTestHooks @Inject constructor(
         scope.cancel()
         if (!useLive) view.destroy()
         return PermissionCallbackProbe(
-            origin,
-            allowed,
-            retained,
-            calls,
-            request.denied,
-            request.granted,
-            seen.count { it is EngineEvent.LocationUnsupported },
-            seen.count { it == EngineEvent.MediaPermissionUnsupported },
+            location = LocationCallbackProbe(
+                origin,
+                allowed,
+                retained,
+                calls,
+                seen.count { it is EngineEvent.LocationUnsupported },
+            ),
+            media = MediaCallbackProbe(
+                request.denied,
+                request.granted,
+                seen.count { it == EngineEvent.MediaPermissionUnsupported },
+            ),
         )
     }
 

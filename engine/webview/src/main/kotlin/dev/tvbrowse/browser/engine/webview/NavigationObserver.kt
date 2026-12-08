@@ -10,7 +10,12 @@ import dev.tvbrowse.browser.core.engine.GuardTransition
 
 enum class NavigationEventKind {
     GoBack,
+    RootCommand,
+    RootHistoryCleared,
     Started,
+    VisualCommit,
+    Error,
+    HistoryReload,
     Finished,
     History,
     Request,

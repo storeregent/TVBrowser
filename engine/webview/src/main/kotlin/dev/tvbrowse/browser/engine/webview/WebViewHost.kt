@@ -63,6 +63,8 @@ class WebViewHost @Inject constructor() {
 
     /** D-pad focus goes to the page once the container is laid out (posted, never a sleep). */
     fun focus(view: WebView) {
-        view.post { view.requestFocus() }
+        view.post {
+            if (view === webView && view.isFocusable) view.requestFocus()
+        }
     }
 }

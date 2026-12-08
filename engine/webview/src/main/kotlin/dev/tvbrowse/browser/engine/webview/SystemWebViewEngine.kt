@@ -128,7 +128,12 @@ class SystemWebViewEngine @Inject constructor(
             bus.emit(EngineEvent.SignInBlocked)
         } else {
             owner.webViewForNavigation(client)?.let { view ->
-                if (command.newRoot) client.startRoot() else client.cancelRoot()
+                if (command.newRoot) {
+                    client.startRoot()
+                    navigationObserver?.onEvent(NavigationEventKind.RootCommand, view, command.url)
+                } else {
+                    client.cancelRoot()
+                }
                 if (!isSameDocumentNavigation(view.url, command.url)) client.beginNavigation(command.url)
                 view.loadUrl(command.url)
             }

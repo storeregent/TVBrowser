@@ -197,7 +197,7 @@ def history_line(out: Path) -> str:
 
 
 I1_CASES = (
-    "pushState", "href", "replace", "server302", "pending", "hrefDelayed", "hrefAssertion", "hrefSignals",
+    "pushState", "pushStateSignals", "href", "replace", "server302", "pending", "hrefDelayed", "hrefAssertion", "hrefSignals",
     "userSignals", "userDelayedSignals",
 )
 
@@ -211,7 +211,23 @@ def i1_results(out: Path) -> list[str]:
             case, separator, value = line[len(prefix):].partition(": ")
             if separator and case in I1_CASES:
                 results[case] = value
-    return [f"I-1 {case}: {results.get(case, 'NOT TESTED (no result reported)')}" for case in I1_CASES]
+    return [line for case in I1_CASES for line in split_observation(
+        f"I-1 {case}", results.get(case, "NOT TESTED (no result reported)")
+    )]
+
+
+def split_observation(label: str, value: str) -> list[str]:
+    """Keep each callback trace within the per-annotation size, without truncating its beginning or end."""
+    chunks: list[str] = []
+    current = ""
+    for event in value.split("; "):
+        if current and len(current) + len(event) + 2 > 2000:
+            chunks.append(current)
+            current = ""
+        current = f"{current}; {event}" if current else event
+    if current:
+        chunks.append(current)
+    return [f"{label}: {chunk}" for chunk in chunks]
 
 
 def shell_results(out: Path) -> list[str]:
@@ -221,9 +237,12 @@ def shell_results(out: Path) -> list[str]:
     for line in _read(out / "instrumentation.txt").splitlines():
         if line.startswith(prefix):
             case, separator, value = line[len(prefix):].partition(": ")
-            if separator and case in ("T-17", "T-18"):
+            if separator and case in ("T-15 DNS", "T-15 refused", "T-17", "T-18"):
                 found[case] = value
-    return [f"{case}: {found.get(case, 'NOT TESTED (no result reported)')}" for case in ("T-17", "T-18")]
+    cases = ("T-15 DNS", "T-15 refused", "T-17", "T-18")
+    return [line for case in cases for line in split_observation(
+        case, found.get(case, "NOT TESTED (no result reported)")
+    )]
 
 
 MODES = {

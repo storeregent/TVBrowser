@@ -39,12 +39,17 @@ class BackCandidatesTest {
 
     @Test
     fun pushStateOnLoadAndTimer() = observe("pushState") {
-        robot.typeAddress(robot.pageUrl("i1-push.html"))
-        robot.waitForPageText("Timer history entry added")
-        check(robot.historySnapshot()?.historySize?.let { it >= 3 } == true) {
-            "pushState fixture did not add both entries"
+        robot.clearNavigationTrace()
+        try {
+            robot.typeAddress(robot.pageUrl("i1-push.html"))
+            robot.waitForPageText("Timer history entry added")
+            check(robot.historySnapshot()?.historySize?.let { it >= 3 } == true) {
+                "pushState fixture did not add both entries"
+            }
+            walkBack()
+        } finally {
+            reportTrace("pushStateSignals")
         }
-        walkBack()
     }
 
     @Test

@@ -11,6 +11,9 @@ interface EngineSurface {
     /** True only while the live page, rather than browser chrome, owns focus. */
     fun hasPageFocus(): Boolean
 
+    /** Block page focus while a browser-owned error panel is visible. */
+    fun setPageFocusable(focusable: Boolean)
+
     /** Return focus to the live page after browser chrome or a dialog closes. */
     fun requestPageFocus()
 

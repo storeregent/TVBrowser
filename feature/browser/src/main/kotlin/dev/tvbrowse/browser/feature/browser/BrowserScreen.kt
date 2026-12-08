@@ -30,7 +30,10 @@ fun BrowserScreen(
         dispatcherOwner?.let { inputController.attach(it.onBackPressedDispatcher, lifecycleOwner) }
         onDispose { inputController.detach() }
     }
-    SideEffect { inputController.render(BrowserReducer.backDecision(state)) }
+    SideEffect {
+        inputController.render(BrowserReducer.backDecision(state))
+        engineSurface.setPageFocusable(state.pageError == null)
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
         when {
