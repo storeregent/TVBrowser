@@ -6,6 +6,10 @@ import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import dev.tvbrowse.browser.core.engine.GuardReason
+import dev.tvbrowse.browser.core.engine.GuardTransition
+import dev.tvbrowse.browser.core.engine.GuardTransitionKind
+import dev.tvbrowse.browser.engine.webview.AccessibilityState
 import dev.tvbrowse.browser.engine.webview.NavigationEventKind
 import dev.tvbrowse.browser.engine.webview.NavigationObserver
 import javax.inject.Inject
@@ -16,10 +20,15 @@ import javax.inject.Singleton
 class NavigationTrace @Inject constructor() : NavigationObserver {
     private val events = ArrayDeque<NavigationTraceEvent>()
 
-    override fun onEvent(kind: NavigationEventKind, view: WebView, url: String?, request: WebResourceRequest?) {
+    override fun onEvent(
+        kind: NavigationEventKind,
+        view: WebView,
+        url: String?,
+        request: WebResourceRequest?,
+        accessibility: AccessibilityState?,
+    ) {
         val history = view.copyBackForwardList()
-        if (events.size == MAX_EVENTS) events.removeFirst()
-        events.addLast(
+        add(
             NavigationTraceEvent(
                 kind = kind,
                 url = url,
@@ -28,8 +37,23 @@ class NavigationTrace @Inject constructor() : NavigationObserver {
                 isMainFrame = request?.isForMainFrame,
                 hasGesture = request?.hasGesture(),
                 isRedirect = request?.isRedirect,
+                accessibility = accessibility,
             ),
         )
+    }
+
+    override fun onGuardTransition(transition: GuardTransition) {
+        val kind = when (transition.kind) {
+            GuardTransitionKind.Armed -> NavigationEventKind.GuardArmed
+            GuardTransitionKind.Blocked -> NavigationEventKind.GuardBlocked
+            GuardTransitionKind.Disarmed -> NavigationEventKind.GuardDisarmed
+        }
+        add(NavigationTraceEvent(kind, null, -1, 0, null, null, null, reason = transition.reason))
+    }
+
+    private fun add(event: NavigationTraceEvent) {
+        if (events.size == MAX_EVENTS) events.removeFirst()
+        events.addLast(event)
     }
 
     fun clear() = events.clear()
@@ -50,6 +74,8 @@ data class NavigationTraceEvent(
     val isMainFrame: Boolean?,
     val hasGesture: Boolean?,
     val isRedirect: Boolean?,
+    val reason: GuardReason? = null,
+    val accessibility: AccessibilityState? = null,
 )
 
 @Module

@@ -29,6 +29,8 @@ import javax.inject.Inject
 /**
  * The single Activity. It is the launcher entry point and the only exported component: it reads no
  * intent extras and runs no hooks (P-10, M-1). Back is handled by the feature's InputController (FD-7).
+ * Visible-IME insets dispatches disarm the guard. Home's address-field IME cannot do so after an arm:
+ * Home is not reachable while armed, and reaching Home does not issue an engine GoBack.
  */
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {

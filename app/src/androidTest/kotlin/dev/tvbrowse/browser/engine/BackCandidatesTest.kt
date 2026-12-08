@@ -7,6 +7,8 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.tvbrowse.browser.MainActivity
+import dev.tvbrowse.browser.core.engine.GuardReason
+import dev.tvbrowse.browser.engine.webview.NavigationEventKind
 import dev.tvbrowse.browser.engine.webview.debug.TestHistorySnapshot
 import dev.tvbrowse.browser.feature.browser.BrowserTestTags
 import org.junit.Assert.assertTrue
@@ -75,13 +77,28 @@ class BackCandidatesTest {
             ActivityScenario.launch(MainActivity::class.java).use {
                 openLink("href")
                 robot.waitForPageText("I-1 redirect destination")
+                robot.clearNavigationTrace()
                 result = visibleHrefWalk()
+                assertBackKeyUpDoesNotDisarm()
                 assertTrue(result, result.startsWith("PASS "))
             }
         } finally {
             val status = Bundle().apply { putString("i1_result", "hrefAssertion: $result") }
             InstrumentationRegistry.getInstrumentation().sendStatus(0, status)
         }
+    }
+
+    /** The Back key-up follows the arm and must not be treated as fresh input. */
+    private fun assertBackKeyUpDoesNotDisarm() {
+        val trace = robot.navigationTrace()
+        val armed = trace.indexOfFirst { it.kind == NavigationEventKind.GuardArmed }
+        val cancelled = trace.indexOfFirst { it.kind == NavigationEventKind.Cancelled }
+        assertTrue("guard did not arm and cancel: ${robot.describeNavigationTrace()}", armed >= 0 && cancelled > armed)
+        val between = trace.subList(armed + 1, cancelled)
+        assertTrue(
+            "Back key-up or other input disarmed guard: ${robot.describeNavigationTrace()}",
+            between.none { it.kind == NavigationEventKind.GuardDisarmed && it.reason == GuardReason.Input },
+        )
     }
 
     private fun visibleHrefWalk(): String {
@@ -192,12 +209,26 @@ class BackCandidatesTest {
                     "user navigation was undone: ${currentState()}",
                     robot.historySnapshot()?.url?.endsWith("i1-final.html?via=user-delayed") == true,
                 )
+                assertDelayedInputDisarmedGuard()
                 val activation = robot.evaluate("sessionStorage.getItem('i1-user-delayed-before-redirect')")
                 assertTrue("transient activation not confirmed inactive: $activation", activation == "\"false\"")
             }
         } finally {
             reportTrace("userDelayedSignals")
         }
+    }
+
+    private fun assertDelayedInputDisarmedGuard() {
+        val trace = robot.navigationTrace()
+        val armed = trace.indexOfFirst { it.kind == NavigationEventKind.GuardArmed }
+        val input = trace.indexOfFirst {
+            it.kind == NavigationEventKind.GuardDisarmed && it.reason == GuardReason.Input
+        }
+        val request = trace.indexOfFirst { it.kind == NavigationEventKind.Request }
+        assertTrue(
+            "user input did not disarm before delayed request: ${robot.describeNavigationTrace()}",
+            armed >= 0 && input > armed && request > input,
+        )
     }
 
     private fun openFocusedLink() {

@@ -6,6 +6,7 @@ import dagger.BindsOptionalOf
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import dev.tvbrowse.browser.core.engine.GuardTransition
 
 enum class NavigationEventKind {
     GoBack,
@@ -14,11 +15,25 @@ enum class NavigationEventKind {
     History,
     Request,
     Cancelled,
+    GuardArmed,
+    GuardBlocked,
+    GuardDisarmed,
 }
+
+/** The actual Android accessibility state when a Back transaction begins. */
+data class AccessibilityState(val enabled: Boolean, val touchExploration: Boolean)
 
 /** Optional diagnostics, bound only in debug builds. Never controls navigation. Main thread only. */
 interface NavigationObserver {
-    fun onEvent(kind: NavigationEventKind, view: WebView, url: String?, request: WebResourceRequest? = null)
+    fun onEvent(
+        kind: NavigationEventKind,
+        view: WebView,
+        url: String?,
+        request: WebResourceRequest? = null,
+        accessibility: AccessibilityState? = null,
+    )
+
+    fun onGuardTransition(transition: GuardTransition)
 }
 
 @Module

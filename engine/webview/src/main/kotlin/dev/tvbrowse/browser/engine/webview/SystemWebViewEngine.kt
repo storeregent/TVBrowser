@@ -30,12 +30,18 @@ class SystemWebViewEngine @Inject constructor(
     @param:ApplicationContext private val context: Context,
 ) : BrowserEngine {
     private val navigationObserver = observer.orElse(null)
-    private val client = EngineWebViewClient(owner, tabManager, bus, navigationObserver, guard, ::accessibilityEnabled)
+    private val client = EngineWebViewClient(owner, tabManager, bus, navigationObserver, guard, ::touchExploration)
+
+    init {
+        navigationObserver?.let { observer -> guard.onTransition = observer::onGuardTransition }
+    }
 
     override val events: Flow<EngineEvent> = bus.events
 
-    private fun accessibilityEnabled(): Boolean =
-        (context.getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager).isEnabled
+    private fun accessibilityManager(): AccessibilityManager =
+        context.getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
+
+    private fun touchExploration(): Boolean = accessibilityManager().isTouchExplorationEnabled
 
     override fun execute(command: EngineCommand) {
         check(Looper.myLooper() == Looper.getMainLooper()) { "BrowserEngine commands run on the main thread" }
@@ -46,8 +52,10 @@ class SystemWebViewEngine @Inject constructor(
             }
             EngineCommand.GoBack -> owner.liveWebView?.takeIf { it.canGoBack() }?.let { view ->
                 val ime = ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) == true
-                guard.arm(view.url, blocked = ime || accessibilityEnabled())
-                navigationObserver?.onEvent(NavigationEventKind.GoBack, view, view.url)
+                val manager = accessibilityManager()
+                val accessibility = AccessibilityState(manager.isEnabled, manager.isTouchExplorationEnabled)
+                navigationObserver?.onEvent(NavigationEventKind.GoBack, view, view.url, accessibility = accessibility)
+                guard.arm(view.url, imeVisible = ime, touchExploration = accessibility.touchExploration)
                 view.goBack()
             }
             EngineCommand.UserInput -> guard.input()

@@ -100,7 +100,7 @@ class BackLandingGuardTest {
     @Test
     fun transitionListenerReportsReasonsWithoutUrls() {
         val transitions = mutableListOf<GuardTransition>()
-        guard.onTransition = transitions::add
+        guard.onTransition = { transitions.add(it) }
         guard.arm(left, imeVisible = true)
         guard.arm(left, touchExploration = true)
         guard.arm(left)

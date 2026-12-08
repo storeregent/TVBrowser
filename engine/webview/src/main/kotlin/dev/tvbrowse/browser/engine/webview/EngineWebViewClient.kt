@@ -9,8 +9,10 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import dev.tvbrowse.browser.core.engine.BackLandingGuard
 import dev.tvbrowse.browser.core.engine.EngineEvent
+import dev.tvbrowse.browser.core.engine.GuardReason
 import dev.tvbrowse.browser.core.engine.PageNavigationPolicy
 import dev.tvbrowse.browser.core.engine.TabManager
+import dev.tvbrowse.browser.core.engine.isBackLandingGuardAllowed
 
 /**
  * The only WebViewClient. Every callback below runs on the main thread (M-4); `shouldInterceptRequest`, which
@@ -25,7 +27,7 @@ internal class EngineWebViewClient(
     private val bus: EngineEventBus,
     private val observer: NavigationObserver?,
     private val guard: BackLandingGuard,
-    private val accessibilityEnabled: () -> Boolean,
+    private val touchExploration: () -> Boolean,
 ) : WebViewClient() {
     override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
         if (url != null && view === owner.liveWebView) {
@@ -71,7 +73,9 @@ internal class EngineWebViewClient(
             observer?.onEvent(NavigationEventKind.Request, view, request.url.toString(), request)
         }
         val isLiveMainFrame = view === owner.liveWebView && request.isForMainFrame
-        if (isLiveMainFrame && accessibilityEnabled()) guard.reset()
+        if (isLiveMainFrame && !isBackLandingGuardAllowed(touchExploration())) {
+            guard.reset(GuardReason.TouchExploration)
+        }
         val cancelLandingReturn = isLiveMainFrame && guard.cancelRequest(
             request.url.toString(),
             mainFrame = true,

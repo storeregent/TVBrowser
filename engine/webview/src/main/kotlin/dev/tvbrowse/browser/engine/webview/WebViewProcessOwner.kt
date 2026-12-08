@@ -13,6 +13,7 @@ import dev.tvbrowse.browser.core.engine.CrashLoopGuard
 import dev.tvbrowse.browser.core.engine.EngineDiagnostics
 import dev.tvbrowse.browser.core.engine.EngineEvent
 import dev.tvbrowse.browser.core.engine.EngineUnavailableReason
+import dev.tvbrowse.browser.core.engine.GuardReason
 import dev.tvbrowse.browser.core.engine.LogLevel
 import dev.tvbrowse.browser.core.engine.Logger
 import dev.tvbrowse.browser.core.engine.TabManager
@@ -39,13 +40,16 @@ import javax.inject.Singleton
  * 3. **Version guard (NFR-12).** No WebView is created when the package is missing or too old.
  */
 @Singleton
+// This process-wide owner needs each dependency for its lifecycle, recovery and logging responsibilities.
+@Suppress("LongParameterList")
 class WebViewProcessOwner @Inject constructor(
     private val host: WebViewHost,
     private val factory: WebViewFactory,
     private val crashLoopGuard: CrashLoopGuard,
     private val tabManager: TabManager,
     private val bus: EngineEventBus,
-    private val services: OwnerServices,
+    private val logger: Logger,
+    private val backLandingGuard: BackLandingGuard,
 ) {
     private var client: WebViewClient? = null
     private var hostStarted = false
@@ -62,7 +66,7 @@ class WebViewProcessOwner @Inject constructor(
 
     /** Called from `Activity.onCreate`, before the content is set. */
     fun attachHost(activity: Activity, lifecycle: Lifecycle) {
-        services.guard.reset()
+        backLandingGuard.reset(GuardReason.HostReset)
         if (host.context != null) host.detach()
         host.attach(activity)
         lifecycle.addObserver(HostObserver(activity))
@@ -102,9 +106,9 @@ class WebViewProcessOwner @Inject constructor(
      */
     fun onRenderProcessGone(view: WebView, didCrash: Boolean): Boolean {
         val wasLive = view === host.webView
-        if (wasLive) services.guard.reset()
+        if (wasLive) backLandingGuard.reset(GuardReason.RendererGone)
         host.discard(view)
-        services.logger.log(LogLevel.Warn, TAG, "Renderer process gone (crash: $didCrash, live WebView: $wasLive)")
+        logger.log(LogLevel.Warn, TAG, "Renderer process gone (crash: $didCrash, live WebView: $wasLive)")
         if (wasLive) recover()
         return true
     }
@@ -132,7 +136,7 @@ class WebViewProcessOwner @Inject constructor(
         val view = if (reason == null) factory.create(context, client) else null
         if (view == null) {
             val unavailable = reason ?: EngineUnavailableReason.WebViewMissing
-            services.logger.log(LogLevel.Warn, TAG, "No WebView: $unavailable")
+            logger.log(LogLevel.Warn, TAG, "No WebView: $unavailable")
             bus.emit(EngineEvent.EngineUnavailable(unavailable))
         } else {
             if (timersPaused) {
@@ -158,7 +162,7 @@ class WebViewProcessOwner @Inject constructor(
                 if (url != null) view?.loadUrl(url)
             }
             CrashDecision.LimitReached -> {
-                services.logger.log(LogLevel.Warn, TAG, "Renderer crash loop: recovery limit reached")
+                logger.log(LogLevel.Warn, TAG, "Renderer crash loop: recovery limit reached")
                 tabManager.clear()
                 bus.emit(EngineEvent.RecoveryLimitReached)
             }
@@ -195,7 +199,7 @@ class WebViewProcessOwner @Inject constructor(
             } else {
                 restoreUrl = tabManager.activeTab.nav.lastRealUrl
             }
-            services.guard.reset()
+            backLandingGuard.reset(GuardReason.HostReset)
             host.detach()
         }
     }
@@ -204,6 +208,3 @@ class WebViewProcessOwner @Inject constructor(
         const val TAG = "WebViewProcessOwner"
     }
 }
-
-/** Dependencies shared by the owner's lifecycle and recovery paths. */
-class OwnerServices @Inject constructor(val logger: Logger, val guard: BackLandingGuard)
