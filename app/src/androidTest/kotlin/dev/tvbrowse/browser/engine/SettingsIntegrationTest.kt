@@ -8,8 +8,11 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.tvbrowse.browser.MainActivity
+import dev.tvbrowse.browser.core.engine.SearchEngine
 import dev.tvbrowse.browser.debug.DebugHooks
 import dev.tvbrowse.browser.feature.browser.BrowserTestTags
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
@@ -33,7 +36,8 @@ class SettingsIntegrationTest {
     @Test
     fun changesEngineAndSafeBrowsingForLiveAndNewViews() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val hooks = DebugHooks.from(instrumentation.targetContext).webViewTestHooks()
+        val debug = DebugHooks.from(instrumentation.targetContext)
+        val hooks = debug.webViewTestHooks()
         ActivityScenario.launch(MainActivity::class.java).use {
             robot.typeAddress(robot.pageUrl("a.html"))
             robot.waitForPageText(BrowserRobot.PAGE_A_TEXT)
@@ -50,6 +54,9 @@ class SettingsIntegrationTest {
             robot.waitUntilFocused("settings_engine_ecosia")
             robot.pressKey("DPAD_CENTER")
             robot.waitUntilFocused("settings_engine")
+            compose.waitUntil(PAGE_TIMEOUT_MS) {
+                runBlocking { debug.preferences().values.first().engine == SearchEngine.Ecosia }
+            }
             repeat(2) { robot.pressKey("DPAD_DOWN") }
             robot.waitUntilFocused("settings_safe_browsing")
             val live = AtomicReference<Boolean?>()

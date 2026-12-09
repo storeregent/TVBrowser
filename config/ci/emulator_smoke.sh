@@ -129,9 +129,11 @@ print(text.replace(chr(92) + chr(39), chr(39)))  # undo the Android backslash es
 find_apk() { find "$apk_dir" -name "$1" -print -quit; }
 debug_apk="$(find_apk '*-gms-debug.apk')"
 test_apk="$(find_apk 'app-gms-debug-androidTest.apk')"
+nogms_apk="$(find_apk '*-nogms-debug.apk')"
+nogms_test_apk="$(find_apk 'app-nogms-debug-androidTest.apk')"
 release_like_apk="$(find_apk '*-gms-releaseLike.apk')"
 baseline_apk="$(find_apk 'tvbrowse-main-56e7b7f-baseline.apk')"
-for apk in "$debug_apk" "$test_apk" "$release_like_apk" "$baseline_apk"; do
+for apk in "$debug_apk" "$test_apk" "$nogms_apk" "$nogms_test_apk" "$release_like_apk" "$baseline_apk"; do
   if [ -z "$apk" ]; then
     fail "APK missing in $apk_dir (the fast-job artifact is incomplete)"
     publish_summary
@@ -225,6 +227,22 @@ if grep -q '^OK (' "$out/t22-instrumentation.txt" && ! grep -q 'FAILURES!!!' "$o
 else
   fail "T-22 fresh-process Back and no-engine picker; see t22-instrumentation.txt"
 fi
+
+# The flavor-specific Compose disclosure test runs against the actual merged nogms resources.
+adb uninstall "$pkg.test" >"$out/uninstall-gms-test.txt" 2>&1 || true
+adb install -r "$nogms_apk" >"$out/install-nogms-debug.txt" 2>&1
+adb install -r "$nogms_test_apk" >"$out/install-nogms-test.txt" 2>&1
+adb shell am instrument -w -r -e class dev.tvbrowse.browser.PrivacyDisclosureTest \
+  -e testPageBase "$test_page_base" "$pkg.test/androidx.test.runner.AndroidJUnitRunner" \
+  >"$out/nogms-privacy-instrumentation.txt" 2>&1 || true
+if grep -q '^OK (' "$out/nogms-privacy-instrumentation.txt" \
+  && ! grep -qE 'FAILURES!!!|^INSTRUMENTATION_STATUS_CODE: -4' "$out/nogms-privacy-instrumentation.txt"; then
+  pass "nogms Compose privacy disclosure contains no Play wording"
+else
+  fail "nogms Compose privacy disclosure; see nogms-privacy-instrumentation.txt"
+fi
+adb uninstall "$pkg.test" >"$out/uninstall-nogms-test.txt" 2>&1 || true
+adb install -r "$debug_apk" >"$out/restore-gms-debug.txt" 2>&1
 
 begin_step "StrictMode gate"
 adb logcat -d >"$out/logcat-debug-run.txt" 2>&1

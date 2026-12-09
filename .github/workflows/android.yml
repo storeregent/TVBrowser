@@ -137,6 +137,7 @@ jobs:
           done > dist/SIGNING_CERTS.txt
           mkdir -p dist-androidtest
           cp app/build/outputs/apk/androidTest/gms/debug/app-gms-debug-androidTest.apk dist-androidtest/
+          cp app/build/outputs/apk/androidTest/nogms/debug/app-nogms-debug-androidTest.apk dist-androidtest/
 
       - name: Upload APKs (founder artifact)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -36,6 +36,8 @@ class EmulatorSmokeScriptTest(unittest.TestCase):
         for name in (
             f"tvbrowse-{SHORT_SHA}-gms-debug.apk",
             "app-gms-debug-androidTest.apk",
+            f"tvbrowse-{SHORT_SHA}-nogms-debug.apk",
+            "app-nogms-debug-androidTest.apk",
             f"tvbrowse-{SHORT_SHA}-gms-releaseLike.apk",
             "tvbrowse-main-56e7b7f-baseline.apk",
         ):
@@ -101,6 +103,19 @@ class EmulatorSmokeScriptTest(unittest.TestCase):
         code, summary = self.run_smoke(FAKE_ADB_FIRST_RUN_FAIL="1")
         self.assertEqual(1, code, summary)
         self.assertIn("**FAIL** T-19 fresh-process Welcome", summary)
+
+    def test_nogms_compose_privacy_runs_with_its_matching_build(self) -> None:
+        code, summary = self.run_smoke()
+        self.assertEqual(0, code, summary)
+        self.assertIn("PASS nogms Compose privacy", summary)
+        calls = (self.state / "calls.txt").read_text().splitlines()
+        nogms_install = next(i for i, call in enumerate(calls) if "nogms-debug.apk" in call)
+        test_install = next(i for i, call in enumerate(calls) if "nogms-debug-androidTest.apk" in call)
+        test_run = next(i for i, call in enumerate(calls) if "PrivacyDisclosureTest" in call)
+        restore = next(i for i, call in enumerate(calls[test_run + 1:], test_run + 1) if "gms-debug.apk" in call)
+        self.assertLess(nogms_install, test_install)
+        self.assertLess(test_install, test_run)
+        self.assertLess(test_run, restore)
 
     def test_the_summary_names_the_input_methods_for_the_keyboard_test(self) -> None:
         # W1.2.1 H-4: the keyboard test needs an input method; the summary shows whether the image has one.

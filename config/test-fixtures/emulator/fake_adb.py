@@ -55,7 +55,8 @@ def _instrument(args: list[str]) -> str:
         return "FAILURES!!!\nTests run: 1,  Failures: 1"
     if "WelcomeFirstRunTest" in " ".join(args) and os.environ.get("FAKE_ADB_FIRST_RUN_FAIL") == "1":
         return "FAILURES!!!\nTests run: 1,  Failures: 1"
-    if "WelcomeFirstRunTest" in " ".join(args) or "WelcomeWithoutEngineTest" in " ".join(args):
+    first_run_tests = ("WelcomeFirstRunTest", "WelcomeWithoutEngineTest", "PrivacyDisclosureTest")
+    if any(name in " ".join(args) for name in first_run_tests):
         return "INSTRUMENTATION_STATUS_CODE: 0\nOK (1 test)"
     return "INSTRUMENTATION_STATUS_CODE: 0\nINSTRUMENTATION_STATUS_CODE: -4\nOK (2 tests)"
 
