@@ -25,6 +25,7 @@ rootProject.name = "TVBrowse"
 
 include(":app")
 include(":core:engine")
+include(":core:data")
 include(":core:ui")
 include(":engine:webview")
 include(":feature:browser")

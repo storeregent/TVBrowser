@@ -115,6 +115,25 @@ class SourcePolicyTest {
     }
 
     @Test
+    fun featureModulesCannotDependOnDataImplementation() {
+        for (module in listOf("browser", "settings")) {
+            val file = SourceFile("feature/$module/build.gradle.kts", "implementation(project(\":core:data\"))\n")
+            assertEquals(setOf("feature-depends-on-core-data@${file.path}"), keys(file))
+        }
+        val app = SourceFile("app/build.gradle.kts", "implementation(project(\":core:data\"))\n")
+        assertTrue(keys(app).isEmpty())
+    }
+
+    @Test
+    fun coreDataCannotDependOnFeatureOrEngineImplementations() {
+        val data = SourceFile(
+            "core/data/build.gradle.kts",
+            "implementation(project(\":feature:settings\"))\nimplementation(project(\":engine:webview\"))\n",
+        )
+        assertEquals(setOf("core-data-depends-on-implementation@${data.path}"), keys(data))
+    }
+
+    @Test
     fun androidLogIsAllowedOnlyInLoggingPackage() {
         val leak = SourceFile("app/src/main/kotlin/a/L.kt", "import android.util.Log\n")
         val logger = SourceFile("core/ui/src/main/kotlin/a/logging/LogcatLogger.kt", "import android.util.Log\n")

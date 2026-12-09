@@ -54,9 +54,11 @@ android {
 
 dependencies {
     implementation(project(":core:engine"))
+    implementation(project(":core:data"))
     implementation(project(":core:ui"))
     implementation(project(":engine:webview"))
     implementation(project(":feature:browser"))
+    implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.activity.compose)
     implementation(libs.compose.foundation)
     implementation(libs.tv.material)

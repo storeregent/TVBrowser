@@ -72,6 +72,18 @@ object SourcePolicy {
             appliesTo = { isBuildScript(it) && it.startsWith("feature/") },
         ),
         SourceRule(
+            id = "feature-depends-on-core-data",
+            description = ":feature:* reaches persistence only through :core:engine (§3.3 rule 2)",
+            pattern = Regex(""":core:data"""),
+            appliesTo = { isBuildScript(it) && it.startsWith("feature/") },
+        ),
+        SourceRule(
+            id = "core-data-depends-on-implementation",
+            description = ":core:data never depends on feature or engine implementation modules (§3.3 rule 2)",
+            pattern = Regex(""":(?:feature|engine):[a-zA-Z0-9_-]+"""),
+            appliesTo = { isBuildScript(it) && it.startsWith("core/data/") },
+        ),
+        SourceRule(
             id = "add-javascript-interface",
             description = "No addJavascriptInterface (P-9, §5)",
             pattern = Regex("""\baddJavascriptInterface\b"""),

@@ -25,6 +25,7 @@ tasks.register("ciFast") {
         // JVM unit tests, including the unit tests of the check logic in build-logic
         gradle.includedBuild("build-logic").task(":convention:test"),
         ":core:engine:test",
+        ":core:data:testDebugUnitTest",
         ":core:ui:testDebugUnitTest",
         ":feature:browser:testDebugUnitTest",
         // Static analysis (P-1)
