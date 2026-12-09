@@ -4,13 +4,12 @@ TVBrowse is a web browser for Android TV and Google TV, built for the remote con
 the system WebView. This repository holds the production app (W1 onwards), its specs and the frozen W0
 prototype.
 
-**Status: W1.3a shell in progress (draft; milestone acceptance pending).** Home has a focused address field
-and local clock. OK opens the TV keyboard; enter an `http` or `https` address and press Go or Enter. The HUD
-shows the requested URL while a page loads. Hold OK to toggle its menu; its Home action returns to Home. Back
-walks page history, then Home, then leaves the app. Google sign-in is not supported and shows an explanation.
-Plain words are refused until search-engine choice arrives in Part B (FD-15). The current draft's remaining
-validation and limitations are tracked in PR #69; emulator results do not establish physical-TV behavior.
-"TVBrowse" and the package name `dev.tvbrowse.browser` remain placeholders until FD-9.
+**Status: W1.3b in progress (draft; validation pending).** Fresh installs show Welcome after the WebView
+version guard. An engine can be selected explicitly or left unselected; search without an engine opens the picker.
+Home and the HUD lead to Settings. Search suggestions are stored but do not make requests in this milestone.
+The five search templates remain **UNVERIFIED** until the founder opens each results page on the Haier. Current
+work and missing emulator / physical-device evidence are tracked in PR #70. "TVBrowse" and the package name
+`dev.tvbrowse.browser` remain placeholders until FD-9.
 
 ## Module map
 
@@ -19,6 +18,8 @@ TECH_SPEC §3.2 and §3.3 define the modules and their dependency rules.
 | Module | What it holds | May depend on |
 |---|---|---|
 | `:app` | `@HiltAndroidApp` application, the single `MainActivity` (Compose), DI wiring, manifest, signing | all modules |
+| `:feature:settings` | Search engine, suggestions, Safe Browsing, privacy and About / licences | `:core:engine`, `:core:ui` |
+| `:core:data` | Preferences DataStore implementation; private storage behind `BrowserPreferences` | `:core:engine` |
 | `:feature:browser` | `BrowserViewModel` and `BrowserReducer` (MVI), `BrowserScreen` with Home (address field) and the page, `InputController` (the Back callback stack) | `:core:engine`, `:core:ui` (**never** `:engine:webview`) |
 | `:core:ui` | TV theme (type scale, colour tokens), overscan safe area, `EngineSurface`, strings | Compose |
 | `:core:engine` | Pure Kotlin/JVM: `BrowserEngine`, `EngineCommand`, `EngineEvent`, `TabManager`, `NavMirror`, `UrlPolicy`, `CrashLoopGuard`, `WebViewVersionPolicy`, `SecurityDefaults`, the `Logger` interface; `FakeEngine` in `testFixtures` | coroutines only |
@@ -67,7 +68,7 @@ No other key and no secret may be committed.
 | Job | When | What |
 |---|---|---|
 | **Fast job** (`build`) | every push | `./gradlew ciFast`, the fail-first probes and the tests of the emulator-job scripts (`config/ci/tests/`). Uploads the four APKs and `SHA256SUMS.txt` as the artifact `tvbrowse-<shortSHA>` |
-| **Emulator job** (`emulator`) | only on a manual run (**Actions → android → Run workflow**) or when the label **`run-emulator`** is added to a PR | Downloads the fast job's APKs (no rebuild) and tests them on an Android TV emulator, API 36. A manual run with `milestone` checked also runs API 26. It records the emulator's WebView version, serves `config/ci/test-pages/` from the CI host (`config/ci/test_page_server.py`, reached at `10.0.2.2`), runs every instrumented test (Home smoke test, T-1…T-7, the WebView version guard, the key-only address entry, OK on the address field opens the on-screen keyboard (API 30+), I-1 Back diagnostics and candidate tests; T-2 opens links with the D-pad and OK as a user does), the StrictMode gate (no violation from `dev.tvbrowse` in the debug run), pulls the debug JSONL journal (the summary quotes `can_go_back` of each page-B history event), installs `gmsReleaseLike` over the debug build with a version-name check, alternates 5 cold starts each of main `75235e3` and head `gmsReleaseLike` on the same emulator (head median ≤ 1.20 × main median; the main build has an isolated application ID so both can coexist), runs T-8 (typed keys + Enter into the focused address field; `chrome://crash` is refused in `releaseLike`) and a Back-exits check. The whole summary and every instrumented test result are run annotations titled `emulator API <level> (summary part N)`, plus one outcome: PASS, FAIL (listing every failing check, the failing tests with their first assertion line, each FATAL EXCEPTION with its process and stack, and the T-8 window), or BLOCKED (infra) when the emulator did not boot or `adb` was lost |
+| **Emulator job** (`emulator`) | manual run or the `run-emulator` PR label | API 36 and, for a milestone, API 26. The runner clears data and runs the fresh-process Welcome test before the rest of the suite, then separately tests Back / no-engine first run. It measures first-Welcome and later-Home cold launches against isolated Part A `56e7b7f` (each median ≤ 1.20 × baseline), as well as StrictMode, regression and releaseLike checks. P5 network evidence is not yet implemented; do not interpret this runner as a zero-call proof. Results and logs are uploaded as emulator artifacts. |
 
 Emulator results are emulator evidence only. They never replace a test on a real TV.
 

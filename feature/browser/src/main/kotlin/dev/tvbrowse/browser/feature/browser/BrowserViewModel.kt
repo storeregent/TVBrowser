@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.io.IOException
+import java.util.Optional
 import javax.inject.Inject
 
 /**
@@ -32,6 +33,7 @@ class BrowserViewModel @Inject constructor(
     private val engine: BrowserEngine,
     private val urlPolicy: UrlPolicy,
     private val preferences: BrowserPreferences,
+    private val searchOverride: Optional<SearchUrlOverride> = Optional.empty(),
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(BrowserReducer.initialState(openTabs = tabManager.tabs.value.size))
 
@@ -63,7 +65,7 @@ class BrowserViewModel @Inject constructor(
                 if (engine == null) {
                     onIntent(BrowserIntent.OpenSearchPicker(query))
                 } else {
-                    onIntent(BrowserIntent.SubmitAddress(UrlDecision.Allowed(engine.searchUrl(query))))
+                    onIntent(BrowserIntent.SubmitAddress(UrlDecision.Allowed(searchUrl(engine, query))))
                 }
             } catch (_: IOException) {
                 if (generation == submissionGeneration) {
@@ -73,6 +75,9 @@ class BrowserViewModel @Inject constructor(
         }
     }
 
+    private fun searchUrl(engine: SearchEngine, query: String): String =
+        searchOverride.orElse(null)?.url(engine, query) ?: engine.searchUrl(query)
+
     /** Persist the explicit choice before navigating; Back can cancel a pending search. */
     fun selectSearchEngine(engine: SearchEngine) {
         val query = mutableState.value.pendingSearch ?: return
@@ -81,7 +86,7 @@ class BrowserViewModel @Inject constructor(
                 preferences.setSearchEngine(engine)
                 if (mutableState.value.pendingSearch == query) {
                     onIntent(BrowserIntent.CancelSearchPicker)
-                    onIntent(BrowserIntent.SubmitAddress(UrlDecision.Allowed(engine.searchUrl(query))))
+                    onIntent(BrowserIntent.SubmitAddress(UrlDecision.Allowed(searchUrl(engine, query))))
                 }
             } catch (_: IOException) {
                 onIntent(BrowserIntent.CancelSearchPicker)

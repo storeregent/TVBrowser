@@ -86,6 +86,9 @@ class WebViewTestHooks @Inject constructor(
     /** The identity of the live WebView (T-7: the same instance after a configuration change), or null. */
     fun liveWebViewId(): Int? = owner.liveWebView?.let(System::identityHashCode)
 
+    /** The live view's actual Safe Browsing setting, or null if no WebView exists. */
+    fun liveSafeBrowsingEnabled(): Boolean? = owner.liveWebView?.settings?.safeBrowsingEnabled
+
     /** The live WebView's `canGoBack()`, the value the app's Back uses (TECH_SPEC §3.5), or null without one. */
     fun canGoBack(): Boolean? = owner.liveWebView?.canGoBack()
 

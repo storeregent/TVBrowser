@@ -53,6 +53,10 @@ def _instrument(args: list[str]) -> str:
         return f"INSTRUMENTATION_STATUS: stack=could not load {url}: {error}\nFAILURES!!!\nTests run: 1,  Failures: 1"
     if "TVBrowse test page A" not in page:
         return "FAILURES!!!\nTests run: 1,  Failures: 1"
+    if "WelcomeFirstRunTest" in " ".join(args) and os.environ.get("FAKE_ADB_FIRST_RUN_FAIL") == "1":
+        return "FAILURES!!!\nTests run: 1,  Failures: 1"
+    if "WelcomeFirstRunTest" in " ".join(args) or "WelcomeWithoutEngineTest" in " ".join(args):
+        return "INSTRUMENTATION_STATUS_CODE: 0\nOK (1 test)"
     return "INSTRUMENTATION_STATUS_CODE: 0\nINSTRUMENTATION_STATUS_CODE: -4\nOK (2 tests)"
 
 
@@ -66,6 +70,7 @@ def _window() -> str:
         '<?xml version="1.0" encoding="UTF-8"?><hierarchy rotation="0">'
         f'<node index="0" text="{field_text}" resource-id="" class="android.widget.EditText" '
         f'package="dev.tvbrowse.browser" focusable="true" focused="{focused}" />'
+        '<node index="2" text="Welcome to TVBrowse" class="android.widget.TextView" />'
         f'<node index="1" text="{refusal}" class="android.widget.TextView" package="dev.tvbrowse.browser" />'
         "</hierarchy>"
     )
@@ -90,7 +95,7 @@ def main(args: list[str]) -> int:
     if args[:1] == ["reverse"] and os.environ.get("FAKE_ADB_REVERSE_FAIL", "0") == "1":
         print("reverse forwarding unavailable", file=sys.stderr)
         return 1
-    if args[:1] == ["install"] and "75235e3-baseline.apk" in joined:
+    if args[:1] == ["install"] and "56e7b7f-baseline.apk" in joined:
         if os.environ.get("FAKE_ADB_BASELINE_INSTALL_FAIL", "0") == "1":
             print("Failure [INSTALL_FAILED]", file=sys.stderr)
             return 1
@@ -140,7 +145,7 @@ def main(args: list[str]) -> int:
         version_code = os.environ.get("FAKE_ADB_VERSION_CODE", "1")
         version = os.environ['FAKE_ADB_VERSION_NAME']
         if "dev.tvbrowse.browser.baseline" in joined:
-            version = os.environ.get("FAKE_ADB_BASELINE_VERSION_NAME", version.rsplit("+", 1)[0] + "+75235e3")
+            version = os.environ.get("FAKE_ADB_BASELINE_VERSION_NAME", version.rsplit("+", 1)[0] + "+56e7b7f")
         print(f"    versionCode={version_code} minSdk=26 targetSdk=36\n    versionName={version}")
     elif "am start -S -W" in joined:
         baseline = "dev.tvbrowse.browser.baseline/" in joined

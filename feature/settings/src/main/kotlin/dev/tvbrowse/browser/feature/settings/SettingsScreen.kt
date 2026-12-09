@@ -48,7 +48,8 @@ private enum class SettingsPage { Main, Engines, Privacy, About, Licence }
 
 /** Settings is a separate feature, with no dependency on the browser or DataStore implementation. */
 @Composable
-@Suppress("LongParameterList", "LongMethod")
+// This route composes each of the five subpages and delegates its Back behavior to InputController.
+@Suppress("LongParameterList", "LongMethod", "CyclomaticComplexMethod")
 fun SettingsScreen(
     model: SettingsViewModel,
     appVersion: String,

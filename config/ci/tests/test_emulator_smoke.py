@@ -37,7 +37,7 @@ class EmulatorSmokeScriptTest(unittest.TestCase):
             f"tvbrowse-{SHORT_SHA}-gms-debug.apk",
             "app-gms-debug-androidTest.apk",
             f"tvbrowse-{SHORT_SHA}-gms-releaseLike.apk",
-            "tvbrowse-main-75235e3-baseline.apk",
+            "tvbrowse-main-56e7b7f-baseline.apk",
         ):
             (self.apks / name).write_text("apk")
         self.state = self.tmp / "adb-state"
@@ -85,6 +85,22 @@ class EmulatorSmokeScriptTest(unittest.TestCase):
         self.assertIn("PASS cold start A/B", summary)
         self.assertIn("PASS Back on Home leaves the app", summary)
         self.assertTrue(summary.endswith("Result: 0 failure(s)\n"), summary)
+
+    def test_first_run_is_isolated_and_precedes_the_regression_suite(self) -> None:
+        code, summary = self.run_smoke()
+        self.assertEqual(0, code, summary)
+        calls = (self.state / "calls.txt").read_text().splitlines()
+        clear = calls.index("shell pm clear dev.tvbrowse.browser")
+        first = next(i for i, call in enumerate(calls) if "WelcomeFirstRunTest" in call)
+        rest = next(i for i, call in enumerate(calls) if "notAnnotation" in call)
+        self.assertLess(clear, first)
+        self.assertLess(first, rest)
+        self.assertIn("PASS T-19 fresh-process", summary)
+
+    def test_a_failed_first_run_test_fails_the_milestone(self) -> None:
+        code, summary = self.run_smoke(FAKE_ADB_FIRST_RUN_FAIL="1")
+        self.assertEqual(1, code, summary)
+        self.assertIn("**FAIL** T-19 fresh-process Welcome", summary)
 
     def test_the_summary_names_the_input_methods_for_the_keyboard_test(self) -> None:
         # W1.2.1 H-4: the keyboard test needs an input method; the summary shows whether the image has one.
@@ -169,9 +185,11 @@ class EmulatorSmokeScriptTest(unittest.TestCase):
         self.assertIn("ratio 1.200", summary)
         calls = (self.state / "calls.txt").read_text().splitlines()
         starts = [line for line in calls if "am start -S -W" in line]
-        self.assertEqual(10, len(starts), calls)
-        self.assertTrue(all(".baseline/" in starts[i] for i in range(0, 10, 2)), starts)
-        self.assertTrue(all(".baseline/" not in starts[i] for i in range(1, 10, 2)), starts)
+        self.assertEqual(20, len(starts), calls)
+        self.assertTrue(all(".baseline/" in starts[i] for i in range(0, 20, 2)), starts)
+        self.assertTrue(all(".baseline/" not in starts[i] for i in range(1, 20, 2)), starts)
+        self.assertIn("PASS cold start A/B first", summary)
+        self.assertIn("PASS cold start A/B later", summary)
         self.assertFalse(any("uninstall dev.tvbrowse.browser" == call for call in calls), calls)
 
     def test_cold_start_ratio_failure_and_invalid_samples_are_not_passed(self) -> None:
@@ -201,10 +219,10 @@ class EmulatorSmokeScriptTest(unittest.TestCase):
         self.assertIn("**FAIL** cold start A/B baseline version 'wrong'", summary)
         code, summary = self.run_smoke(FAKE_ADB_BASELINE_COLD_START_MS="0")
         self.assertEqual(1, code, summary)
-        self.assertIn("**FAIL** cold start A/B: valid launches main 0/5", summary)
+        self.assertIn("**FAIL** cold start A/B first: valid launches main 0/5", summary)
 
     def test_missing_baseline_apk_cannot_pass(self) -> None:
-        (self.apks / "tvbrowse-main-75235e3-baseline.apk").unlink()
+        (self.apks / "tvbrowse-main-56e7b7f-baseline.apk").unlink()
         code, summary = self.run_smoke()
         self.assertEqual(1, code, summary)
         self.assertIn("**FAIL** APK missing", summary)

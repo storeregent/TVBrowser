@@ -39,6 +39,8 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
             self.send_response(302)
             self.send_header("Location", "https://accounts.google.com/")
             self.end_headers()
+        elif path == "/w13-search":
+            self.respond(b"<!doctype html><title>Search</title><h1>Test search results</h1>")
         elif path in redirects:
             self.send_response(302)
             self.send_header("Location", redirects[path])

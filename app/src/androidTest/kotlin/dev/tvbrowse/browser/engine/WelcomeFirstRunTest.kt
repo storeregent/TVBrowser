@@ -10,11 +10,15 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.tvbrowse.browser.MainActivity
 import dev.tvbrowse.browser.debug.DebugHooks
+import dev.tvbrowse.browser.feature.browser.BrowserTestTags
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.concurrent.atomic.AtomicInteger
 
 /** T-19: run once in a fresh app process and data state before the remaining browser suite. */
@@ -56,6 +60,36 @@ class WelcomeFirstRunTest {
             robot.waitUntilFocused("welcome_continue")
             robot.pressKey("DPAD_CENTER")
             robot.waitForHome()
+            // T-25: the same two-action address path as T-10, now reached through Welcome.
+            serverGet("i1-reset")
+            try {
+                robot.waitUntilFocused(BrowserTestTags.ADDRESS_FIELD)
+                robot.pressKey("DPAD_CENTER")
+                robot.typeText(robot.pageUrl("i1-pending"))
+                robot.pressKey("ENTER")
+                compose.waitUntil(PAGE_TIMEOUT_MS) { serverGet("i1-pending-state") == "pending" }
+                compose.waitUntil(PAGE_TIMEOUT_MS) { robot.exists(BrowserTestTags.LOADING_PANEL) }
+                serverGet("i1-release")
+                robot.waitForPageText("I-1 pending destination")
+            } finally {
+                serverGet("i1-release")
+            }
+        }
+        // T-20: persisted completion survives Activity relaunch.
+        ActivityScenario.launch(MainActivity::class.java).use {
+            robot.waitForHome()
+            assertFalse(robot.exists("welcome"))
+        }
+    }
+
+    private fun serverGet(path: String): String {
+        val connection = URL(robot.pageUrl(path)).openConnection() as HttpURLConnection
+        return try {
+            connection.connectTimeout = 5_000
+            connection.readTimeout = 5_000
+            connection.inputStream.bufferedReader().use { it.readText() }
+        } finally {
+            connection.disconnect()
         }
     }
 

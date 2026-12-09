@@ -35,10 +35,9 @@ class WebViewGuardTest {
         val status = WebViewVersionPolicy.decide(robot.webViewVersion)
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         ActivityScenario.launch(MainActivity::class.java).use {
-            robot.typeAddress(robot.pageUrl("a.html"))
-
             when (status) {
                 is WebViewStatus.Supported -> {
+                    robot.typeAddress(robot.pageUrl("a.html"))
                     robot.waitForPageText(BrowserRobot.PAGE_A_TEXT)
                     assertNotNull(robot.liveWebViewId())
                 }

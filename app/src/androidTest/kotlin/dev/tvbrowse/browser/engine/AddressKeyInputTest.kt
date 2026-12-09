@@ -42,6 +42,18 @@ class AddressKeyInputTest {
         val status = WebViewVersionPolicy.decide(robot.webViewVersion)
         val url = robot.pageUrl("a.html")
         ActivityScenario.launch(MainActivity::class.java).use {
+            if (status !is WebViewStatus.Supported) {
+                compose.waitUntil(PAGE_TIMEOUT_MS) { robot.exists(BrowserTestTags.MESSAGE) }
+                val context = InstrumentationRegistry.getInstrumentation().targetContext
+                val message = if (status is WebViewStatus.TooOld) {
+                    R.string.message_webview_too_old
+                } else {
+                    R.string.message_webview_missing
+                }
+                compose.onNodeWithTag(BrowserTestTags.MESSAGE).assertTextEquals(context.getString(message))
+                assertNull(robot.liveWebViewId())
+                return@use
+            }
             robot.waitForHome()
             robot.waitUntilFocused(BrowserTestTags.ADDRESS_FIELD)
             robot.pressKey("DPAD_UP")
@@ -58,13 +70,7 @@ class AddressKeyInputTest {
                     robot.waitForPageText(BrowserRobot.PAGE_A_TEXT)
                     assertNotNull(robot.liveWebViewId())
                 }
-                is WebViewStatus.TooOld -> {
-                    val context = InstrumentationRegistry.getInstrumentation().targetContext
-                    compose.waitUntil(PAGE_TIMEOUT_MS) { robot.exists(BrowserTestTags.MESSAGE) }
-                    compose.onNodeWithTag(BrowserTestTags.MESSAGE)
-                        .assertTextEquals(context.getString(R.string.message_webview_too_old))
-                    assertNull(robot.liveWebViewId())
-                }
+                is WebViewStatus.TooOld -> error("guard must have returned before input")
                 WebViewStatus.Missing -> throw AssertionError("the CI emulator images ship a WebView")
             }
         }

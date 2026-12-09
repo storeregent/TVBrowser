@@ -9,6 +9,8 @@ internal val DEBUG_ONLY_PREFIXES = listOf(
     "Ldev/tvbrowse/browser/debug/",
     // :core:engine testFixtures (FakeEngine)
     "Ldev/tvbrowse/browser/core/engine/testing/",
+    // feature/browser/src/debug: local search template for instrumentation only
+    "Ldev/tvbrowse/browser/feature/browser/debug/",
     // engine/webview/src/debug: WebView test hooks for the instrumented tests (W1.2)
     "Ldev/tvbrowse/browser/engine/webview/debug/",
 )

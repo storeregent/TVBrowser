@@ -129,6 +129,13 @@ fun StartupMessage(route: StartupRoute) {
         else -> R.string.startup_storage_error
     }
     Box(Modifier.fillMaxSize().background(TvColors.BgBase)) {
-        TvSafeArea { Text(stringResource(message), color = TvColors.TextPrimary, style = TvType.Body) }
+        TvSafeArea {
+            Text(
+                stringResource(message),
+                color = TvColors.TextPrimary,
+                style = TvType.Body,
+                modifier = Modifier.testTag(BrowserTestTags.MESSAGE),
+            )
+        }
     }
 }

@@ -144,8 +144,11 @@ private fun AppContent(
         Box(modifier = Modifier.fillMaxSize().then(keys)) {
             val route by startup.route.collectAsStateWithLifecycle()
             SideEffect {
-                if (settingsOpen) inputController.render(BackDecision.AppHandles)
-                else if (route != StartupRoute.Browser) inputController.render(BackDecision.SystemFinishes)
+                if (settingsOpen) {
+                    inputController.render(BackDecision.AppHandles)
+                } else if (route != StartupRoute.Browser) {
+                    inputController.render(BackDecision.SystemFinishes)
+                }
             }
             when (route) {
                 StartupRoute.Loading -> Box(Modifier.fillMaxSize().background(TvColors.BgBase))

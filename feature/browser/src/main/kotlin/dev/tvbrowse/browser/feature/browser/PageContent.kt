@@ -23,6 +23,7 @@ import dev.tvbrowse.browser.core.ui.theme.TvType
 
 /** The WebView remains mounted; an opaque loading panel prevents stale pixels from being mistaken for a new page. */
 @Composable
+@Suppress("LongParameterList")
 internal fun PageContent(
     state: UiState,
     engineSurface: EngineSurface,

@@ -113,6 +113,7 @@ ui_dump() {
 refusal_shown() { ui_dump | grep -qF "$refusal_text"; }
 # uiautomator writes the attributes in a fixed order: class before focused.
 address_field_focused() { ui_dump | grep -qE 'class="android.widget.EditText"[^>]*focused="true"'; }
+welcome_shown() { ui_dump | grep -qF "$(app_string welcome_title)"; }
 # A string from feature/browser strings.xml, so the script cannot drift from the app text (FR-53).
 app_string() {
   python3 -B -c 'import sys, xml.etree.ElementTree as ET
@@ -125,7 +126,7 @@ find_apk() { find "$apk_dir" -name "$1" -print -quit; }
 debug_apk="$(find_apk '*-gms-debug.apk')"
 test_apk="$(find_apk 'app-gms-debug-androidTest.apk')"
 release_like_apk="$(find_apk '*-gms-releaseLike.apk')"
-baseline_apk="$(find_apk 'tvbrowse-main-75235e3-baseline.apk')"
+baseline_apk="$(find_apk 'tvbrowse-main-56e7b7f-baseline.apk')"
 for apk in "$debug_apk" "$test_apk" "$release_like_apk" "$baseline_apk"; do
   if [ -z "$apk" ]; then
     fail "APK missing in $apk_dir (the fast-job artifact is incomplete)"
@@ -180,8 +181,25 @@ begin_step "instrumented tests on gmsDebug"
 adb install -r "$debug_apk" >"$out/install-debug.txt" 2>&1
 adb install -r "$test_apk" >"$out/install-test.txt" 2>&1
 adb logcat -c || true
+# T-19 must see both fresh data and a fresh instrumentation process. It completes first run for the
+# remaining regression suite. A separate invocation prevents any earlier test from constructing a WebView.
+adb shell pm clear "$pkg" >"$out/clear-first-run.txt" 2>&1
+adb shell am instrument -w -r -e class dev.tvbrowse.browser.engine.WelcomeFirstRunTest \
+  -e testPageBase "$test_page_base" "$pkg.test/androidx.test.runner.AndroidJUnitRunner" \
+  >"$out/first-run-instrumentation.txt" 2>&1 || true
+first_run_skipped="$(grep -c '^INSTRUMENTATION_STATUS_CODE: -4' "$out/first-run-instrumentation.txt" || true)"
+if grep -q '^OK (' "$out/first-run-instrumentation.txt" && ! grep -q 'FAILURES!!!' "$out/first-run-instrumentation.txt"; then
+  if [ "$first_run_skipped" -eq 0 ]; then
+    pass "T-19 fresh-process Welcome and WebView construction test"
+  else
+    note "- INFO T-19 skipped on unsupported WebView ($first_run_skipped assumption failure(s))"
+  fi
+else
+  fail "T-19 fresh-process Welcome; see first-run-instrumentation.txt"
+fi
 adb shell am instrument -w -r -e testPageBase "$test_page_base" \
-  "$pkg.test/androidx.test.runner.AndroidJUnitRunner" >"$out/instrumentation.txt" 2>&1 || true
+  -e notAnnotation dev.tvbrowse.browser.engine.FreshProcessFirstRun "$pkg.test/androidx.test.runner.AndroidJUnitRunner" \
+  >"$out/instrumentation.txt" 2>&1 || true
 # INSTRUMENTATION_STATUS_CODE -4 = a JUnit assumption failed (a test that does not apply here, e.g. page tests
 # on a WebView below the supported minimum). Reported, never hidden: those tests did not run on this device.
 skipped="$(grep -c '^INSTRUMENTATION_STATUS_CODE: -4' "$out/instrumentation.txt" || true)"
@@ -189,6 +207,19 @@ if grep -q "^OK (" "$out/instrumentation.txt" && ! grep -q "FAILURES!!!" "$out/i
   pass "instrumented tests (gmsDebug): $(grep '^OK (' "$out/instrumentation.txt" | tr -d '\r'), ${skipped} skipped"
 else
   fail "instrumented tests (gmsDebug); see instrumentation.txt"
+fi
+
+# T-22 also needs fresh data, but runs after the regression suite so it cannot change its setup.
+adb shell pm clear "$pkg" >"$out/clear-t22.txt" 2>&1
+adb shell am instrument -w -r -e class dev.tvbrowse.browser.engine.WelcomeWithoutEngineTest \
+  -e testPageBase "$test_page_base" "$pkg.test/androidx.test.runner.AndroidJUnitRunner" \
+  >"$out/t22-instrumentation.txt" 2>&1 || true
+if grep -q '^OK (' "$out/t22-instrumentation.txt" && ! grep -q 'FAILURES!!!' "$out/t22-instrumentation.txt"; then
+  t22_skipped="$(grep -c '^INSTRUMENTATION_STATUS_CODE: -4' "$out/t22-instrumentation.txt" || true)"
+  if [ "$t22_skipped" -eq 0 ]; then pass "T-22 fresh-process Back and no-engine picker"
+  else note "- INFO T-22 skipped on unsupported WebView"; fi
+else
+  fail "T-22 fresh-process Back and no-engine picker; see t22-instrumentation.txt"
 fi
 
 begin_step "StrictMode gate"
@@ -247,7 +278,7 @@ begin_step "cold start A/B x5"
 # force-stopped launch is measured without reinstalling, downgrading or deleting either app's data.
 if adb install -r "$baseline_apk" >"$out/install-baseline.txt" 2>&1 \
   && grep -q "Success" "$out/install-baseline.txt"; then
-  pass "baseline gmsReleaseLike installed alongside head (main 75235e3; isolated applicationId)"
+  pass "baseline gmsReleaseLike installed alongside head (main 56e7b7f; isolated applicationId)"
 else
   fail "cold start A/B baseline install failed; see install-baseline.txt"
   publish_summary
@@ -255,56 +286,75 @@ else
 fi
 baseline_version="$({ adb shell dumpsys package "$baseline_pkg" || true; } | tr -d '\r' \
   | grep -m 1 -oE 'versionName=[^ ]+' | cut -d= -f2 || true)"
-if [[ "$baseline_version" != *+75235e3 ]]; then
-  fail "cold start A/B baseline version '$baseline_version' does not identify 75235e3"
+if [[ "$baseline_version" != *+56e7b7f ]]; then
+  fail "cold start A/B baseline version '$baseline_version' does not identify 56e7b7f"
   publish_summary
   exit 1
 fi
 adb shell input keyevent KEYCODE_WAKEUP || true
-main_times=()
-head_times=()
-for run in 1 2 3 4 5; do
-  for variant in main head; do
-    if [ "$variant" = main ]; then
-      component="$baseline_activity"
-      force_stop="$pkg"
-      expected_pkg="$baseline_pkg"
-    else
-      component="$activity"
-      force_stop="$baseline_pkg"
-      expected_pkg="$pkg"
-    fi
-    adb shell am force-stop "$force_stop" >/dev/null 2>&1 || true
-    output="$out/cold-start-$variant-$run.txt"
-    adb shell am start -S -W -n "$component" >"$output" 2>&1 || true
-    t="$(grep -E '^TotalTime:' "$output" | awk '{print $2}' | tr -d '\r' || true)"
-    if grep -q '^Status: ok' "$output" && grep -q "^Activity: $expected_pkg/" "$output" \
-      && [[ "$t" =~ ^[0-9]+$ ]] && [ "$t" -gt 0 ]; then
-      if [ "$variant" = main ]; then main_times+=("$t"); else head_times+=("$t"); fi
-    fi
-    # am start -W waits for launch; space measurements to allow the emulator to settle.
-    sleep "$cold_start_spacing_s"
+# A fresh preference file on each first-launch sample; later samples reuse a completed setup.
+# Both phases are compared against the isolated Part A build on this same emulator.
+measure_cold_phase() {
+  local phase="$1" run variant component force_stop expected_pkg output t main_median head_median ratio result
+  local -a main_times=() head_times=()
+  for run in 1 2 3 4 5; do
+    for variant in main head; do
+      if [ "$variant" = main ]; then
+        component="$baseline_activity"; force_stop="$pkg"; expected_pkg="$baseline_pkg"
+      else
+        component="$activity"; force_stop="$baseline_pkg"; expected_pkg="$pkg"
+        if [ "$phase" = first ]; then adb shell pm clear "$pkg" >/dev/null; fi
+      fi
+      adb shell am force-stop "$force_stop" >/dev/null 2>&1 || true
+      output="$out/cold-start-$phase-$variant-$run.txt"
+      adb shell am start -S -W -n "$component" >"$output" 2>&1 || true
+      t="$(grep -E '^TotalTime:' "$output" | awk '{print $2}' | tr -d '\r' || true)"
+      if grep -q '^Status: ok' "$output" && grep -q "^Activity: $expected_pkg/" "$output" \
+        && [[ "$t" =~ ^[0-9]+$ ]] && [ "$t" -gt 0 ]; then
+        if [ "$variant" = main ]; then main_times+=("$t"); else head_times+=("$t"); fi
+      fi
+      sleep "$cold_start_spacing_s"
+    done
   done
-done
-if [ "${#main_times[@]}" -eq 5 ] && [ "${#head_times[@]}" -eq 5 ]; then
+  if [ "${#main_times[@]}" -ne 5 ] || [ "${#head_times[@]}" -ne 5 ]; then
+    fail "cold start A/B $phase: valid launches main ${#main_times[@]}/5, head ${#head_times[@]}/5; see cold-start files"
+    return
+  fi
   main_median="$(printf '%s\n' "${main_times[@]}" | sort -n | sed -n '3p')"
   head_median="$(printf '%s\n' "${head_times[@]}" | sort -n | sed -n '3p')"
   ratio="$(awk -v head="$head_median" -v main="$main_median" 'BEGIN { printf "%.3f", head / main }')"
-  note "- INFO cold start A/B TotalTime (ms): main ${main_times[*]}; head ${head_times[*]}"
+  note "- INFO cold start A/B $phase TotalTime (ms): main ${main_times[*]}; head ${head_times[*]}"
   result="main median $main_median ms, head median $head_median ms, ratio $ratio (limit 1.200)"
-  # Exact integer comparison: head / main <= 6/5, without rounding the gate.
   if [ "$((head_median * 5))" -le "$((main_median * 6))" ]; then
-    pass "cold start A/B: $result"
+    pass "cold start A/B $phase: $result"
   else
-    fail "cold start A/B: $result"
+    fail "cold start A/B $phase: $result"
+  fi
+}
+if [ "$first_run_skipped" -eq 0 ]; then
+  measure_cold_phase first
+  # The last head sample is on Welcome; complete without an engine for the later-launch samples.
+  if wait_for "$wait_ceiling_s" welcome_shown; then
+    for _ in 1 2 3 4 5 6; do adb shell input keyevent DPAD_DOWN; done
+    adb shell input keyevent DPAD_CENTER
+    if wait_for "$wait_ceiling_s" address_field_focused; then
+      measure_cold_phase later
+    else
+      fail "cold start A/B later: could not complete Welcome and focus Home"
+    fi
+  else
+    fail "cold start A/B first: Welcome did not appear after fresh data"
   fi
 else
-  fail "cold start A/B: valid launches main ${#main_times[@]}/5, head ${#head_times[@]}/5; see cold-start files"
+  note "- INFO cold start first/later comparison skipped: WebView guard prevents Welcome on this image"
 fi
 
 begin_step "T-8 releaseLike refuses chrome://crash"
 # The key path a user takes (W0 L6): Home opens with the address field focused, the typed keys go to the field,
 # and Enter is the field's Go action (single-line text field). Every key goes through the input dispatcher.
+if [ "$first_run_skipped" -ne 0 ]; then
+  note "- INFO T-8 skipped: WebView guard prevents Home on this image"
+else
 if wait_for "$wait_ceiling_s" app_resumed; then
   if wait_for "$wait_ceiling_s" address_field_focused; then
     ui_dump >"$out/t8-before.xml"
@@ -325,7 +375,12 @@ else
   fail "T-8: Home is not the resumed activity after ${wait_ceiling_s} s: '$(resumed_activity)'"
 fi
 
+fi
+
 begin_step "Home screenshot and Back exits"
+if [ "$first_run_skipped" -ne 0 ]; then
+  note "- INFO Home screenshot and Back check skipped: WebView guard prevents Home on this image"
+else
 if wait_for "$wait_ceiling_s" app_resumed; then
   adb exec-out screencap -p >"$out/home-api$sdk.png" || true
   resumed_before="$(resumed_activity)"
@@ -337,6 +392,8 @@ if wait_for "$wait_ceiling_s" app_resumed; then
   fi
 else
   fail "Home is not the resumed activity after ${wait_ceiling_s} s: '$(resumed_activity)'"
+fi
+
 fi
 
 begin_step "logcat"

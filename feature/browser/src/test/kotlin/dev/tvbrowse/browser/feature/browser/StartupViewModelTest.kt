@@ -66,7 +66,11 @@ class StartupViewModelTest {
         preferences.completeFirstRun(null, true)
         preferences.setSafeBrowsingEnabled(false)
         val applied = mutableListOf<Boolean>()
-        val model = StartupViewModel(preferences, WebViewStatus.Supported("143"), SafeBrowsingController { applied.add(it) })
+        val model = StartupViewModel(
+            preferences,
+            WebViewStatus.Supported("143"),
+            SafeBrowsingController { applied.add(it) },
+        )
         advanceUntilIdle()
         assertEquals(listOf(false), applied)
         assertEquals(StartupRoute.Browser, model.route.value)

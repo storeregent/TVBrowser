@@ -5,9 +5,11 @@ import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
+import dev.tvbrowse.browser.core.engine.BrowserPreferences
 import dev.tvbrowse.browser.core.engine.SecurityDefaults
 import dev.tvbrowse.browser.engine.webview.WebViewProcessOwner
 import dev.tvbrowse.browser.engine.webview.debug.WebViewTestHooks
+import dev.tvbrowse.browser.feature.browser.debug.SearchUrlTestOverride
 
 /**
  * Test hooks for the instrumented tests (brief M-1). They are reached only from instrumentation code calling this
@@ -20,7 +22,11 @@ interface DebugHooks {
 
     fun webViewTestHooks(): WebViewTestHooks
 
+    fun preferences(): BrowserPreferences
+
     fun securityDefaults(): SecurityDefaults
+
+    fun searchUrlOverride(): SearchUrlTestOverride
 
     companion object {
         fun from(context: Context): DebugHooks =
