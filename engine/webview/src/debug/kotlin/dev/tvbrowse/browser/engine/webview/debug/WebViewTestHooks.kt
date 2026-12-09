@@ -1,13 +1,24 @@
 package dev.tvbrowse.browser.engine.webview.debug
 
 import android.content.Context
+import android.net.Uri
 import android.webkit.CookieManager
+import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.core.net.toUri
+import dev.tvbrowse.browser.core.engine.EngineEvent
+import dev.tvbrowse.browser.engine.webview.EngineEventBus
 import dev.tvbrowse.browser.engine.webview.WebViewFactory
 import dev.tvbrowse.browser.engine.webview.WebViewProcessOwner
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /** What T-6 reads back from a WebView that [WebViewFactory] created (brief §4.4). */
@@ -25,6 +36,29 @@ data class SecurityReadback(
     val acceptThirdPartyCookies: Boolean,
 )
 
+/** Snapshot for I-1 observations. This is diagnostic only and never drives production navigation. */
+data class TestHistorySnapshot(
+    val url: String?,
+    val currentIndex: Int,
+    val historySize: Int,
+    val canGoBack: Boolean,
+    val progress: Int,
+    val entryUrls: List<String>,
+)
+
+/** Synthetic callback probe results; real requests are covered separately by LocationRequestTest. */
+data class LocationCallbackProbe(
+    val origin: String?,
+    val allow: Boolean?,
+    val retain: Boolean?,
+    val calls: Int,
+    val events: Int,
+)
+
+data class MediaCallbackProbe(val denied: Boolean, val granted: Boolean, val events: Int)
+
+data class PermissionCallbackProbe(val location: LocationCallbackProbe, val media: MediaCallbackProbe)
+
 /**
  * WebView test hooks for the instrumented tests in `:app` (debug source set only; the P-10 check proves this
  * package is absent from `releaseLike`). The tests reach them through `DebugHooks`, never through an intent
@@ -34,9 +68,16 @@ data class SecurityReadback(
 class WebViewTestHooks @Inject constructor(
     private val owner: WebViewProcessOwner,
     private val factory: WebViewFactory,
+    private val trace: NavigationTrace,
+    private val bus: EngineEventBus,
 ) {
     /** A fresh crash-loop window and recovery counter (T-3, T-4). */
     fun resetRecoveryState() = owner.resetRecoveryState()
+
+    /** Clear and read I-1 callback diagnostics. Both run on the main thread. */
+    fun clearNavigationTrace() = trace.clear()
+
+    fun navigationTrace(): List<NavigationTraceEvent> = trace.snapshot()
 
     /** The identity of the live WebView (T-7: the same instance after a configuration change), or null. */
     fun liveWebViewId(): Int? = owner.liveWebView?.let(System::identityHashCode)
@@ -44,10 +85,57 @@ class WebViewTestHooks @Inject constructor(
     /** The live WebView's `canGoBack()`, the value the app's Back uses (TECH_SPEC §3.5), or null without one. */
     fun canGoBack(): Boolean? = owner.liveWebView?.canGoBack()
 
+    /** Main-thread snapshot of a pending load and its back-forward list (I-1). */
+    fun historySnapshot(): TestHistorySnapshot? = owner.liveWebView?.let { view ->
+        val history = view.copyBackForwardList()
+        val entries = (0 until history.size).map { index -> history.getItemAtIndex(index).url }
+        TestHistorySnapshot(view.url, history.currentIndex, history.size, view.canGoBack(), view.progress, entries)
+    }
+
     /** Runs [script] in the live page; [onResult] gets the JSON result, or null without a live WebView. */
     fun evaluate(script: String, onResult: (String?) -> Unit) {
         val view = owner.liveWebView
         if (view == null) onResult(null) else view.evaluateJavascript(script) { result -> onResult(result) }
+    }
+
+    /** Invoke the installed clients and observe both denial flags and whether a stale view emits events. */
+    fun probePermissionCallbacks(context: Context, useLive: Boolean): PermissionCallbackProbe {
+        val view = if (useLive) {
+            checkNotNull(owner.liveWebView)
+        } else {
+            checkNotNull(factory.create(context, ReadbackClient()) { it === owner.liveWebView })
+        }
+        val seen = mutableListOf<EngineEvent>()
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { bus.events.collect { seen.add(it) } }
+        var origin: String? = null
+        var allowed: Boolean? = null
+        var retained: Boolean? = null
+        var calls = 0
+        val request = ProbePermissionRequest()
+        view.webChromeClient!!.onGeolocationPermissionsShowPrompt("https://probe.example") { result, allow, retain ->
+            origin = result
+            allowed = allow
+            retained = retain
+            calls++
+        }
+        view.webChromeClient!!.onPermissionRequest(request)
+        scope.cancel()
+        if (!useLive) view.destroy()
+        return PermissionCallbackProbe(
+            location = LocationCallbackProbe(
+                origin,
+                allowed,
+                retained,
+                calls,
+                seen.count { it is EngineEvent.LocationUnsupported },
+            ),
+            media = MediaCallbackProbe(
+                request.denied,
+                request.granted,
+                seen.count { it == EngineEvent.MediaPermissionUnsupported },
+            ),
+        )
     }
 
     /**
@@ -57,7 +145,9 @@ class WebViewTestHooks @Inject constructor(
     // The file-URL getters are deprecated since API 30 but still report the value.
     @Suppress("DEPRECATION")
     fun readBackSecuritySettings(context: Context): SecurityReadback {
-        val view = checkNotNull(factory.create(context, ReadbackClient())) { "no WebView package" }
+        val view = checkNotNull(factory.create(context, ReadbackClient()) { it === owner.liveWebView }) {
+            "no WebView package"
+        }
         val settings = view.settings
         val readback = SecurityReadback(
             javaScriptEnabled = settings.javaScriptEnabled,
@@ -86,5 +176,22 @@ private class ReadbackClient : WebViewClient() {
     override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
         view.destroy()
         return true
+    }
+}
+
+private class ProbePermissionRequest : PermissionRequest() {
+    var denied = false
+    var granted = false
+
+    override fun getOrigin(): Uri = "https://probe.example".toUri()
+
+    override fun getResources(): Array<String> = arrayOf(RESOURCE_VIDEO_CAPTURE)
+
+    override fun grant(resources: Array<out String>?) {
+        granted = true
+    }
+
+    override fun deny() {
+        denied = true
     }
 }

@@ -36,11 +36,28 @@ internal class DiagnosticsJournal(private val directory: File) {
 
     fun append(event: EngineEvent) {
         val fields: Map<String, Any?> = when (event) {
-            is EngineEvent.PageStarted -> mapOf("url" to event.url)
-            is EngineEvent.PageFinished -> mapOf("url" to event.url)
-            is EngineEvent.HistoryChanged -> mapOf("can_go_back" to event.canGoBack, "url" to event.currentUrl)
+            is EngineEvent.PageStarted -> mapOf("url" to event.url, "navigation_id" to event.navigationId)
+            is EngineEvent.PageFinished -> mapOf("url" to event.url, "navigation_id" to event.navigationId)
+            is EngineEvent.PageVisualCommit -> mapOf("url" to event.url, "navigation_id" to event.navigationId)
+            is EngineEvent.NavigationError -> mapOf("navigation_id" to event.navigationId)
+            is EngineEvent.SslFailure -> mapOf("navigation_id" to event.navigationId)
+            is EngineEvent.NavigationCancelled -> mapOf("navigation_id" to event.navigationId)
+            is EngineEvent.HistoryChanged -> mapOf(
+                "can_go_back" to event.canGoBack,
+                "can_go_forward" to event.canGoForward,
+                "url" to event.currentUrl,
+                "history_index" to event.currentIndex,
+                "history_size" to event.historySize,
+            )
             is EngineEvent.RendererRecovered -> mapOf("count" to event.count, "reloading" to event.reloading)
             is EngineEvent.EngineUnavailable -> mapOf("reason" to event.reason.name)
+            is EngineEvent.ExternalNavigationRequested -> emptyMap()
+            EngineEvent.NoExternalApp,
+            is EngineEvent.LocationUnsupported,
+            EngineEvent.MediaPermissionUnsupported,
+            EngineEvent.UnhandledUp,
+            EngineEvent.SignInBlocked,
+            EngineEvent.BackLandingReturnCancelled,
             EngineEvent.RecoveryLimitReached,
             EngineEvent.NonWebSchemeBlocked,
             EngineEvent.SslErrorCancelled,

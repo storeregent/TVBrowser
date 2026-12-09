@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>I-1 pushState</title></head>
+<body>
+<h1>I-1 pushState</h1>
+<p id="status">Waiting for timer</p>
+<script>
+history.pushState({step: 1}, '', '?step=load');
+setTimeout(() => {
+  history.pushState({step: 2}, '', '?step=timer');
+  document.getElementById('status').textContent = 'Timer history entry added';
+}, 500);
+</script>
+</body>
+</html>

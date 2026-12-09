@@ -7,12 +7,13 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performImeAction
-import androidx.compose.ui.test.performTextReplacement
+import androidx.core.net.toUri
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.tvbrowse.browser.core.engine.WebViewStatus
 import dev.tvbrowse.browser.core.engine.WebViewVersionPolicy
 import dev.tvbrowse.browser.debug.DebugHooks
+import dev.tvbrowse.browser.engine.webview.debug.NavigationTraceEvent
+import dev.tvbrowse.browser.engine.webview.debug.TestHistorySnapshot
 import dev.tvbrowse.browser.feature.browser.BrowserTestTags
 import org.junit.Assume.assumeTrue
 import java.util.concurrent.CountDownLatch
@@ -54,14 +55,25 @@ internal class BrowserRobot(private val compose: ComposeTestRule) {
         instrumentation.runOnMainSync { hooks.webViewTestHooks().resetRecoveryState() }
     }
 
-    /**
-     * A fast way to enter an address for the engine tests (T-1…T-7): a semantics text replacement plus the IME
-     * action. The key path a user takes is covered by `AddressKeyInputTest` and T-8 (Lead review R-1).
-     */
+    /** Enter an address through the same key path as the remote and keyboard (W1.3). */
     fun typeAddress(text: String) {
+        typeText(text)
+        pressKey("ENTER")
+    }
+
+    /** Type into Home without submitting, using the input tool's %s encoding for spaces. */
+    fun typeText(text: String) {
         waitForHome()
-        compose.onNodeWithTag(BrowserTestTags.ADDRESS_FIELD).performTextReplacement(text)
-        compose.onNodeWithTag(BrowserTestTags.ADDRESS_FIELD).performImeAction()
+        waitUntilFocused(BrowserTestTags.ADDRESS_FIELD)
+        // The input tool turns %s into a space. Type a literal % separately from its following s.
+        val parts = text.split("%s")
+        parts.forEachIndexed { index, part ->
+            if (index > 0) shell("input text %")
+            val chunk = if (index > 0) "s$part" else part
+            if (chunk.isNotEmpty()) shell("input text ${chunk.replace(" ", "%s")}")
+        }
+        waitForAddressText(text)
+        check(addressText() == text) { "Address text did not arrive through the input dispatcher" }
     }
 
     /** The text in the address field (its editable text), as the field shows it. */
@@ -90,6 +102,7 @@ internal class BrowserRobot(private val compose: ComposeTestRule) {
         shell("input keyevent $name")
     }
 
+    /** UiAutomation executes whitespace-split arguments directly, not a shell: no quoting or expansion. */
     fun shell(command: String): String {
         val output = instrumentation.uiAutomation.executeShellCommand(command)
         return ParcelFileDescriptor.AutoCloseInputStream(output).use { it.readBytes().decodeToString() }
@@ -137,6 +150,34 @@ internal class BrowserRobot(private val compose: ComposeTestRule) {
         val value = AtomicReference<Boolean?>()
         instrumentation.runOnMainSync { value.set(hooks.webViewTestHooks().canGoBack()) }
         return value.get()
+    }
+
+    fun historySnapshot(): TestHistorySnapshot? {
+        val value = AtomicReference<TestHistorySnapshot?>()
+        instrumentation.runOnMainSync { value.set(hooks.webViewTestHooks().historySnapshot()) }
+        return value.get()
+    }
+
+    fun clearNavigationTrace() {
+        instrumentation.runOnMainSync { hooks.webViewTestHooks().clearNavigationTrace() }
+    }
+
+    fun navigationTrace(): List<NavigationTraceEvent> {
+        val value = AtomicReference<List<NavigationTraceEvent>>()
+        instrumentation.runOnMainSync { value.set(hooks.webViewTestHooks().navigationTrace()) }
+        return value.get()
+    }
+
+    /** Only test-page paths and callback fields go to the CI annotations. */
+    fun describeNavigationTrace(): String = navigationTrace().joinToString("; ") { event ->
+        val uri = event.url?.toUri()
+        val query = uri?.query?.let { "?$it" }.orEmpty()
+        val accessibility = event.accessibility?.let {
+            ",a11yEnabled=${it.enabled},touchExploration=${it.touchExploration}"
+        }.orEmpty()
+        "${event.kind}:${uri?.path ?: "?"}$query[${event.index + 1}/${event.size}," +
+            "main=${event.isMainFrame},gesture=${event.hasGesture},redirect=${event.isRedirect}," +
+            "reason=${event.reason},errorCode=${event.errorCode}$accessibility]"
     }
 
     fun liveWebViewId(): Int? {

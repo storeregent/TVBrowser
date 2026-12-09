@@ -12,7 +12,22 @@ object TvLayout {
     val SafeAreaMinimum: Dp = 48.dp
 
     /** Maximum width of the content column. */
-    val ColumnMaxWidth: Dp = 1600.dp
+    val ColumnMaxWidth: Dp = 800.dp
+
+    val Space1 = 4.dp
+    val Space2 = 8.dp
+    val Space3 = 12.dp
+    val Space4 = 16.dp
+    val Space6 = 24.dp
+    val Space8 = 32.dp
+    val Space12 = 48.dp
+    val Space18 = 72.dp
+    val RadiusKey = 8.dp
+    val RadiusRow = 14.dp
+    val RadiusTile = 16.dp
+    val RadiusDialog = 24.dp
+    val ProgressThickness = 3.dp
+    val IconSize = 24.dp
 
     /** Vertical gap between a title and its text. */
     val Gap: Dp = 16.dp

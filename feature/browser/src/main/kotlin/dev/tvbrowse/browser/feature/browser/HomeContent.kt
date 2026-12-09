@@ -1,10 +1,13 @@
 package dev.tvbrowse.browser.feature.browser
 
+import android.text.format.DateFormat
 import android.view.InputDevice
 import androidx.activity.compose.ReportDrawn
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,41 +30,46 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import dev.tvbrowse.browser.core.ui.TvSafeArea
 import dev.tvbrowse.browser.core.ui.theme.TvColors
 import dev.tvbrowse.browser.core.ui.theme.TvLayout
+import dev.tvbrowse.browser.core.ui.theme.TvMotion
 import dev.tvbrowse.browser.core.ui.theme.TvType
+import dev.tvbrowse.browser.core.ui.tvFocus
+import kotlinx.coroutines.delay
+import java.util.Date
 import dev.tvbrowse.browser.core.ui.R as UiR
 
-/** Width of the temporary address field: room for a long address at the Body size. */
-private val AddressFieldMaxWidth = 960.dp
-
-/** Home: the wordmark and the temporary address field (brief §4.2). */
+/** Home: the wordmark, local clock, and initially focused address field (W1.3 A.1). */
 @Composable
 internal fun HomeContent(state: UiState, onSubmit: (String) -> Unit, modifier: Modifier = Modifier) {
     // NFR-03: Home is the first frame the user can use.
     ReportDrawn()
     Box(modifier = modifier.fillMaxSize().background(TvColors.BgBase)) {
         TvSafeArea {
-            Column(modifier = Modifier.align(Alignment.CenterStart).widthIn(max = TvLayout.ColumnMaxWidth)) {
+            Row(
+                modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
                 Text(
                     text = stringResource(UiR.string.home_wordmark),
                     style = TvType.Hero,
                     color = TvColors.TextPrimary,
                 )
-                Spacer(modifier = Modifier.height(TvLayout.Gap))
-                AddressField(onSubmit = onSubmit)
+                HomeClock()
+            }
+            Column(modifier = Modifier.align(Alignment.Center).widthIn(max = TvLayout.ColumnMaxWidth)) {
+                AddressField(onSubmit = onSubmit, dialogOpen = state.signInDialog)
                 state.message?.let { message ->
                     Spacer(modifier = Modifier.height(TvLayout.Gap))
                     Text(
@@ -76,6 +84,25 @@ internal fun HomeContent(state: UiState, onSubmit: (String) -> Unit, modifier: M
     }
 }
 
+/** Local device time, respecting its 12/24-hour preference without any network request. */
+@Composable
+private fun HomeClock() {
+    val context = LocalContext.current
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(TvMotion.ClockMinuteMillis - now % TvMotion.ClockMinuteMillis)
+            now = System.currentTimeMillis()
+        }
+    }
+    Text(
+        text = DateFormat.getTimeFormat(context).format(Date(now)),
+        style = TvType.Caption.copy(fontFeatureSettings = "tnum"),
+        color = TvColors.TextSecondary,
+        modifier = Modifier.testTag(BrowserTestTags.HOME_CLOCK),
+    )
+}
+
 /**
  * One focusable text field. Focus makes its surface brighter; there is no focus ring (FD-14). The keys follow
  * [AddressFieldKeys]: OK on the remote opens the TV keyboard; its Go key, or Enter from a keyboard, submits.
@@ -88,9 +115,8 @@ internal fun HomeContent(state: UiState, onSubmit: (String) -> Unit, modifier: M
  * presses, for example after Back hid the keyboard, use the running session through the keyboard controller.
  */
 @Composable
-private fun AddressField(onSubmit: (String) -> Unit) {
+private fun AddressField(onSubmit: (String) -> Unit, dialogOpen: Boolean) {
     val text = rememberTextFieldState()
-    var focused by remember { mutableStateOf(false) }
     var keyboardOpened by remember { mutableStateOf(false) }
     val keyboard = LocalSoftwareKeyboardController.current
     val focusRequester = remember { FocusRequester() }
@@ -107,7 +133,7 @@ private fun AddressField(onSubmit: (String) -> Unit) {
     BasicTextField(
         state = text,
         lineLimits = TextFieldLineLimits.SingleLine,
-        textStyle = TvType.Body.copy(color = TvColors.TextPrimary),
+        textStyle = TvType.Hero.copy(color = TvColors.TextPrimary),
         cursorBrush = SolidColor(TvColors.Accent),
         keyboardOptions = KeyboardOptions(
             keyboardType = KeyboardType.Uri,
@@ -122,18 +148,17 @@ private fun AddressField(onSubmit: (String) -> Unit) {
             // Before the text field's own key handling, so OK and Enter follow AddressFieldKeys only.
             .onPreviewKeyEvent { event -> act(AddressFieldKeys.decide(event.toAddressInput(), keyboardOpened)) }
             .focusRequester(focusRequester)
-            .onFocusChanged { focused = it.isFocused }
-            .widthIn(max = AddressFieldMaxWidth)
+            .tvFocus()
+            .widthIn(max = TvLayout.ColumnMaxWidth)
             .fillMaxWidth()
             .heightIn(min = TvLayout.MinFocusable)
-            .background(if (focused) TvColors.SurfaceElevated else TvColors.Surface)
             .padding(TvLayout.SurfacePadding),
         decorator = TextFieldDecorator { innerTextField ->
             Box(contentAlignment = Alignment.CenterStart) {
                 if (text.text.isEmpty()) {
                     Text(
                         text = stringResource(R.string.address_hint),
-                        style = TvType.Body,
+                        style = TvType.Hero,
                         color = TvColors.TextSecondary,
                     )
                 }
@@ -142,7 +167,7 @@ private fun AddressField(onSubmit: (String) -> Unit) {
         },
     )
     // Home opens with the field focused, so the first OK opens the keyboard.
-    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    LaunchedEffect(dialogOpen) { if (!dialogOpen) focusRequester.requestFocus() }
 }
 
 /**
@@ -150,7 +175,7 @@ private fun AddressField(onSubmit: (String) -> Unit) {
  * reports a non-alphabetic one. The virtual device (id -1, `KeyCharacterMap.VIRTUAL_KEYBOARD`) injects `adb input`
  * and instrumentation keys and is a full keyboard by definition.
  */
-private fun KeyEvent.toAddressInput(): AddressInput.Key {
+internal fun KeyEvent.toAddressInput(): AddressInput.Key {
     val native = nativeKeyEvent
     val device = native.device
     return AddressInput.Key(

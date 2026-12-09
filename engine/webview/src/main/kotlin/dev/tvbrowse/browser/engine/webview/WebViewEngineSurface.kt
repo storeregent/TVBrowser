@@ -12,6 +12,12 @@ import javax.inject.Inject
  * container, so recompositions and configuration changes never recreate or reparent the WebView (P-4).
  */
 class WebViewEngineSurface @Inject constructor(private val owner: WebViewProcessOwner) : EngineSurface {
+    override fun hasPageFocus(): Boolean = owner.liveWebView?.hasFocus() == true
+
+    override fun setPageFocusable(focusable: Boolean) = owner.setPageFocusable(focusable)
+
+    override fun requestPageFocus() = owner.focusPage()
+
     @Composable
     override fun Content(modifier: Modifier) {
         AndroidView(factory = { owner.surfaceContainer() }, modifier = modifier)

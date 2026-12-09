@@ -7,11 +7,13 @@ import android.webkit.WebViewClient
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
+import dev.tvbrowse.browser.core.engine.BackLandingGuard
 import dev.tvbrowse.browser.core.engine.CrashDecision
 import dev.tvbrowse.browser.core.engine.CrashLoopGuard
 import dev.tvbrowse.browser.core.engine.EngineDiagnostics
 import dev.tvbrowse.browser.core.engine.EngineEvent
 import dev.tvbrowse.browser.core.engine.EngineUnavailableReason
+import dev.tvbrowse.browser.core.engine.GuardReason
 import dev.tvbrowse.browser.core.engine.LogLevel
 import dev.tvbrowse.browser.core.engine.Logger
 import dev.tvbrowse.browser.core.engine.TabManager
@@ -38,6 +40,8 @@ import javax.inject.Singleton
  * 3. **Version guard (NFR-12).** No WebView is created when the package is missing or too old.
  */
 @Singleton
+// This process-wide owner needs each dependency for its lifecycle, recovery and logging responsibilities.
+@Suppress("LongParameterList", "TooManyFunctions")
 class WebViewProcessOwner @Inject constructor(
     private val host: WebViewHost,
     private val factory: WebViewFactory,
@@ -45,10 +49,12 @@ class WebViewProcessOwner @Inject constructor(
     private val tabManager: TabManager,
     private val bus: EngineEventBus,
     private val logger: Logger,
+    private val backLandingGuard: BackLandingGuard,
 ) {
     private var client: WebViewClient? = null
     private var hostStarted = false
     private var surfaceShown = false
+    private var pageFocusable = true
     private var timersPaused = false
     private var restoreUrl: String? = null
     private val mutableDiagnostics = MutableStateFlow(EngineDiagnostics())
@@ -61,6 +67,7 @@ class WebViewProcessOwner @Inject constructor(
 
     /** Called from `Activity.onCreate`, before the content is set. */
     fun attachHost(activity: Activity, lifecycle: Lifecycle) {
+        backLandingGuard.reset(GuardReason.HostReset)
         if (host.context != null) host.detach()
         host.attach(activity)
         lifecycle.addObserver(HostObserver(activity))
@@ -74,12 +81,32 @@ class WebViewProcessOwner @Inject constructor(
     /** The view that `AndroidView` shows: the container of the live WebView (P-4). */
     fun surfaceContainer(): View = host.container()
 
+    /**
+     * Remounting a page after Home resumes the instance paused by StopForHome/onSurfaceHidden.
+     * Same-activity timer/media resumption is NOT TESTED until the new Home-return instrumentation runs;
+     * T-5 proves the separate background/relaunch timer path only.
+     */
     fun onSurfaceShown() {
         surfaceShown = true
         host.webView?.let { view ->
             if (hostStarted) view.onResume()
             host.focus(view)
         }
+    }
+
+    /** An error panel owns focus; WebView cannot take it back on a late internal error-page commit. */
+    fun setPageFocusable(focusable: Boolean) {
+        pageFocusable = focusable
+        host.webView?.let { view ->
+            view.isFocusableInTouchMode = focusable
+            view.isFocusable = focusable
+            if (!focusable) view.clearFocus()
+        }
+    }
+
+    /** Return input focus to the live page when focused browser chrome closes. */
+    fun focusPage() {
+        host.webView?.let(host::focus)
     }
 
     /** Home covers the page: pause its media and rendering (the WebView itself stays alive). */
@@ -100,6 +127,7 @@ class WebViewProcessOwner @Inject constructor(
      */
     fun onRenderProcessGone(view: WebView, didCrash: Boolean): Boolean {
         val wasLive = view === host.webView
+        if (wasLive) backLandingGuard.reset(GuardReason.RendererGone)
         host.discard(view)
         logger.log(LogLevel.Warn, TAG, "Renderer process gone (crash: $didCrash, live WebView: $wasLive)")
         if (wasLive) recover()
@@ -126,7 +154,7 @@ class WebViewProcessOwner @Inject constructor(
             WebViewStatus.Missing -> EngineUnavailableReason.WebViewMissing
             is WebViewStatus.TooOld -> EngineUnavailableReason.WebViewTooOld
         }
-        val view = if (reason == null) factory.create(context, client) else null
+        val view = if (reason == null) factory.create(context, client) { it === liveWebView } else null
         if (view == null) {
             val unavailable = reason ?: EngineUnavailableReason.WebViewMissing
             logger.log(LogLevel.Warn, TAG, "No WebView: $unavailable")
@@ -137,6 +165,7 @@ class WebViewProcessOwner @Inject constructor(
                 timersPaused = false
             }
             host.install(view)
+            setPageFocusable(pageFocusable)
             mutableDiagnostics.update { it.copy(webViewVersion = currentWebViewVersion()) }
             if (surfaceShown) host.focus(view)
         }
@@ -192,6 +221,7 @@ class WebViewProcessOwner @Inject constructor(
             } else {
                 restoreUrl = tabManager.activeTab.nav.lastRealUrl
             }
+            backLandingGuard.reset(GuardReason.HostReset)
             host.detach()
         }
     }

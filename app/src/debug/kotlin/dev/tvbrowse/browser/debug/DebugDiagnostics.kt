@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.core.net.toUri
 import androidx.tv.material3.Text
 import dagger.Binds
 import dagger.Module
@@ -20,6 +21,7 @@ import dagger.hilt.components.SingletonComponent
 import dev.tvbrowse.browser.BuildConfig
 import dev.tvbrowse.browser.R
 import dev.tvbrowse.browser.core.engine.BrowserEngine
+import dev.tvbrowse.browser.core.engine.EngineEvent
 import dev.tvbrowse.browser.core.ui.TvSafeArea
 import dev.tvbrowse.browser.core.ui.theme.TvColors
 import dev.tvbrowse.browser.core.ui.theme.TvLayout
@@ -52,6 +54,7 @@ class DebugDiagnostics @Inject constructor(
     private val appRestarts = MutableStateFlow<Int?>(null)
     private val webViewVersion = MutableStateFlow<String?>(null)
     private val lastKey = MutableStateFlow<String?>(null)
+    private val backState = MutableStateFlow<EngineEvent.HistoryChanged?>(null)
 
     override fun start() {
         scope.launch {
@@ -64,7 +67,10 @@ class DebugDiagnostics @Inject constructor(
                 "webview" to webViewVersion.value,
             )
             journal.append("AppStart", build)
-            engine.events.collect { event -> journal.append(event) }
+            engine.events.collect { event ->
+                if (event is EngineEvent.HistoryChanged) backState.value = event
+                journal.append(event)
+            }
         }
     }
 
@@ -78,6 +84,7 @@ class DebugDiagnostics @Inject constructor(
         val version by webViewVersion.collectAsState()
         val counters by processOwner.diagnostics.collectAsState()
         val key by lastKey.collectAsState()
+        val history by backState.collectAsState()
         val unknown = stringResource(R.string.diagnostics_unknown)
         val text = stringResource(
             R.string.diagnostics_strip,
@@ -88,6 +95,18 @@ class DebugDiagnostics @Inject constructor(
             restarts?.toString() ?: unknown,
         )
         val keyText = stringResource(R.string.diagnostics_last_key, key ?: unknown)
+        val currentHistory = history
+        val backText = if (currentHistory == null) {
+            stringResource(R.string.diagnostics_back_unknown)
+        } else {
+            stringResource(
+                R.string.diagnostics_back,
+                currentHistory.canGoBack.toString(),
+                currentHistory.currentIndex + 1,
+                currentHistory.historySize,
+                currentHistory.currentUrl?.toUri()?.host ?: unknown,
+            )
+        }
         TvSafeArea(modifier = modifier) {
             Column(
                 modifier = Modifier
@@ -97,6 +116,7 @@ class DebugDiagnostics @Inject constructor(
             ) {
                 Text(text = text, style = TvType.Micro, color = TvColors.TextSecondary)
                 Text(text = keyText, style = TvType.Micro, color = TvColors.TextSecondary)
+                Text(text = backText, style = TvType.Micro, color = TvColors.TextSecondary)
             }
         }
     }

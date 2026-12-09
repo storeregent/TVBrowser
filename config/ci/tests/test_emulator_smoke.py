@@ -37,6 +37,7 @@ class EmulatorSmokeScriptTest(unittest.TestCase):
             f"tvbrowse-{SHORT_SHA}-gms-debug.apk",
             "app-gms-debug-androidTest.apk",
             f"tvbrowse-{SHORT_SHA}-gms-releaseLike.apk",
+            "tvbrowse-main-75235e3-baseline.apk",
         ):
             (self.apks / name).write_text("apk")
         self.state = self.tmp / "adb-state"
@@ -46,6 +47,7 @@ class EmulatorSmokeScriptTest(unittest.TestCase):
     def run_smoke(self, **fake: str) -> tuple[int, str]:
         env = dict(os.environ)
         env.pop("GITHUB_STEP_SUMMARY", None)
+        env.pop("GITHUB_RUN_NUMBER", None)
         env.update(
             PATH=f"{self.bin}{os.pathsep}{env['PATH']}",
             FAKE_ADB_DIR=str(self.state),
@@ -56,6 +58,8 @@ class EmulatorSmokeScriptTest(unittest.TestCase):
             TVBROWSE_COLD_START_SPACING_S="0",
         )
         env.update(fake)
+        # Repeated calls in one test must wait for the new server, not reuse the old port file.
+        (self.out / "test-page-server.port").unlink(missing_ok=True)
         result = subprocess.run(
             ["bash", str(SCRIPT), str(self.apks), str(self.out)],
             env=env,
@@ -78,7 +82,7 @@ class EmulatorSmokeScriptTest(unittest.TestCase):
         self.assertIn("PASS diagnostics JSONL pulled: 2 line(s) in diagnostics-events.jsonl", summary)
         self.assertIn(f"PASS installed versionName {VERSION_BASE}+{SHORT_SHA}", summary)
         self.assertIn(f'PASS T-8 gmsReleaseLike: chrome://crash shows "{REFUSAL}"', summary)
-        self.assertIn("TotalTime, ms): 812 812 812 812 812; median 812", summary)
+        self.assertIn("PASS cold start A/B", summary)
         self.assertIn("PASS Back on Home leaves the app", summary)
         self.assertTrue(summary.endswith("Result: 0 failure(s)\n"), summary)
 
@@ -150,6 +154,69 @@ class EmulatorSmokeScriptTest(unittest.TestCase):
 
         self.assertEqual(1, code, summary)
         self.assertIn(f"**FAIL** installed versionName '0.1.0-w1.1', expected '{VERSION_BASE}+{SHORT_SHA}'", summary)
+
+    def test_missing_localhost_forward_is_a_failure(self) -> None:
+        code, summary = self.run_smoke(FAKE_ADB_REVERSE_FAIL="1")
+        self.assertEqual(1, code, summary)
+        self.assertIn("**FAIL** could not forward localhost test page port", summary)
+
+    def test_cold_start_compares_interleaved_same_emulator_medians(self) -> None:
+        code, summary = self.run_smoke(FAKE_ADB_BASELINE_COLD_START_MS="500", FAKE_ADB_COLD_START_MS="600")
+        self.assertEqual(0, code, summary)
+        self.assertIn("PASS cold start A/B", summary)
+        self.assertIn("main median 500 ms", summary)
+        self.assertIn("head median 600 ms", summary)
+        self.assertIn("ratio 1.200", summary)
+        calls = (self.state / "calls.txt").read_text().splitlines()
+        starts = [line for line in calls if "am start -S -W" in line]
+        self.assertEqual(10, len(starts), calls)
+        self.assertTrue(all(".baseline/" in starts[i] for i in range(0, 10, 2)), starts)
+        self.assertTrue(all(".baseline/" not in starts[i] for i in range(1, 10, 2)), starts)
+        self.assertFalse(any("uninstall dev.tvbrowse.browser" == call for call in calls), calls)
+
+    def test_cold_start_ratio_failure_and_invalid_samples_are_not_passed(self) -> None:
+        for head in ("601", "0", "invalid"):
+            with self.subTest(head=head):
+                code, summary = self.run_smoke(FAKE_ADB_BASELINE_COLD_START_MS="500", FAKE_ADB_COLD_START_MS=head)
+                self.assertEqual(1, code, summary)
+                self.assertIn("**FAIL** cold start A/B", summary)
+
+    def test_cold_start_uses_medians_and_does_not_round_the_limit(self) -> None:
+        code, summary = self.run_smoke(
+            FAKE_ADB_BASELINE_COLD_START_MS_SERIES="100,500,900,700,300",
+            FAKE_ADB_COLD_START_MS_SERIES="600,100,700,500,1200",
+        )
+        self.assertEqual(0, code, summary)
+        self.assertIn("main median 500 ms, head median 600 ms, ratio 1.200", summary)
+        code, summary = self.run_smoke(FAKE_ADB_BASELINE_COLD_START_MS="10000", FAKE_ADB_COLD_START_MS="12001")
+        self.assertEqual(1, code, summary)
+        self.assertIn("**FAIL** cold start A/B", summary)
+
+    def test_cold_start_rejects_bad_baseline_install_or_version(self) -> None:
+        code, summary = self.run_smoke(FAKE_ADB_BASELINE_INSTALL_FAIL="1")
+        self.assertEqual(1, code, summary)
+        self.assertIn("**FAIL** cold start A/B baseline install failed", summary)
+        code, summary = self.run_smoke(FAKE_ADB_BASELINE_VERSION_NAME="wrong")
+        self.assertEqual(1, code, summary)
+        self.assertIn("**FAIL** cold start A/B baseline version 'wrong'", summary)
+        code, summary = self.run_smoke(FAKE_ADB_BASELINE_COLD_START_MS="0")
+        self.assertEqual(1, code, summary)
+        self.assertIn("**FAIL** cold start A/B: valid launches main 0/5", summary)
+
+    def test_missing_baseline_apk_cannot_pass(self) -> None:
+        (self.apks / "tvbrowse-main-75235e3-baseline.apk").unlink()
+        code, summary = self.run_smoke()
+        self.assertEqual(1, code, summary)
+        self.assertIn("**FAIL** APK missing", summary)
+
+    def test_installed_ci_version_code_is_checked(self) -> None:
+        code, summary = self.run_smoke(GITHUB_RUN_NUMBER="17", FAKE_ADB_VERSION_CODE="100017")
+        self.assertEqual(0, code, summary)
+        self.assertIn("PASS installed versionCode 100017", summary)
+
+        code, summary = self.run_smoke(GITHUB_RUN_NUMBER="17", FAKE_ADB_VERSION_CODE="1")
+        self.assertEqual(1, code, summary)
+        self.assertIn("**FAIL** installed versionCode '1', expected '100017'", summary)
 
     def test_the_summary_quotes_can_go_back_of_every_page_b_history_event(self) -> None:
         # Lead review R-5 of #62: the annotations must carry the JSONL evidence (artifacts cannot be downloaded).

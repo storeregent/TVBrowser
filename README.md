@@ -4,12 +4,13 @@ TVBrowse is a web browser for Android TV and Google TV, built for the remote con
 the system WebView. This repository holds the production app (W1 onwards), its specs and the frozen W0
 prototype.
 
-**Status: W1.2 engine.** Home shows the "TVBrowse" wordmark and a **temporary address field**. Press OK on the
-remote to open the TV keyboard, type an `http` or `https` address (`example.com` becomes `https://example.com`) and
-press the keyboard's Go key (or Enter on a phone or Bluetooth keyboard): the page opens full screen. Back goes back in the page history, then to Home, then leaves the app (TECH_SPEC §3.5 cases 1, 2, 4).
-A crashed web page reloads by itself. There is no search, no first-run screen, no URL bar and no HUD yet; they
-arrive in W1.3. Plain words are refused with a message until the search engine choice exists (FD-15).
-"TVBrowse" and the package name `dev.tvbrowse.browser` are placeholders until FD-9.
+**Status: W1.3a shell in progress (draft; milestone acceptance pending).** Home has a focused address field
+and local clock. OK opens the TV keyboard; enter an `http` or `https` address and press Go or Enter. The HUD
+shows the requested URL while a page loads. Hold OK to toggle its menu; its Home action returns to Home. Back
+walks page history, then Home, then leaves the app. Google sign-in is not supported and shows an explanation.
+Plain words are refused until search-engine choice arrives in Part B (FD-15). The current draft's remaining
+validation and limitations are tracked in PR #69; emulator results do not establish physical-TV behavior.
+"TVBrowse" and the package name `dev.tvbrowse.browser` remain placeholders until FD-9.
 
 ## Module map
 
@@ -56,7 +57,8 @@ Checks:
 ### Debug keystore (FD-10)
 
 `app/signing/debug.keystore` is a committed, **non-secret** debug key. It signs `debug` and `releaseLike`, so every
-build from any machine or CI run installs over the previous one. It uses the standard Android debug values:
+CI builds use an increasing version code, so a newer CI build installs over an older CI build. Local builds use
+version code 1 and cannot ordinarily be installed over a newer CI build without a downgrade. It uses the standard Android debug values:
 store password `android`, key alias `androiddebugkey`, key password `android`. It is never used for Play.
 No other key and no secret may be committed.
 
@@ -65,7 +67,7 @@ No other key and no secret may be committed.
 | Job | When | What |
 |---|---|---|
 | **Fast job** (`build`) | every push | `./gradlew ciFast`, the fail-first probes and the tests of the emulator-job scripts (`config/ci/tests/`). Uploads the four APKs and `SHA256SUMS.txt` as the artifact `tvbrowse-<shortSHA>` |
-| **Emulator job** (`emulator`) | only on a manual run (**Actions → android → Run workflow**) or when the label **`run-emulator`** is added to a PR | Downloads the fast job's APKs (no rebuild) and tests them on an Android TV emulator, API 36. A manual run with `milestone` checked also runs API 26. It records the emulator's WebView version, serves `config/ci/test-pages/` from the CI host (`config/ci/test_page_server.py`, reached at `10.0.2.2`), runs every instrumented test (Home smoke test, T-1…T-7, the WebView version guard, the key-only address entry, OK on the address field opens the on-screen keyboard (API 30+), the record of Chromium's history intervention for script clicks; T-2 opens links with the D-pad and OK as a user does), the StrictMode gate (no violation from `dev.tvbrowse` in the debug run), pulls the debug JSONL journal (the summary quotes `can_go_back` of each page-B history event), installs `gmsReleaseLike` over the debug build with a version-name check, measures 5 cold starts of `gmsReleaseLike` (median), runs T-8 (typed keys + Enter into the focused address field; `chrome://crash` is refused in `releaseLike`) and a Back-exits check. The whole summary and every instrumented test result are run annotations titled `emulator API <level> (summary part N)`, plus one outcome: PASS, FAIL (listing every failing check, the failing tests with their first assertion line, each FATAL EXCEPTION with its process and stack, and the T-8 window), or BLOCKED (infra) when the emulator did not boot or `adb` was lost |
+| **Emulator job** (`emulator`) | only on a manual run (**Actions → android → Run workflow**) or when the label **`run-emulator`** is added to a PR | Downloads the fast job's APKs (no rebuild) and tests them on an Android TV emulator, API 36. A manual run with `milestone` checked also runs API 26. It records the emulator's WebView version, serves `config/ci/test-pages/` from the CI host (`config/ci/test_page_server.py`, reached at `10.0.2.2`), runs every instrumented test (Home smoke test, T-1…T-7, the WebView version guard, the key-only address entry, OK on the address field opens the on-screen keyboard (API 30+), I-1 Back diagnostics and candidate tests; T-2 opens links with the D-pad and OK as a user does), the StrictMode gate (no violation from `dev.tvbrowse` in the debug run), pulls the debug JSONL journal (the summary quotes `can_go_back` of each page-B history event), installs `gmsReleaseLike` over the debug build with a version-name check, alternates 5 cold starts each of main `75235e3` and head `gmsReleaseLike` on the same emulator (head median ≤ 1.20 × main median; the main build has an isolated application ID so both can coexist), runs T-8 (typed keys + Enter into the focused address field; `chrome://crash` is refused in `releaseLike`) and a Back-exits check. The whole summary and every instrumented test result are run annotations titled `emulator API <level> (summary part N)`, plus one outcome: PASS, FAIL (listing every failing check, the failing tests with their first assertion line, each FATAL EXCEPTION with its process and stack, and the T-8 window), or BLOCKED (infra) when the emulator did not boot or `adb` was lost |
 
 Emulator results are emulator evidence only. They never replace a test on a real TV.
 
@@ -75,11 +77,11 @@ Emulator results are emulator evidence only. They never replace a test on a real
 2. At the bottom of the run page, under **Artifacts**, download `tvbrowse-<shortSHA>` and unzip it.
 3. Pick the APK, for example `tvbrowse-<shortSHA>-gms-releaseLike.apk`. `SHA256SUMS.txt` lists the checksums.
 4. Install it on the TV the same way as before, for example with a file manager or a "Send files to TV" app.
-   **Do not uninstall the old build first.** Every W1 build has the same package name, the same signing key
-   and a version code that never goes down, so Android installs it as an update.
+   **Do not uninstall the old build first.** CI builds have the same package name and signing key; a newer CI
+   run has a higher version code, so Android installs it as an update. Local builds use version code 1.
 5. With adb, the same thing is `adb install -r tvbrowse-<shortSHA>-gms-releaseLike.apk`.
 6. To see which build is installed: TV **Settings → Apps → TVBrowse**. The version is `0.1.0-w1.2+<shortSHA>`,
-   the same short SHA as in the artifact name. A W1.2 build installs over a W1.1 build.
+   the same short SHA as in the artifact name. Newer CI builds install over older CI builds.
 
 `gms` and `nogms` share one package name in W1, so only one of them can be on a device at a time.
 

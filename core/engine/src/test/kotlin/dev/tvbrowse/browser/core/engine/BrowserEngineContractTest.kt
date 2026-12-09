@@ -34,8 +34,8 @@ class BrowserEngineContractTest {
         yield()
 
         val sent = listOf(
-            EngineEvent.PageStarted("https://example.com/"),
-            EngineEvent.PageFinished("https://example.com/"),
+            EngineEvent.PageStarted("https://example.com/", 0),
+            EngineEvent.PageFinished("https://example.com/", 0),
             EngineEvent.HistoryChanged(canGoBack = true, currentUrl = "https://example.com/"),
             EngineEvent.RendererRecovered(count = 1, reloading = true),
             EngineEvent.RecoveryLimitReached,
@@ -47,5 +47,32 @@ class BrowserEngineContractTest {
         sent.forEach { engine.emit(it) }
 
         assertEquals(sent, collected.await())
+    }
+
+    @Test
+    fun navigationAndPermissionEventsPreserveTheirData() = runTest {
+        val engine = FakeEngine()
+        val events = listOf(
+            EngineEvent.PageVisualCommit("https://example.com", 1),
+            EngineEvent.NavigationError(2, NetworkFailure.Dns, "https://example.com"),
+            EngineEvent.NavigationError(3),
+            EngineEvent.SslFailure(4, "example.com", CertificateFailure.Expired),
+            EngineEvent.NavigationCancelled(5),
+            EngineEvent.ExternalNavigationRequested("tel:123"),
+            EngineEvent.NoExternalApp,
+            EngineEvent.LocationUnsupported("https://example.com"),
+            EngineEvent.LocationUnsupported(null),
+            EngineEvent.MediaPermissionUnsupported,
+            EngineEvent.BackLandingReturnCancelled,
+            EngineEvent.UnhandledUp,
+            EngineEvent.SignInBlocked,
+        )
+        val collected = async { engine.events.take(events.size).toList() }
+        yield()
+        events.forEach { engine.emit(it) }
+        assertEquals(events, collected.await())
+        assertEquals("https://example.com", (events[7] as EngineEvent.LocationUnsupported).origin)
+        assertEquals(NetworkFailure.Dns, (events[1] as EngineEvent.NavigationError).failure)
+        assertEquals(CertificateFailure.Expired, (events[3] as EngineEvent.SslFailure).errorType)
     }
 }

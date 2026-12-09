@@ -1,7 +1,9 @@
 package dev.tvbrowse.browser.feature.browser
 
+import dev.tvbrowse.browser.core.engine.CertificateFailure
 import dev.tvbrowse.browser.core.engine.EngineCommand
 import dev.tvbrowse.browser.core.engine.EngineEvent
+import dev.tvbrowse.browser.core.engine.NetworkFailure
 import dev.tvbrowse.browser.core.engine.RefusalReason
 import dev.tvbrowse.browser.core.engine.UrlDecision
 
@@ -22,6 +24,14 @@ sealed interface UserMessage {
     /** A page tried to open another app (`intent:`, `market:`, ...); it was blocked (W1.2 staging). */
     data object NonWebSchemeBlocked : UserMessage
 
+    /** A confirmed or malformed external link has no safe handler. */
+    data object NoExternalApp : UserMessage
+
+    /** Site location or protected media permission was denied. */
+    data object LocationUnsupported : UserMessage
+
+    data object MediaPermissionUnsupported : UserMessage
+
     /** A TLS certificate error cancelled the load (§5.1). */
     data object SslError : UserMessage
 
@@ -32,17 +42,43 @@ sealed interface UserMessage {
     data object WebViewTooOld : UserMessage
 }
 
+/** Browser-owned network or SSL error, never an HTTP response with a site-provided body. */
+sealed interface PageError {
+    data class Network(val failure: NetworkFailure, val url: String) : PageError
+
+    data class Ssl(val host: String, val errorType: CertificateFailure, val detailsVisible: Boolean = false) : PageError
+}
+
 /** Immutable UI state (TECH_SPEC §3.4 MVI). */
 data class UiState(
     val screen: Screen,
     val openTabs: Int,
     /** The engine's `canGoBack` (§3.5 case 1). */
     val canGoBack: Boolean = false,
+    val canGoForward: Boolean = false,
     /** The URL of the current page, or null before the first page. */
     val pageUrl: String? = null,
+    /** The last page confirmed visible, retained when a redirect is blocked. */
+    val committedUrl: String? = null,
     val message: UserMessage? = null,
+    /** Origins already told about location denial during the current main-frame page load. */
+    val locationNotifiedOrigins: Set<String?> = emptySet(),
     /** FR-43: the renderer crashed too often; the message stays until OK or Back dismisses it. */
     val recoveryLimitShown: Boolean = false,
+    /** FR-56 blocks navigation and shows an informational dialog. */
+    val signInDialog: Boolean = false,
+    /** A sanitised external target awaiting explicit confirmation. */
+    val externalTarget: String? = null,
+    val pageError: PageError? = null,
+    /** The passive HUD does not take focus or consume Back. */
+    val hudVisible: Boolean = false,
+    val hudRevealCount: Int = 0,
+    val hudFocused: Boolean = false,
+    val hudMenuOpen: Boolean = false,
+    /** A new page is hidden until the engine reports its first visual commit. */
+    val loading: Boolean = false,
+    /** The engine-assigned generation of the active main-frame navigation. */
+    val navigationId: Long = 0,
 ) {
     /** The "Not secure" label on `http://` pages (the real security chip comes with the HUD in W1.3). */
     val notSecure: Boolean get() = screen == Screen.Page && pageUrl?.startsWith("http://", ignoreCase = true) == true
@@ -52,10 +88,35 @@ data class UiState(
 sealed interface BrowserIntent {
     data object Back : BrowserIntent
 
+    /** The HUD Back button navigates the page rather than dismissing focused chrome. */
+    data object NavigateBack : BrowserIntent
+
+    data object GoHome : BrowserIntent
+
+    data object Forward : BrowserIntent
+
+    data object Reload : BrowserIntent
+
+    data object RetryError : BrowserIntent
+
+    data object ShowErrorDetails : BrowserIntent
+
     /** The address field was submitted; `UrlPolicy` already decided. */
     data class SubmitAddress(val decision: UrlDecision) : BrowserIntent
 
     data object DismissRecoveryLimit : BrowserIntent
+
+    data object DismissSignIn : BrowserIntent
+
+    data object CancelExternal : BrowserIntent
+
+    data object ConfirmExternal : BrowserIntent
+
+    data object FocusHud : BrowserIntent
+
+    data object OpenHudMenu : BrowserIntent
+
+    data object HidePassiveHud : BrowserIntent
 
     data class Engine(val event: EngineEvent) : BrowserIntent
 }

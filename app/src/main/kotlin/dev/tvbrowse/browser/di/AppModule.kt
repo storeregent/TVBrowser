@@ -6,6 +6,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dev.tvbrowse.browser.BuildConfig
+import dev.tvbrowse.browser.core.engine.BackLandingGuard
 import dev.tvbrowse.browser.core.engine.CrashLoopGuard
 import dev.tvbrowse.browser.core.engine.Distribution
 import dev.tvbrowse.browser.core.engine.LogRedactor
@@ -20,6 +21,10 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 object AppModule {
+    @Provides
+    @Singleton
+    fun provideBackLandingGuard(): BackLandingGuard = BackLandingGuard()
+
     @Provides
     @Singleton
     fun provideTabManager(): TabManager = TabManager()

@@ -8,6 +8,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import dev.tvbrowse.browser.MainActivity
+import dev.tvbrowse.browser.feature.browser.BrowserTestTags
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -65,6 +66,22 @@ class TimerResumeTest {
             compose.waitUntil(PAGE_TIMEOUT_MS) { !scenario.state.isAtLeast(Lifecycle.State.STARTED) }
 
             relaunchFromLauncher()
+            robot.typeAddress(robot.pageUrl("timer.html"))
+            compose.waitUntil(PAGE_TIMEOUT_MS) { ticks() > 0 }
+            val before = ticks()
+            compose.waitUntil(PAGE_TIMEOUT_MS) { ticks() >= before + MIN_TICKS }
+        }
+    }
+
+    @Test
+    fun timersResumeAfterHomeAndNewPageInTheSameActivity() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            robot.typeAddress(robot.pageUrl("timer.html"))
+            compose.waitUntil(PAGE_TIMEOUT_MS) { ticks() > 0 }
+            robot.shell("input keyevent --longpress DPAD_CENTER")
+            robot.waitUntilFocused(BrowserTestTags.HUD_HOME)
+            robot.pressKey("DPAD_CENTER")
+            robot.waitForHome()
             robot.typeAddress(robot.pageUrl("timer.html"))
             compose.waitUntil(PAGE_TIMEOUT_MS) { ticks() > 0 }
             val before = ticks()

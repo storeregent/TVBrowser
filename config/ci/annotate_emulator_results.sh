@@ -62,6 +62,8 @@ done < <({
   while IFS= read -r line; do
     [ -n "$line" ] && plain "$line"
   done <"$summary"
+  python3 -B "$details_tool" i1 "$out" || true
+  python3 -B "$details_tool" shell "$out" || true
   python3 -B "$details_tool" tests "$out" || true
 } | chunks)
 

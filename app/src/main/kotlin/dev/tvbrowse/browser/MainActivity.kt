@@ -1,6 +1,9 @@
 package dev.tvbrowse.browser
 
 import android.os.Bundle
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.Window
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -9,24 +12,39 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import dagger.hilt.android.AndroidEntryPoint
 import dev.tvbrowse.browser.core.ui.EngineSurface
 import dev.tvbrowse.browser.core.ui.theme.TvBrowseTheme
 import dev.tvbrowse.browser.diagnostics.DiagnosticsOverlay
 import dev.tvbrowse.browser.engine.webview.WebViewProcessOwner
+import dev.tvbrowse.browser.feature.browser.BrowserIntent
 import dev.tvbrowse.browser.feature.browser.BrowserScreen
 import dev.tvbrowse.browser.feature.browser.BrowserViewModel
+import dev.tvbrowse.browser.feature.browser.InputController
+import dev.tvbrowse.browser.feature.browser.Screen
 import java.util.Optional
 import javax.inject.Inject
 
 /**
  * The single Activity. It is the launcher entry point and the only exported component: it reads no
  * intent extras and runs no hooks (P-10, M-1). Back is handled by the feature's InputController (FD-7).
+ * Visible-IME insets dispatches disarm the guard. Home's address-field IME cannot do so after an arm:
+ * Home is not reachable while armed, and reaching Home does not issue an engine GoBack.
  */
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     // Hilt's default factory of this @AndroidEntryPoint Activity creates the @HiltViewModel.
     private val viewModel: BrowserViewModel by viewModels()
+
+    private val inputController by lazy {
+        InputController(
+            onBack = { viewModel.onIntent(BrowserIntent.Back) },
+            onInput = viewModel::onUserInput,
+            onMenu = { viewModel.onIntent(BrowserIntent.OpenHudMenu) },
+        )
+    }
 
     @Inject
     lateinit var processOwner: WebViewProcessOwner
@@ -43,6 +61,19 @@ class MainActivity : ComponentActivity() {
         // The WebView is created later, on the first navigation, with this Activity as its context.
         processOwner.attachHost(this, lifecycle)
         val overlay = diagnostics.orElse(null)
+        window.callback = ObservingWindowCallback(window.callback, inputController) {
+            val state = viewModel.state.value
+            val dialogVisible = state.signInDialog || state.externalTarget != null || state.recoveryLimitShown
+            val modalVisible = dialogVisible || state.pageError != null
+            val pageOrHudFocused = engineSurface.hasPageFocus() || state.hudFocused
+            val keyboardVisible = ViewCompat.getRootWindowInsets(window.decorView)
+                ?.isVisible(WindowInsetsCompat.Type.ime()) == true
+            state.screen == Screen.Page && !modalVisible && pageOrHudFocused && !keyboardVisible
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { _, insets ->
+            if (insets.isVisible(WindowInsetsCompat.Type.ime())) inputController.onUserInput()
+            insets
+        }
         setContent {
             TvBrowseTheme {
                 // Debug builds only (H-3): the strip records each key on its way to the focused element. The
@@ -56,10 +87,40 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 Box(modifier = Modifier.fillMaxSize().then(keys)) {
-                    BrowserScreen(viewModel = viewModel, engineSurface = engineSurface)
+                    BrowserScreen(
+                        viewModel = viewModel,
+                        engineSurface = engineSurface,
+                        inputController = inputController,
+                    )
                     overlay?.Strip(modifier = Modifier.fillMaxSize())
                 }
             }
         }
+    }
+}
+
+/** Observes physical events before forwarding them to the original Activity callback. */
+private class ObservingWindowCallback(
+    private val original: Window.Callback,
+    private val input: InputController,
+    private val pageFocused: () -> Boolean,
+) : Window.Callback by original {
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN) input.onUserInput()
+        return if (input.handlePageKey(event, pageFocused) { original.dispatchKeyEvent(it) }) {
+            true
+        } else {
+            original.dispatchKeyEvent(event)
+        }
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        input.onUserInput()
+        return original.dispatchTouchEvent(event)
+    }
+
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        input.onUserInput()
+        return original.dispatchGenericMotionEvent(event)
     }
 }

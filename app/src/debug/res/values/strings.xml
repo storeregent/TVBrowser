@@ -5,4 +5,6 @@
     <string name="diagnostics_unknown" translatable="false">…</string>
     <!-- W1.2.1 H-3: the last key that reached the app: key code, action, input source, keyboard type, device. -->
     <string name="diagnostics_last_key" translatable="false">Last key: %1$s</string>
+    <string name="diagnostics_back" translatable="false">Back: canGoBack=%1$s · history %2$d/%3$d · %4$s</string>
+    <string name="diagnostics_back_unknown" translatable="false">Back: …</string>
 </resources>

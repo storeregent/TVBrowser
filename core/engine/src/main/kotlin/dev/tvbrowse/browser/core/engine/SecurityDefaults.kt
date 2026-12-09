@@ -64,7 +64,9 @@ data class SecurityDefaults(
             allowFileAccessFromFileUrls = false,
             allowUniversalAccessFromFileUrls = false,
             mixedContentMode = MixedContentMode.NeverAllow,
-            geolocationEnabled = false,
+            // Lead FR-48 correction: callback must run and always deny without retaining; see
+            // https://github.com/storeregent/TVBrowser/pull/69#issuecomment-7530070668 and LocationRequestTest.
+            geolocationEnabled = true,
             javaScriptCanOpenWindowsAutomatically = false,
             supportMultipleWindows = false,
             mediaPlaybackRequiresUserGesture = true,

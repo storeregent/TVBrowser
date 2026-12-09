@@ -146,6 +146,49 @@ class AnnotateEmulatorResultsTest(unittest.TestCase):
             self.notice_text(lines),
         )
 
+    def test_shell_observations_are_visible_and_missing_ones_not_tested(self) -> None:
+        (self.out / "instrumentation.txt").write_text(
+            "INSTRUMENTATION_STATUS: shell_result=T-17: NOT TESTED UP did not focus HUD Back\n"
+            "INSTRUMENTATION_STATUS_CODE: 0\n"
+        )
+        notices = self.notice_text(self.annotate(HEALTHY, "success"))
+        self.assertIn("T-17: NOT TESTED UP did not focus HUD Back", notices)
+        self.assertIn("T-18: NOT TESTED (no result reported)", notices)
+
+    def test_i1_results_and_missing_cases_are_visible_in_annotations(self) -> None:
+        (self.out / "instrumentation.txt").write_text(
+            "INSTRUMENTATION_STATUS: i1_result=pushState: reached Home after 3 Back presses\n"
+            "INSTRUMENTATION_STATUS_CODE: 0\n"
+            "INSTRUMENTATION_STATUS: i1_result=href: Home not reached in 8 Back presses\n"
+            "INSTRUMENTATION_STATUS_CODE: 0\n"
+        )
+        notices = self.notice_text(self.annotate(HEALTHY, "success"))
+        self.assertIn("I-1 pushState: reached Home after 3 Back presses", notices)
+        self.assertIn("I-1 href: Home not reached in 8 Back presses", notices)
+        self.assertIn("I-1 replace: NOT TESTED", notices)
+        self.assertIn("I-1 server302: NOT TESTED", notices)
+        self.assertIn("I-1 pending: NOT TESTED", notices)
+        self.assertIn("I-1 hrefDelayed: NOT TESTED", notices)
+        self.assertIn("I-1 hrefAssertion: NOT TESTED", notices)
+        self.assertIn("I-1 hrefSignals: NOT TESTED", notices)
+        self.assertIn("I-1 userSignals: NOT TESTED", notices)
+        self.assertIn("I-1 userDelayedSignals: NOT TESTED", notices)
+
+    def test_pushstate_and_error_panel_traces_are_visible_without_truncation(self) -> None:
+        trace = "; ".join(f"History-{i}-" + "x" * 100 for i in range(50))
+        (self.out / "instrumentation.txt").write_text(
+            f"INSTRUMENTATION_STATUS: i1_result=pushStateSignals: {trace}\n"
+            "INSTRUMENTATION_STATUS: i1_result=pushStateHistory: size=2, index=1, /i1-push.html?step=timer\n"
+            f"INSTRUMENTATION_STATUS: shell_result=T-15 DNS: screen=Page,error=Network:Dns,loading=false,id=7; {trace}\n"
+            "INSTRUMENTATION_STATUS_CODE: 0\n"
+        )
+        notices = self.notice_text(self.annotate(HEALTHY, "success"))
+        self.assertIn("I-1 pushStateSignals: History-0-", notices)
+        self.assertIn("I-1 pushStateHistory: size=2, index=1", notices)
+        self.assertIn("History-49-", notices)
+        self.assertIn("T-15 DNS: screen=Page,error=Network:Dns,loading=false,id=7", notices)
+        self.assertIn("T-15 refused: NOT TESTED", notices)
+
     def test_a_fatal_exception_names_the_process_and_the_first_five_stack_lines(self) -> None:
         shutil.copy(FIXTURES / "logcat-fatal.txt", self.out / "logcat.txt")
         summary = HEALTHY.replace("Result: 0", "- **FAIL** logcat contains a FATAL EXCEPTION\n1")

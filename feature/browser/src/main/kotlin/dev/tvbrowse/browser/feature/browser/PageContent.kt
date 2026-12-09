@@ -8,10 +8,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.core.net.toUri
 import androidx.tv.material3.Text
 import dev.tvbrowse.browser.core.ui.EngineSurface
 import dev.tvbrowse.browser.core.ui.TvSafeArea
@@ -19,27 +21,39 @@ import dev.tvbrowse.browser.core.ui.theme.TvColors
 import dev.tvbrowse.browser.core.ui.theme.TvLayout
 import dev.tvbrowse.browser.core.ui.theme.TvType
 
-/**
- * The page full screen. The labels are plain text: they never take focus, so the D-pad stays on the page.
- * The real security chip and the HUD come in W1.3.
- */
+/** The WebView remains mounted; an opaque loading panel prevents stale pixels from being mistaken for a new page. */
 @Composable
-internal fun PageContent(state: UiState, engineSurface: EngineSurface, modifier: Modifier = Modifier) {
+internal fun PageContent(
+    state: UiState,
+    engineSurface: EngineSurface,
+    onIntent: (BrowserIntent) -> Unit,
+    onSubmit: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Box(modifier = modifier.fillMaxSize().background(TvColors.BgBase)) {
         engineSurface.Content(modifier = Modifier.fillMaxSize())
-        if (state.notSecure || state.message != null) {
-            TvSafeArea {
-                Column(modifier = Modifier.align(Alignment.TopStart)) {
-                    if (state.notSecure) {
-                        PageLabel(text = stringResource(R.string.label_not_secure), tag = BrowserTestTags.NOT_SECURE)
-                    }
-                    state.message?.let { message ->
-                        Spacer(modifier = Modifier.height(TvLayout.Gap))
-                        PageLabel(text = stringResource(message.textRes()), tag = BrowserTestTags.MESSAGE)
-                    }
+        if (state.loading) {
+            Box(
+                modifier = Modifier.fillMaxSize().background(TvColors.Surface).testTag(BrowserTestTags.LOADING_PANEL),
+                contentAlignment = Alignment.Center,
+            ) {
+                val host = state.pageUrl?.toUri()?.host ?: state.pageUrl.orEmpty()
+                Text(stringResource(R.string.loading_host, host), color = TvColors.TextPrimary, style = TvType.Caption)
+            }
+        }
+        TvSafeArea {
+            Column(modifier = Modifier.align(Alignment.TopCenter)) {
+                if (state.hudVisible) Hud(state, onIntent, onSubmit)
+                state.message?.let { message ->
+                    Spacer(modifier = Modifier.height(TvLayout.Gap))
+                    PageLabel(text = stringResource(message.textRes()), tag = BrowserTestTags.MESSAGE)
                 }
             }
         }
+    }
+    LaunchedEffect(state.hudFocused, state.signInDialog, state.externalTarget, state.pageError) {
+        val modalVisible = state.signInDialog || state.externalTarget != null || state.pageError != null
+        if (!state.hudFocused && !modalVisible) engineSurface.requestPageFocus()
     }
 }
 

@@ -50,7 +50,7 @@ class BrowserViewModelTest {
 
         viewModel.onAddressSubmitted("  example.com ")
 
-        assertEquals(listOf(EngineCommand.LoadUrl("https://example.com")), engine.commands)
+        assertEquals(listOf(EngineCommand.LoadUrl("https://example.com", newRoot = true)), engine.commands)
         assertEquals(Screen.Page, viewModel.state.value.screen)
     }
 
@@ -98,6 +98,9 @@ class BrowserViewModelTest {
         viewModel.onIntent(BrowserIntent.Back)
 
         assertEquals(Screen.Home, viewModel.state.value.screen)
-        assertEquals(EngineCommand.LoadUrl("https://a.example/"), engine.commands.single())
+        assertEquals(
+            listOf(EngineCommand.LoadUrl("https://a.example/", newRoot = true), EngineCommand.StopForHome),
+            engine.commands,
+        )
     }
 }

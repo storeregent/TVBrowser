@@ -28,6 +28,7 @@ class WebViewFactory @Inject constructor(
     @param:ApplicationContext private val appContext: Context,
     private val defaults: SecurityDefaults,
     private val logger: Logger,
+    private val bus: EngineEventBus,
 ) {
     /**
      * The version name of the current WebView package, or null when none is installed or enabled (NFR-12).
@@ -36,7 +37,7 @@ class WebViewFactory @Inject constructor(
     fun currentVersionName(): String? = WebViewCompat.getCurrentWebViewPackage(appContext)?.versionName
 
     /** A new WebView with the §5.1 defaults and [client], or null when the WebView package is missing. */
-    fun create(context: Context, client: WebViewClient): WebView? {
+    fun create(context: Context, client: WebViewClient, isLive: (WebView) -> Boolean): WebView? {
         val view = try {
             WebView(context)
         } catch (missingPackage: AndroidRuntimeException) {
@@ -46,13 +47,13 @@ class WebViewFactory @Inject constructor(
             logger.log(LogLevel.Error, TAG, "WebView package missing", error = missingPackage)
             null
         }
-        view?.let { apply(it, client) }
+        view?.let { apply(it, client, isLive) }
         return view
     }
 
     // A browser must run JavaScript (§5.1 row javaScriptEnabled = true), so Lint's XSS warning does not apply.
     @SuppressLint("SetJavaScriptEnabled")
-    private fun apply(view: WebView, client: WebViewClient) {
+    private fun apply(view: WebView, client: WebViewClient, isLive: (WebView) -> Boolean) {
         WebView.setWebContentsDebuggingEnabled(defaults.webContentsDebuggingEnabled)
         view.settings.apply {
             javaScriptEnabled = defaults.javaScriptEnabled
@@ -72,6 +73,7 @@ class WebViewFactory @Inject constructor(
         }
         CookieManager.getInstance().setAcceptThirdPartyCookies(view, defaults.acceptThirdPartyCookies)
         view.webViewClient = client
+        view.webChromeClient = EngineWebChromeClient(bus) { isLive(view) }
     }
 
     // §5.1 sets both to false explicitly; the setters are deprecated since API 30 but still apply on API 26-29.

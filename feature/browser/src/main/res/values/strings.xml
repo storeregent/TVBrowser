@@ -1,5 +1,45 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="error_no_connection_title">No connection</string>
+    <string name="error_no_connection_detail">Wi-Fi or Ethernet is off. Check your connection, then retry.</string>
+    <string name="error_dns_title">Address not found</string>
+    <string name="error_dns_detail">The address %1$s could not be resolved.</string>
+    <string name="error_timeout_title">Connection timed out</string>
+    <string name="error_timeout_detail">The site took too long to respond.</string>
+    <string name="error_connection_title">Unable to connect</string>
+    <string name="error_connection_detail">The site could not be reached. Check the address, then retry.</string>
+    <string name="error_ssl_title">Connection not private</string>
+    <string name="error_ssl_detail">This site\'s certificate is invalid or expired (host: %1$s). Info you send could be intercepted.</string>
+    <string name="error_ssl_details">Host: %1$s. Certificate issue: %2$s</string>
+    <string name="certificate_not_yet_valid">not yet valid</string>
+    <string name="certificate_expired">expired</string>
+    <string name="certificate_id_mismatch">host name mismatch</string>
+    <string name="certificate_untrusted">untrusted</string>
+    <string name="certificate_date_invalid">invalid date</string>
+    <string name="certificate_invalid">invalid certificate</string>
+    <string name="certificate_other">unknown certificate error</string>
+    <string name="error_retry">Retry</string>
+    <string name="error_home">Open homepage</string>
+    <string name="error_back">Back</string>
+    <string name="error_details">Details</string>
+    <string name="message_location_unsupported">Location isn\'t supported in TVBrowse</string>
+    <string name="message_media_permission_unsupported">This site\'s permission request isn\'t supported yet</string>
+    <string name="external_title">Open another app?</string>
+    <string name="external_body">This link opens another app.</string>
+    <string name="external_cancel">Cancel</string>
+    <string name="external_open">Open</string>
+    <string name="message_no_external_app">No app can open this link</string>
+    <string name="hud_back">Back</string>
+    <string name="hud_forward">Forward</string>
+    <string name="hud_reload">Reload</string>
+    <string name="hud_menu">Menu</string>
+    <string name="hud_home">Home</string>
+    <string name="hud_hint">OK select · Back = previous page · Hold OK = menu</string>
+    <string name="loading_host">Loading %1$s…</string>
+    <string name="sign_in_title">Google sign-in can\'t open here</string>
+    <string name="sign_in_body">Google blocks its sign-in page inside apps with built-in browsers, to protect your account (code: disallowed_useragent). To continue, use this service\'s own TV app, or sign in on your phone or computer. If the site offers another sign-in method (email or code), you can use that instead.</string>
+    <string name="sign_in_ok">OK</string>
+
     <!-- W1.2 temporary address field on Home (W1.3 replaces it with the HUD URL/search bar). -->
     <string name="address_label">Web address</string>
     <string name="address_hint" translatable="false">example.com</string>

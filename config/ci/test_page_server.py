@@ -12,26 +12,91 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import errno
 import functools
+import socket
 import sys
+import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import urlsplit
 
 DEFAULT_DIRECTORY = Path(__file__).resolve().parent / "test-pages"
+PENDING_STARTED = threading.Event()
+PENDING_RELEASE = threading.Event()
+PENDING_TIMEOUT_SECONDS = 30
+# Kept bound without listen() so it is provably refused and cannot be claimed by another service.
+REFUSED_PORT = 59999
 
 
 class NoCacheHandler(SimpleHTTPRequestHandler):
     """Static files with caching off, so every test load reaches the server."""
+
+    def do_GET(self) -> None:
+        path = urlsplit(self.path).path
+        redirects = {"/i1-redirect-1": "/i1-redirect-2", "/i1-redirect-2": "/i1-final.html"}
+        if path == "/w13-google-redirect":
+            self.send_response(302)
+            self.send_header("Location", "https://accounts.google.com/")
+            self.end_headers()
+        elif path in redirects:
+            self.send_response(302)
+            self.send_header("Location", redirects[path])
+            self.end_headers()
+        elif path == "/i1-reset":
+            PENDING_STARTED.clear()
+            PENDING_RELEASE.clear()
+            self.respond(b"reset")
+        elif path == "/i1-pending-state":
+            self.respond(b"pending" if PENDING_STARTED.is_set() else b"not-started")
+        elif path == "/i1-release":
+            PENDING_RELEASE.set()
+            self.respond(b"released")
+        elif path == "/i1-pending":
+            PENDING_STARTED.set()
+            if PENDING_RELEASE.wait(PENDING_TIMEOUT_SECONDS):
+                self.respond(b"<!doctype html><title>I-1 pending</title><h1>I-1 pending destination</h1>")
+            else:
+                self.send_error(504, "pending navigation was not released")
+        else:
+            super().do_GET()
+
+    def respond(self, content: bytes) -> None:
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(content)))
+        self.end_headers()
+        try:
+            self.wfile.write(content)
+        except (BrokenPipeError, ConnectionResetError):
+            # Back can cancel the browser's request before the test releases it.
+            pass
 
     def end_headers(self) -> None:
         self.send_header("Cache-Control", "no-store")
         super().end_headers()
 
 
+def reserve_refused_port(port: int = REFUSED_PORT) -> socket.socket:
+    """Reserve a TCP port without listening, so connections are refused for the lifetime of the server."""
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        sock.bind(("0.0.0.0", port))
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+            probe.settimeout(2)
+            result = probe.connect_ex(("127.0.0.1", sock.getsockname()[1]))
+            if result != errno.ECONNREFUSED:
+                raise OSError(f"refused-port probe returned {result}, expected ECONNREFUSED")
+    except OSError:
+        sock.close()
+        raise
+    return sock
+
+
 def serve(port_file: Path, directory: Path) -> None:
     handler = functools.partial(NoCacheHandler, directory=str(directory))
-    # All interfaces: the emulator reaches the host as 10.0.2.2, not through the loopback interface.
-    with ThreadingHTTPServer(("0.0.0.0", 0), handler) as server:
+    # Reserve the refused port first: a listening service or competing owner fails the setup, not the test.
+    with reserve_refused_port(), ThreadingHTTPServer(("0.0.0.0", 0), handler) as server:
         tmp = port_file.with_suffix(".tmp")
         tmp.write_text(f"{server.server_address[1]}\n")
         tmp.replace(port_file)

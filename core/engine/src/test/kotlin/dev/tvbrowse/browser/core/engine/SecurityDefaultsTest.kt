@@ -6,7 +6,9 @@ import org.junit.Test
 
 /**
  * TECH_SPEC §5.1 enforcing test (X-3, brief M-2): every row of the table, for both flavors and for debug vs
- * release where the value differs. Changing a value here without the TECH_SPEC table is a review failure.
+ * release where the value differs. FR-48 geolocation is the Lead-approved §5.1 correction; the callback is
+ * always-deny and LocationRequestTest exercises an actual request without granting or retaining it.
+ * Decision: https://github.com/storeregent/TVBrowser/pull/69#issuecomment-7530070668
  */
 class SecurityDefaultsTest {
     private fun assertTable(defaults: SecurityDefaults, safeBrowsing: Boolean, debug: Boolean) {
@@ -17,7 +19,7 @@ class SecurityDefaultsTest {
             "allowFileAccessFromFileURLs" to (defaults.allowFileAccessFromFileUrls to false),
             "allowUniversalAccessFromFileURLs" to (defaults.allowUniversalAccessFromFileUrls to false),
             "mixedContentMode" to (defaults.mixedContentMode to MixedContentMode.NeverAllow),
-            "geolocationEnabled" to (defaults.geolocationEnabled to false),
+            "geolocationEnabled" to (defaults.geolocationEnabled to true),
             "javaScriptCanOpenWindowsAutomatically" to (defaults.javaScriptCanOpenWindowsAutomatically to false),
             "supportMultipleWindows" to (defaults.supportMultipleWindows to false),
             "mediaPlaybackRequiresUserGesture" to (defaults.mediaPlaybackRequiresUserGesture to true),

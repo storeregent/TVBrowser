@@ -13,6 +13,18 @@ class BuildVersionTest {
     }
 
     @Test
+    fun ciRunNumberMakesAnIncreasingInstallableVersionCode() {
+        assertEquals(1, BuildVersion.versionCode(null))
+        assertEquals(BuildVersion.VERSION_CODE_OFFSET + 1, BuildVersion.versionCode("1"))
+        assertEquals(BuildVersion.VERSION_CODE_OFFSET + 42, BuildVersion.versionCode("42"))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun invalidCiRunNumberFailsClosed() {
+        BuildVersion.versionCode("not-a-run")
+    }
+
+    @Test
     fun keepsTheUnknownMarkerReadable() {
         assertEquals("0.1.0-w1.1+unknown", BuildVersion.versionName("0.1.0-w1.1", GitHead.UNKNOWN))
     }

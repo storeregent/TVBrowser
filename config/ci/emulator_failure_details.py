@@ -196,12 +196,67 @@ def history_line(out: Path) -> str:
     return "page B in the JSONL (HistoryChanged url -> can_go_back): " + "; ".join(pairs)
 
 
-MODES = {"tests": lambda out: [tests_line(out)], "details": details, "history": lambda out: [history_line(out)]}
+I1_CASES = (
+    "pushState", "pushStateSignals", "pushStateHistory", "href", "replace", "server302", "pending", "hrefDelayed", "hrefAssertion", "hrefSignals",
+    "userSignals", "userDelayedSignals",
+)
+
+
+def i1_results(out: Path) -> list[str]:
+    """Report every I-1 case, including cases aborted before instrumentation emitted a result."""
+    results: dict[str, str] = {}
+    for line in _read(out / "instrumentation.txt").splitlines():
+        prefix = "INSTRUMENTATION_STATUS: i1_result="
+        if line.startswith(prefix):
+            case, separator, value = line[len(prefix):].partition(": ")
+            if separator and case in I1_CASES:
+                results[case] = value
+    return [line for case in I1_CASES for line in split_observation(
+        f"I-1 {case}", results.get(case, "NOT TESTED (no result reported)")
+    )]
+
+
+def split_observation(label: str, value: str) -> list[str]:
+    """Keep each callback trace within the per-annotation size, without truncating its beginning or end."""
+    chunks: list[str] = []
+    current = ""
+    for event in value.split("; "):
+        if current and len(current) + len(event) + 2 > 2000:
+            chunks.append(current)
+            current = ""
+        current = f"{current}; {event}" if current else event
+    if current:
+        chunks.append(current)
+    return [f"{label}: {chunk}" for chunk in chunks]
+
+
+def shell_results(out: Path) -> list[str]:
+    """Record T-17/T-18 observations, including unavailable signals and skipped tests."""
+    found: dict[str, str] = {}
+    prefix = "INSTRUMENTATION_STATUS: shell_result="
+    for line in _read(out / "instrumentation.txt").splitlines():
+        if line.startswith(prefix):
+            case, separator, value = line[len(prefix):].partition(": ")
+            if separator and case in ("T-15 DNS", "T-15 refused", "T-17", "T-18"):
+                found[case] = value
+    cases = ("T-15 DNS", "T-15 refused", "T-17", "T-18")
+    return [line for case in cases for line in split_observation(
+        case, found.get(case, "NOT TESTED (no result reported)")
+    )]
+
+
+MODES = {
+    "tests": lambda out: [tests_line(out)],
+    "details": details,
+    "history": lambda out: [history_line(out)],
+    "i1": i1_results,
+    "shell": shell_results,
+}
 
 
 def main(argv: list[str]) -> int:
     if len(argv) != 2 or argv[0] not in MODES:
-        print("usage: emulator_failure_details.py tests|details|history OUT_DIR", file=sys.stderr)
+        print("usage: emulator_failure_details.py tests|details|history|i1 OUT_DIR", file=sys.stderr)
         return 2
     out = Path(argv[1])
     output = MODES[argv[0]](out)
