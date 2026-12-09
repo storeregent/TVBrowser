@@ -1,17 +1,22 @@
 package dev.tvbrowse.browser.core.data
 
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import dev.tvbrowse.browser.core.engine.BrowserPreferenceValues
 import dev.tvbrowse.browser.core.engine.BrowserPreferences
 import dev.tvbrowse.browser.core.engine.Distribution
 import dev.tvbrowse.browser.core.engine.SearchEngine
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import java.io.File
 
 /** DataStore serializes writes and performs file I/O in its injected, application-owned IO scope. */
 class DataStoreBrowserPreferences(
@@ -49,10 +54,24 @@ class DataStoreBrowserPreferences(
         store.edit { it[SAFE_BROWSING] = distribution == Distribution.Gms && enabled }
     }
 
-    private companion object {
-        val FIRST_RUN_COMPLETE = booleanPreferencesKey("first_run_complete")
-        val ENGINE = stringPreferencesKey("search_engine")
-        val SUGGESTIONS = booleanPreferencesKey("suggestions_enabled")
-        val SAFE_BROWSING = booleanPreferencesKey("safe_browsing_enabled")
+    companion object {
+        /** A corrupt preferences file is replaced with defaults; other I/O failures are reported to the caller. */
+        fun create(
+            produceFile: () -> File,
+            scope: CoroutineScope,
+            distribution: Distribution,
+        ): DataStoreBrowserPreferences {
+            val store = PreferenceDataStoreFactory.create(
+                corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+                scope = scope,
+                produceFile = produceFile,
+            )
+            return DataStoreBrowserPreferences(store, distribution)
+        }
+
+        private val FIRST_RUN_COMPLETE = booleanPreferencesKey("first_run_complete")
+        private val ENGINE = stringPreferencesKey("search_engine")
+        private val SUGGESTIONS = booleanPreferencesKey("suggestions_enabled")
+        private val SAFE_BROWSING = booleanPreferencesKey("safe_browsing_enabled")
     }
 }

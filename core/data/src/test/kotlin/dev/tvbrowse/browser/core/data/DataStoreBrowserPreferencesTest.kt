@@ -72,6 +72,25 @@ class DataStoreBrowserPreferencesTest {
     }
 
     @Test
+    fun corruptFileIsReplacedWithDefaultsAndAllowsFirstRunAgain() = runBlocking {
+        val file = File(temp.root, "corrupt.preferences_pb")
+        file.writeBytes(byteArrayOf(0x80.toByte()))
+        val job = SupervisorJob()
+        try {
+            val prefs = DataStoreBrowserPreferences.create(
+                produceFile = { file },
+                scope = CoroutineScope(job + Dispatchers.IO),
+                distribution = Distribution.Gms,
+            )
+            assertEquals(BrowserPreferenceValues.defaults(Distribution.Gms), prefs.values.first())
+            prefs.completeFirstRun(SearchEngine.Bing, true)
+            assertEquals(BrowserPreferenceValues(true, SearchEngine.Bing, true, true), prefs.values.first())
+        } finally {
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test
     fun unknownEngineAndNogmsSafeBrowsingDoNotEnableUnexpectedFeatures() = runBlocking {
         val job = SupervisorJob()
         try {

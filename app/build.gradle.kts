@@ -58,7 +58,6 @@ dependencies {
     implementation(project(":core:ui"))
     implementation(project(":engine:webview"))
     implementation(project(":feature:browser"))
-    implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.compose.foundation)

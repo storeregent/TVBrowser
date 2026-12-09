@@ -1,8 +1,6 @@
 package dev.tvbrowse.browser.di
 
 import android.content.Context
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
-import androidx.datastore.preferences.preferencesDataStoreFile
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -16,6 +14,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import java.io.File
 import javax.inject.Qualifier
 import javax.inject.Singleton
 
@@ -37,10 +36,10 @@ object PreferencesModule {
         @ApplicationContext context: Context,
         @PreferencesIo io: CoroutineDispatcher,
     ): BrowserPreferences {
-        val dataStore = PreferenceDataStoreFactory.create(
+        return DataStoreBrowserPreferences.create(
+            produceFile = { File(context.filesDir, "datastore/browser.preferences_pb") },
             scope = CoroutineScope(SupervisorJob() + io),
-            produceFile = { context.preferencesDataStoreFile("browser") },
+            distribution = Distribution.fromFlavor(BuildConfig.FLAVOR),
         )
-        return DataStoreBrowserPreferences(dataStore, Distribution.fromFlavor(BuildConfig.FLAVOR))
     }
 }

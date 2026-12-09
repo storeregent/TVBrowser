@@ -70,6 +70,7 @@ class WebViewTestHooks @Inject constructor(
     private val factory: WebViewFactory,
     private val trace: NavigationTrace,
     private val bus: EngineEventBus,
+    private val constructionCounter: WebViewConstructionCounter,
 ) {
     /** A fresh crash-loop window and recovery counter (T-3, T-4). */
     fun resetRecoveryState() = owner.resetRecoveryState()
@@ -78,6 +79,9 @@ class WebViewTestHooks @Inject constructor(
     fun clearNavigationTrace() = trace.clear()
 
     fun navigationTrace(): List<NavigationTraceEvent> = trace.snapshot()
+
+    /** Number of WebViews constructed since this process started (never reset). */
+    fun constructionCount(): Int = constructionCounter.count
 
     /** The identity of the live WebView (T-7: the same instance after a configuration change), or null. */
     fun liveWebViewId(): Int? = owner.liveWebView?.let(System::identityHashCode)

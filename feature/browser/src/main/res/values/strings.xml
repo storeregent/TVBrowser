@@ -62,7 +62,7 @@
     <!-- PRD §5.3 first-run disclosure. -->
     <string name="welcome_title">Welcome to TVBrowse</string>
     <string name="welcome_privacy">TVBrowse has no account and no app analytics. Search suggestions send what you type to your chosen search engine; you can turn suggestions off. Safe Browsing sends checks to Google when enabled; you can turn it off. On devices without Google services, Safe Browsing is unavailable.</string>
-    <string name="welcome_privacy_crashes">On Google Play builds, Google Play collects crash information through Android vitals. On non-Google builds, crash reports are optional and sent only if you opt in. On Google Play builds you can also choose to send detailed crash reports (NFR-05; TECH_SPEC §5.4).</string>
+    <string name="welcome_privacy_crashes">TVBrowse does not send crash reports.</string>
     <string name="welcome_choose_engine">Choose a search engine</string>
     <string name="welcome_selected">Selected</string>
     <string name="welcome_suggestions">Search suggestions</string>

@@ -15,6 +15,7 @@ import dev.tvbrowse.browser.core.engine.LogLevel
 import dev.tvbrowse.browser.core.engine.Logger
 import dev.tvbrowse.browser.core.engine.MixedContentMode
 import dev.tvbrowse.browser.core.engine.SecurityDefaults
+import java.util.Optional
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -29,7 +30,10 @@ class WebViewFactory @Inject constructor(
     private val defaults: SecurityDefaults,
     private val logger: Logger,
     private val bus: EngineEventBus,
+    observer: Optional<WebViewConstructionObserver>,
 ) {
+    private val constructionObserver = observer.orElse(null)
+
     /**
      * The version name of the current WebView package, or null when none is installed or enabled (NFR-12).
      * Any thread (`WebViewCompat.getCurrentWebViewPackage` is `@AnyThread`).
@@ -47,7 +51,10 @@ class WebViewFactory @Inject constructor(
             logger.log(LogLevel.Error, TAG, "WebView package missing", error = missingPackage)
             null
         }
-        view?.let { apply(it, client, isLive) }
+        view?.let {
+            constructionObserver?.onConstructed()
+            apply(it, client, isLive)
+        }
         return view
     }
 
