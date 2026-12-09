@@ -1,6 +1,6 @@
 # TECH SPEC — Next-Gen Android TV Browser (Engineering)
 
-**Version:** 1.3.2 (amendment of 1.3.1, 2026-12-07: FD-14, FD-15, FD-16 applied and the Lead decisions for W1.3; see §11 "v1.3.1 → v1.3.2"; v1.3.1 was the 2026-12-05 amendment for Engineering Standards P-1…P-12 and FD-13) · **Inputs dated:** up to 2026-12-04 for v1.3, 2026-12-05 for v1.3.1 (`reports/W1/V1_3_CHANGE_LIST.md`) · **Companion:** `docs/product/PRD_v1.3.md` (Product, Step 0.3), `docs/validation/W0_Validation_Plan_v1.2.md`, `docs/validation/protocols.md`
+**Version:** 1.3.3 (amendment of 1.3.2, 2026-12-09: FD-19 and the W1.3a Lead decisions applied; see §11 "v1.3.2 → v1.3.3") · **v1.3.2** (amendment of 1.3.1, 2026-12-07: FD-14, FD-15, FD-16 applied and the Lead decisions for W1.3; see §11 "v1.3.1 → v1.3.2"; v1.3.1 was the 2026-12-05 amendment for Engineering Standards P-1…P-12 and FD-13) · **Inputs dated:** up to 2026-12-04 for v1.3, 2026-12-05 for v1.3.1 (`reports/W1/V1_3_CHANGE_LIST.md`) · **Companion:** `docs/product/PRD_v1.3.md` (Product, Step 0.3), `docs/validation/W0_Validation_Plan_v1.2.md`, `docs/validation/protocols.md`
 **Base:** copy of `docs/technical/TECH_SPEC_v1.2.md` (v1.2 is not edited). **Binding rule (F-02, AU-C01):** this file was a **DRAFT for founder approval D-4**; **D-4 was approved on 2026-12-05** (`reports/project-audit/FOUNDER_DECISIONS.md`), so v1.3 is the binding spec and v1.2 is history. **Engineering Standards** (`docs/technical/ENGINEERING_STANDARDS.md`, binding for every W1+ PR) add checks on top of this file; this file wins on conflict. Open questions live **only** in §9 "Open items with deadline". Everything else is written as decided.
 **Legend (canonical):** `P0 = v1 (W1–W16)` · `P1 = v1.1 (after RC)` · `P2 = v2/explore`. Every FR has a `Phase` column. **P0 = 36 FR** (v1.2 had 35; +FR-14b new in v1.3; FR-42 is "reserved" and not counted).
 
@@ -35,6 +35,7 @@
 | FD-14 | **Focus style without a ring** (founder-directed): focused icons turn `accent` `#FFC83D`; focused text controls, cards and the search field get a brighter surface and a 1.02× lift over 180 ms. Haier sofa check (about 3 m, identified within 1 s) at every milestone that adds focusable UI (`docs/product/TV_UI_BASELINE.md` §4) | FR-03, FR-15, §3.2 `:core:ui` | 2026-12-06 |
 | FD-15 | **The user chooses the search engine on first launch; no engine is preselected.** The choice can be changed in Settings | FR-08, §9.2 T-1 | 2026-12-06 |
 | FD-16 | **Search suggestions ON by default, disclosed on the first-run screen**, with an option to turn them off there and in Settings. No suggestion request before first run completes; first launch makes 0 app calls | FR-08, NFR-11, §9.2 T-1 | 2026-12-06 |
+| FD-19 | **FR-33 defaults in W3–4:** desktop user agent for layout only, ~1280 px viewport and a default page zoom ship with the cursor and focus indication; per-site profiles stay in W5–7. Supersedes the AU-C27 phase | FR-33, §9.1 AU-C27 | 2026-12-09 |
 
 ---
 
@@ -131,7 +132,7 @@
 | FR-31 | **Downloader, files only (FD-3, P-C4, AU-C05).** A download starts only when **the page itself starts a file download** (`setDownloadListener` / `Content-Disposition: attachment`) or the user enters a direct file URL. **Refuse** media manifests and streams (`.m3u8`, `.mpd`, `blob:`, MSE) with a neutral message. No download button on video players. Engine: **user-initiated data transfer (UIDT) job on API 34+** — needs `RUN_USER_INITIATED_JOBS`, `setUserInitiated(true)` and a notification; a user stop of the job kills the app process [AD9]. **Fallback on API 26–33** (memo finding 1; minSdk 26): WorkManager long-running work / `dataSync` FGS [AD9]. The `dataSync` declaration + video are required because they depend on targetSdk, not on the device. `Service.onTimeout()` handling is kept defensively [S26][S27]; whether the Android 15 `dataSync` time limit can ever hit the API 26–33 fallback is UNVERIFIED. **In-app progress UI** (TV has practically no notification shade). Filename sanitising; no APK auto-open | P0 | W13–14 | The user selects a file link → confirms → sees in-app progress; presses Home and returns → progress continued → file complete. A `.m3u8` / `.mpd` / `blob:` link shows the neutral "can't be downloaded" message. No download button appears on any video player | C#11, Review §2, policy-D3 C-4 |
 | FR-31b | Multi-thread + SAF `ACTION_OPEN_DOCUMENT_TREE` (USB/SD) + custom folder | P1 | v1.1 | The file is written to USB | C#11 |
 | FR-32 | APK "Install" helper — **`nogms`/sideload only**, no `REQUEST_INSTALL_PACKAGES` in the Play build | P2 | v2 | A-09 | C#11 |
-| FR-33 | Per-site rendering: **default desktop UA + ~1280 px viewport + zoom 50–300 % + `textZoom`**, per-domain profile in Room, 1-click site settings. **UA is for LAYOUT only — never a Google OAuth bypass (FR-56).** The `; wv` removal experiment (FR-33b) stays **deleted**. **Phase decided (AU-C27): W5–7** for defaults and persistence together; W1–2 uses the WebView default UA. Changing the default UA triggers the FR-56 re-test (X-10) | P0 | W5–7 | On facebook.com and 2 other sites from the test list at 1080p, the main column fits the screen without horizontal scrolling and body text meets the TV UI baseline minimum size; a zoom change is remembered on revisit; FR-56 still shows its message on `accounts.google.com` | C#3,#10,#22, Review §2, AU-C27 |
+| FR-33 | Per-site rendering: **default desktop UA + ~1280 px viewport + zoom 50–300 % + `textZoom`**, per-domain profile in Room, 1-click site settings. **UA is for LAYOUT only — never a Google OAuth bypass (FR-56).** The `; wv` removal experiment (FR-33b) stays **deleted**. **Phase (FD-19, supersedes AU-C27):** the defaults (desktop UA for layout, ~1280 px viewport, a default page zoom) ship in **W3–4** with FR-02 and FR-03; per-domain profiles, remembered zoom and site settings stay in **W5–7** with Room (FR-29). W1.3 uses the WebView default UA. Changing the default UA triggers the FR-56 re-test (X-10) | P0 | W3–4 (defaults) + W5–7 (per-site) | **W3–4:** on Google search results, facebook.com and 1 other site from the test list at 1080p, the desktop layout is served, the main column fits the screen without horizontal scrolling, and body text meets the TV UI baseline minimum size; FR-56 still shows its message on `accounts.google.com`. **W5–7:** a zoom change is remembered on revisit | C#3,#10,#22, Review §2, AU-C27 |
 | FR-34 | 10-foot Reader Mode (`Readability.js`) | P1 | v1.1 | 28 sp dark view | C#27 |
 | FR-35 | Incognito: `MULTI_PROFILE` → fallback `setDataDirectorySuffix` separate process; the FR-06 menu item ships with it | P1 | v1.1 | No cookie leak between profiles | E Q13 |
 | FR-36 | Voice search `RecognizerIntent` — **P1, `gms` only**; hidden in `nogms` | P1 | v1.1 | No crash on Fire TV | E Q15 |
@@ -258,10 +259,17 @@ The PR that adds a module updates this table.
 |---|---|---|---|---|---|
 | 1 | **Back on a page** | On page B (opened from page A), presses Back | `canGoBack()` = true → `goBack()`; list index moves to A | Mirror updated from `copyBackForwardList()` after `doUpdateVisitedHistory`; never drives the navigation | Page A is shown; the address bar shows A's URL at once with a loading state until A is visible (W-7) |
 | 2 | **Back at the first page** | On the first page of the session (nothing behind it), presses Back | `canGoBack()` = false → no WebView call | Unchanged | Home is shown. Back again on Home exits the app. Relaunching shows Home (W1: no session restore yet) |
-| 3 | **Home → open a new site** | From Home, opens site C (typed or tile) after having browsed A → B earlier | C becomes a **new root**: the earlier A/B entries are dropped from WebView history (harness M2.5 F2 approach: a Home navigation makes a new root in both histories). Mechanism, e.g. `clearHistory()` once C has committed: timing UNVERIFIED, proven by the W1.3 test | Reset to [C] | C is shown with C's URL at once and no stale page (W-7). Back on C shows **Home**, never A or B |
+| 3 | **Home → open a new site** | From Home, opens site C (typed or tile) after having browsed A → B earlier | C becomes a **new root**: the earlier A/B entries are dropped from WebView history (harness M2.5 F2 approach: a Home navigation makes a new root in both histories). Mechanism (W1.3a, emulator evidence): `LoadUrl(newRoot = true)` arms the reset; the first non-reload main-frame `doUpdateVisitedHistory` after it calls `clearHistory()`; a main-frame error disarms it. Two earlier timings (`onPageCommitVisible`, and the first history update after `onPageStarted`) failed on the API 36 emulator | Reset to [C] | C is shown with C's URL at once and no stale page (W-7). Back on C shows **Home**, never A or B |
 | 4 | **Restore after a renderer crash** | The renderer dies (W1: `chrome://crash` in a debug build) while on page B | The dead WebView and its list are gone; a new WebView is created by `WebViewProcessOwner` | **Used:** W1–2 reloads the last URL (B) from the in-memory copy (X-2). W5–7: back/forward restored per the FR-13 design note (by W5) | B reloads by itself and the app stays open; the diagnostics panel shows "Renderer crashes recovered: 1". **W1–2 limit (stated):** B is now the first page, so Back goes to Home (case 2). From W5–7, Back returns to A |
 
 Process death (W5–7) follows case 4 with the Room copy.
+
+**Back landing guard (I-1, W1.3a; Lead decisions in PR #69).** Some sites send the user forward again when Back lands on them (an automatic `href` navigation to the URL just left). Rules:
+- Back arms the URL being left. While armed, the engine **cancels** only a main-frame request to that URL whose `hasGesture` is `false`. It never cancels a request with `hasGesture = true`, and it never issues an extra `goBack()`.
+- Any user input (key, touch, generic motion, visible IME), `LoadUrl`, `Reload`, a later commit of a different URL, host teardown and renderer replacement disarm it. A new Back re-arms it. There are no timers.
+- It is disabled only while touch exploration is enabled; other accessibility services do not disable it. It is enabled in release builds.
+- Limits: POST navigations are out of scope (WebView does not call `shouldOverrideUrlLoading` for POST), and so are touch-exploration sessions.
+- Observation (WebView 143, API 36 emulator): a `pushState` during load without user activation replaces the current entry instead of adding one.
 
 ### 3.6 Build configuration (X-5, FD-5, FD-9, FD-10)
 
@@ -357,7 +365,7 @@ HTTPS-first + "Not secure" indicator · JS bridge only for our own origin + `Web
 | `allowContentAccess` | `false` | `true` | [AD3]; Lead triage row 6 |
 | `allowFileAccessFromFileURLs`, `allowUniversalAccessFromFileURLs` | `false` | `false` (deprecated in API 30) | [AD3] |
 | `mixedContentMode` | `MIXED_CONTENT_NEVER_ALLOW` | `NEVER_ALLOW` for apps targeting API 21+ | [AD3] |
-| `geolocationEnabled` | `false` (FR-48 message) | `true` | [AD3] |
+| `geolocationEnabled` | `true`, so that WebView calls `onGeolocationPermissionsShowPrompt` and the app can show the FR-48 message (with `false`, WebView never calls it and the page gets no app-visible signal). The callback **always** answers `invoke(origin, false, false)` (deny, never retain); no `ACCESS_*_LOCATION` permission is declared; the page receives `PERMISSION_DENIED`. The message shows at most once per load per origin, and callbacks from a WebView that is not the live one are ignored. Lead decision, PR #69 comment 7530070668; real secure-context request verified on the API 36 emulator in W1.3a | `true` | [AD3] |
 | `javaScriptCanOpenWindowsAutomatically` | `false` | `false` | [AD3] |
 | `supportMultipleWindows` | `false` until FR-45 (W8–9). Where `target=_blank` then lands is UNVERIFIED and checked in W1.3 | `false` | [AD3] |
 | `mediaPlaybackRequiresUserGesture` | `true` | `true` | [AD3] |
@@ -486,7 +494,7 @@ These are recorded, not solved (change list §F). Only AU-C27 is decided in this
 | AU-C15 | Standby meaning (blank prewarm vs MRU live page), F-26, A-16 (standby latency vs LMK; A-16 gate = W5 per AU-C24) | W5 | Tech | FR-11, §3.4 |
 | AU-C16 / C-17 / C-38 | One memory metric (host + renderer by PID, PMF) and device qualifier; align NFR-01 with Play TV-ME (≤280 MB on 1 GB). "0 kills" = "0 app-process exits" (definition already applied in NFR-06) | W5 | Tech + QA | NFR-01, NFR-06, FR-11 |
 | AU-C25 | JS-bridge rule (own origin only) vs features that need page→app events (focus ring FR-03, gesture timing FR-45) | W3 | Tech | §5, FR-03, FR-45 |
-| **AU-C27** | FR-33 desktop-UA phase (v1.2: W2 + W6 vs roadmap W5–7) | **DECIDED in v1.3: W5–7**, with the FR-56 re-test on every default-UA change (X-10) | Tech | FR-33, FR-56 |
+| **AU-C27** | FR-33 desktop-UA phase (v1.2: W2 + W6 vs roadmap W5–7) | **DECIDED in v1.3: W5–7; superseded by FD-19 (2026-12-09):** defaults in W3–4, per-site profiles in W5–7, with the FR-56 re-test on every default-UA change (X-10) | Tech | FR-33, FR-56 |
 | AU-C22 / A-30 | TV Bro facts outdated (minAPI, companion, DoH/PIN version, `onRenderProcessGone`) | **Resolved by A-30** (see `docs/research/A30-teardown.md` §2) | Research | D-11, FR-39 |
 | Differentiation focus (A-30 §3) | Desk count from A-30 §3: fewer than 3 differentiators are verified as different on public evidence. Clearly different: #4 zero telemetry + minimal permissions in writing (vs TV Bro) and the FR-39 LAN-only live remote (P1). Conditional / UNVERIFIED: #1 measured cursor, #2 measured RAM budget with tabs, #6 `nogms` on both stores. Already done by TV Bro / mrowser: #3 native HLS player, #5 per-site profiles + honest ad-block copy. Which differentiators v1 focuses on. Does not reopen D-1 | W3 | Founder | §6 traceability, FR-02/03, NFR-01, FR-39 |
 | AU-C23 | "Play allows ad-block browsers" rests on a 2016 source. Replace with current policy text or mark UNVERIFIED (PRD claim; no TECH_SPEC text depends on it) | W8 | Research | PRD only |
@@ -547,7 +555,7 @@ Full list: `docs/research/procurement-and-sources.md` and `docs/research/policy-
 
 ---
 
-## 11. CHANGELOG (v1.2 → v1.3, v1.3 → v1.3.1, and v1.3.1 → v1.3.2)
+## 11. CHANGELOG (v1.2 → v1.3, v1.3 → v1.3.1, v1.3.1 → v1.3.2, and v1.3.2 → v1.3.3)
 
 One line per change-list row. "Applied" names where; "Not applied" gives the reason.
 
@@ -662,3 +670,10 @@ One line per change-list row. "Applied" names where; "Not applied" gives the rea
 - FD-15 / FD-16 — Applied: FR-08 (engine choice with no preselection; suggestions preference and disclosure); §9.2 T-1 note; FR-37 acceptance (first launch shows the Welcome screen).
 - Lead decision, HUD access in focus mode — Applied: FR-07 (passive reveal on navigation start and Back; focus on unhandled DPAD_UP, long-press OK or the Menu key) and FR-06 (long-press OK opens the HUD menu outside links; context menu on links from W3–4). Requested by Product in `TV_UI_BASELINE.md` v1.1 §7 ("Home must not depend on a remote Menu key").
 - Lead decision, staging — Applied: §3.2 (`:core:data` and `:feature:settings` start in W1.3b); §3.3 rule 7 (DataStore Preferences and the Figtree font approved); §5.1 Safe Browsing row (user toggle in `gms` from W1.3b); §7.4 Haier line; §7.6 W1.3 split into W1.3a and W1.3b; §9.2 T-2 note.
+
+**v1.3.2 → v1.3.3 (2026-12-09; FD-19 and the W1.3a Lead decisions, PR #69)**
+- Header — Version 1.3.3.
+- Founder decisions table — FD-19 added.
+- FD-19 — Applied: FR-33 phase split (defaults W3–4, per-site W5–7) with split acceptance; §9.1 AU-C27 marked superseded.
+- FR-48 Lead decision — Applied: §5.1 `geolocationEnabled` row (`true`, always deny, never retain, no location permission).
+- I-1 / Back case 3 — Applied: §3.5 case 3 mechanism (proven timing) and the new "Back landing guard" note.
