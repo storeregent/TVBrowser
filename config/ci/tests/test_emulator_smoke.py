@@ -104,6 +104,17 @@ class EmulatorSmokeScriptTest(unittest.TestCase):
         self.assertEqual(1, code, summary)
         self.assertIn("**FAIL** T-19 fresh-process Welcome", summary)
 
+    def test_missing_fresh_data_or_an_empty_first_run_is_not_a_pass(self) -> None:
+        code, summary = self.run_smoke(FAKE_ADB_CLEAR_FAIL="1")
+        self.assertEqual(1, code, summary)
+        self.assertIn("**FAIL** could not clear app data before T-19", summary)
+        calls = (self.state / "calls.txt").read_text()
+        self.assertNotIn("WelcomeFirstRunTest", calls)
+
+        code, summary = self.run_smoke(FAKE_ADB_FIRST_RUN_EMPTY="1")
+        self.assertEqual(1, code, summary)
+        self.assertIn("**FAIL** T-19 fresh-process Welcome", summary)
+
     def test_nogms_compose_privacy_runs_with_its_matching_build(self) -> None:
         code, summary = self.run_smoke()
         self.assertEqual(0, code, summary)

@@ -53,6 +53,8 @@ def _instrument(args: list[str]) -> str:
         return f"INSTRUMENTATION_STATUS: stack=could not load {url}: {error}\nFAILURES!!!\nTests run: 1,  Failures: 1"
     if "TVBrowse test page A" not in page:
         return "FAILURES!!!\nTests run: 1,  Failures: 1"
+    if "WelcomeFirstRunTest" in " ".join(args) and os.environ.get("FAKE_ADB_FIRST_RUN_EMPTY") == "1":
+        return "OK (0 tests)"
     if "WelcomeFirstRunTest" in " ".join(args) and os.environ.get("FAKE_ADB_FIRST_RUN_FAIL") == "1":
         return "FAILURES!!!\nTests run: 1,  Failures: 1"
     first_run_tests = ("WelcomeFirstRunTest", "WelcomeWithoutEngineTest", "PrivacyDisclosureTest")
@@ -112,6 +114,8 @@ def main(args: list[str]) -> int:
         print(os.environ.get("FAKE_ADB_SDK", "36"))
     elif "am instrument" in joined:
         print(_instrument(args[1:] if args[:1] == ["shell"] else args))
+    elif "pm clear dev.tvbrowse.browser" in joined:
+        print("Failed" if os.environ.get("FAKE_ADB_CLEAR_FAIL") == "1" else "Success")
     elif "settings put secure show_ime_with_hard_keyboard" in joined:
         if os.environ.get("FAKE_ADB_SHOW_IME_STICKS", "1") == "1":
             (STATE / "show_ime_with_hard_keyboard").write_text(args[-1])

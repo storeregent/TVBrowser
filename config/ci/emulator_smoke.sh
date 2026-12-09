@@ -189,12 +189,17 @@ adb install -r "$test_apk" >"$out/install-test.txt" 2>&1
 adb logcat -c || true
 # T-19 must see both fresh data and a fresh instrumentation process. It completes first run for the
 # remaining regression suite. A separate invocation prevents any earlier test from constructing a WebView.
-adb shell pm clear "$pkg" >"$out/clear-first-run.txt" 2>&1
+if ! adb shell pm clear "$pkg" >"$out/clear-first-run.txt" 2>&1 \
+  || ! grep -q '^Success' "$out/clear-first-run.txt"; then
+  fail "could not clear app data before T-19; see clear-first-run.txt"
+  publish_summary
+  exit 1
+fi
 adb shell am instrument -w -r -e class dev.tvbrowse.browser.engine.WelcomeFirstRunTest \
   -e testPageBase "$test_page_base" "$pkg.test/androidx.test.runner.AndroidJUnitRunner" \
   >"$out/first-run-instrumentation.txt" 2>&1 || true
 first_run_skipped="$(grep -c '^INSTRUMENTATION_STATUS_CODE: -4' "$out/first-run-instrumentation.txt" || true)"
-if grep -q '^OK (' "$out/first-run-instrumentation.txt" && ! grep -q 'FAILURES!!!' "$out/first-run-instrumentation.txt"; then
+if grep -q '^OK (1 test)' "$out/first-run-instrumentation.txt" && ! grep -q 'FAILURES!!!' "$out/first-run-instrumentation.txt"; then
   if [ "$first_run_skipped" -eq 0 ]; then
     pass "T-19 fresh-process Welcome and WebView construction test"
   else
@@ -209,18 +214,23 @@ adb shell am instrument -w -r -e testPageBase "$test_page_base" \
 # INSTRUMENTATION_STATUS_CODE -4 = a JUnit assumption failed (a test that does not apply here, e.g. page tests
 # on a WebView below the supported minimum). Reported, never hidden: those tests did not run on this device.
 skipped="$(grep -c '^INSTRUMENTATION_STATUS_CODE: -4' "$out/instrumentation.txt" || true)"
-if grep -q "^OK (" "$out/instrumentation.txt" && ! grep -q "FAILURES!!!" "$out/instrumentation.txt"; then
+if grep -qE '^OK \([1-9][0-9]* tests?\)' "$out/instrumentation.txt" && ! grep -q "FAILURES!!!" "$out/instrumentation.txt"; then
   pass "instrumented tests (gmsDebug): $(grep '^OK (' "$out/instrumentation.txt" | tr -d '\r'), ${skipped} skipped"
 else
   fail "instrumented tests (gmsDebug); see instrumentation.txt"
 fi
 
 # T-22 also needs fresh data, but runs after the regression suite so it cannot change its setup.
-adb shell pm clear "$pkg" >"$out/clear-t22.txt" 2>&1
+if ! adb shell pm clear "$pkg" >"$out/clear-t22.txt" 2>&1 \
+  || ! grep -q '^Success' "$out/clear-t22.txt"; then
+  fail "could not clear app data before T-22; see clear-t22.txt"
+  publish_summary
+  exit 1
+fi
 adb shell am instrument -w -r -e class dev.tvbrowse.browser.engine.WelcomeWithoutEngineTest \
   -e testPageBase "$test_page_base" "$pkg.test/androidx.test.runner.AndroidJUnitRunner" \
   >"$out/t22-instrumentation.txt" 2>&1 || true
-if grep -q '^OK (' "$out/t22-instrumentation.txt" && ! grep -q 'FAILURES!!!' "$out/t22-instrumentation.txt"; then
+if grep -q '^OK (1 test)' "$out/t22-instrumentation.txt" && ! grep -q 'FAILURES!!!' "$out/t22-instrumentation.txt"; then
   t22_skipped="$(grep -c '^INSTRUMENTATION_STATUS_CODE: -4' "$out/t22-instrumentation.txt" || true)"
   if [ "$t22_skipped" -eq 0 ]; then pass "T-22 fresh-process Back and no-engine picker"
   else note "- INFO T-22 skipped on unsupported WebView"; fi
@@ -235,7 +245,7 @@ adb install -r "$nogms_test_apk" >"$out/install-nogms-test.txt" 2>&1
 adb shell am instrument -w -r -e class dev.tvbrowse.browser.PrivacyDisclosureTest \
   -e testPageBase "$test_page_base" "$pkg.test/androidx.test.runner.AndroidJUnitRunner" \
   >"$out/nogms-privacy-instrumentation.txt" 2>&1 || true
-if grep -q '^OK (' "$out/nogms-privacy-instrumentation.txt" \
+if grep -q '^OK (1 test)' "$out/nogms-privacy-instrumentation.txt" \
   && ! grep -qE 'FAILURES!!!|^INSTRUMENTATION_STATUS_CODE: -4' "$out/nogms-privacy-instrumentation.txt"; then
   pass "nogms Compose privacy disclosure contains no Play wording"
 else
@@ -325,7 +335,13 @@ measure_cold_phase() {
         component="$baseline_activity"; force_stop="$pkg"; expected_pkg="$baseline_pkg"
       else
         component="$activity"; force_stop="$baseline_pkg"; expected_pkg="$pkg"
-        if [ "$phase" = first ]; then adb shell pm clear "$pkg" >/dev/null; fi
+        if [ "$phase" = first ]; then
+          if ! adb shell pm clear "$pkg" >"$out/cold-start-clear-$run.txt" 2>&1 \
+            || ! grep -q '^Success' "$out/cold-start-clear-$run.txt"; then
+            fail "cold start A/B first: failed to clear app data for sample $run"
+            return
+          fi
+        fi
       fi
       adb shell am force-stop "$force_stop" >/dev/null 2>&1 || true
       output="$out/cold-start-$phase-$variant-$run.txt"
