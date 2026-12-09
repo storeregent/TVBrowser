@@ -42,7 +42,9 @@ class WelcomeFirstRunTest {
 
             robot.waitUntilFocused("welcome_engine_bing")
             robot.pressKey("DPAD_CENTER")
-            compose.waitUntil(PAGE_TIMEOUT_MS) { compose.onAllNodes(hasText("Selected")).fetchSemanticsNodes().size == 1 }
+            compose.waitUntil(PAGE_TIMEOUT_MS) {
+                compose.onAllNodes(hasText("Selected")).fetchSemanticsNodes().size == 1
+            }
             repeat(5) { robot.pressKey("DPAD_DOWN") }
             robot.waitUntilFocused("welcome_suggestions")
             robot.pressKey("DPAD_CENTER")

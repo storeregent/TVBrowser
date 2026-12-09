@@ -8,6 +8,7 @@ import dev.tvbrowse.browser.core.engine.WebViewStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -17,6 +18,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
+import java.io.IOException
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class StartupViewModelTest {
@@ -66,6 +68,16 @@ class StartupViewModelTest {
         advanceUntilIdle()
         assertEquals(StartupRoute.WebViewMissing, missing.route.value)
         assertEquals(StartupRoute.WebViewTooOld, old.route.value)
+    }
+
+    @Test
+    fun otherIoFailuresStillShowStorageError() = runTest(dispatcher) {
+        val failing = object : BrowserPreferences by preferences {
+            override val values = flow<BrowserPreferenceValues> { throw IOException("disk unavailable") }
+        }
+        val model = StartupViewModel(failing, WebViewStatus.Supported("143"))
+        advanceUntilIdle()
+        assertEquals(StartupRoute.StorageError, model.route.value)
     }
 
     private class FakePreferences : BrowserPreferences {
