@@ -6,7 +6,6 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import dev.tvbrowse.browser.core.engine.BrowserPreferenceValues
 import dev.tvbrowse.browser.core.engine.Distribution
 import dev.tvbrowse.browser.core.engine.SearchEngine
-import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -19,6 +18,7 @@ import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.File
 
 class DataStoreBrowserPreferencesTest {
     @get:Rule

@@ -59,6 +59,20 @@
     <string name="message_webview_missing">Android System WebView is missing or turned off</string>
     <string name="message_webview_too_old">Please update Android System WebView</string>
 
+    <!-- PRD §5.3 first-run disclosure. -->
+    <string name="welcome_title">Welcome to TVBrowse</string>
+    <string name="welcome_privacy">TVBrowse has no account and no app analytics. Search suggestions send what you type to your chosen search engine; you can turn suggestions off. Safe Browsing sends checks to Google when enabled; you can turn it off. On devices without Google services, Safe Browsing is unavailable.</string>
+    <string name="welcome_privacy_crashes">On Google Play builds, Google Play collects crash information through Android vitals. On non-Google builds, crash reports are optional and sent only if you opt in. On Google Play builds you can also choose to send detailed crash reports (NFR-05; TECH_SPEC §5.4).</string>
+    <string name="welcome_choose_engine">Choose a search engine</string>
+    <string name="welcome_selected">Selected</string>
+    <string name="welcome_suggestions">Search suggestions</string>
+    <string name="welcome_suggestions_caption">Suggestions arrive in a later update.</string>
+    <string name="welcome_suggestions_on">On</string>
+    <string name="welcome_suggestions_off">Off</string>
+    <string name="welcome_continue">Continue</string>
+    <string name="welcome_storage_error">Preferences could not be saved. Please try again.</string>
+    <string name="startup_storage_error">Preferences could not be loaded. Please restart TVBrowse.</string>
+
     <!-- FR-43: the third renderer crash inside 60 seconds. -->
     <string name="recovery_limit_title">This page keeps crashing</string>
     <string name="recovery_limit_body">It stopped working several times in a row, so it was not opened again.</string>

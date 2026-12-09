@@ -12,8 +12,8 @@ import dev.tvbrowse.browser.BuildConfig
 import dev.tvbrowse.browser.core.data.DataStoreBrowserPreferences
 import dev.tvbrowse.browser.core.engine.BrowserPreferences
 import dev.tvbrowse.browser.core.engine.Distribution
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import javax.inject.Qualifier

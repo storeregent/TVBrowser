@@ -8,15 +8,19 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import dev.tvbrowse.browser.core.ui.EngineSurface
 import dev.tvbrowse.browser.core.ui.theme.TvBrowseTheme
+import dev.tvbrowse.browser.core.ui.theme.TvColors
 import dev.tvbrowse.browser.diagnostics.DiagnosticsOverlay
 import dev.tvbrowse.browser.engine.webview.WebViewProcessOwner
 import dev.tvbrowse.browser.feature.browser.BrowserIntent
@@ -24,6 +28,10 @@ import dev.tvbrowse.browser.feature.browser.BrowserScreen
 import dev.tvbrowse.browser.feature.browser.BrowserViewModel
 import dev.tvbrowse.browser.feature.browser.InputController
 import dev.tvbrowse.browser.feature.browser.Screen
+import dev.tvbrowse.browser.feature.browser.StartupMessage
+import dev.tvbrowse.browser.feature.browser.StartupRoute
+import dev.tvbrowse.browser.feature.browser.StartupViewModel
+import dev.tvbrowse.browser.feature.browser.WelcomeScreen
 import java.util.Optional
 import javax.inject.Inject
 
@@ -37,6 +45,7 @@ import javax.inject.Inject
 class MainActivity : ComponentActivity() {
     // Hilt's default factory of this @AndroidEntryPoint Activity creates the @HiltViewModel.
     private val viewModel: BrowserViewModel by viewModels()
+    private val startup: StartupViewModel by viewModels()
 
     private val inputController by lazy {
         InputController(
@@ -87,11 +96,21 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 Box(modifier = Modifier.fillMaxSize().then(keys)) {
-                    BrowserScreen(
-                        viewModel = viewModel,
-                        engineSurface = engineSurface,
-                        inputController = inputController,
-                    )
+                    val route by startup.route.collectAsStateWithLifecycle()
+                    when (route) {
+                        StartupRoute.Loading -> Box(Modifier.fillMaxSize().background(TvColors.BgBase))
+                        StartupRoute.Welcome -> {
+                            val welcome by startup.welcome.collectAsStateWithLifecycle()
+                            val saveFailed by startup.saveFailed.collectAsStateWithLifecycle()
+                            WelcomeScreen(welcome, saveFailed, startup::onWelcomeAction)
+                        }
+                        StartupRoute.Browser -> BrowserScreen(
+                            viewModel = viewModel,
+                            engineSurface = engineSurface,
+                            inputController = inputController,
+                        )
+                        else -> StartupMessage(route)
+                    }
                     overlay?.Strip(modifier = Modifier.fillMaxSize())
                 }
             }

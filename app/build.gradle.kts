@@ -60,6 +60,7 @@ dependencies {
     implementation(project(":feature:browser"))
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.compose.foundation)
     implementation(libs.tv.material)
 
