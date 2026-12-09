@@ -15,6 +15,14 @@ object BrowserReducer {
     fun initialState(openTabs: Int): UiState = UiState(screen = Screen.Home, openTabs = openTabs)
 
     fun reduce(state: UiState, intent: BrowserIntent): Reduction = when (intent) {
+        is BrowserIntent.Engine -> Reduction(onEngineEvent(state, intent.event))
+        is BrowserIntent.SubmitAddress -> submit(state, intent.decision)
+        is BrowserIntent.OpenSearchPicker -> Reduction(state.copy(pendingSearch = intent.query))
+        BrowserIntent.CancelSearchPicker -> Reduction(state.copy(pendingSearch = null))
+        else -> reduceControls(state, intent)
+    }
+
+    private fun reduceControls(state: UiState, intent: BrowserIntent): Reduction = when (intent) {
         BrowserIntent.Back -> back(state)
         BrowserIntent.NavigateBack -> navigateBack(state)
         BrowserIntent.GoHome -> goHome(state)
@@ -26,16 +34,7 @@ object BrowserReducer {
             state.copy(externalTarget = null),
             state.externalTarget?.let { EngineCommand.OpenExternal(it) },
         )
-        is BrowserIntent.SubmitAddress -> submit(state, intent.decision)
-        is BrowserIntent.OpenSearchPicker -> Reduction(state.copy(pendingSearch = intent.query))
-        BrowserIntent.CancelSearchPicker -> Reduction(state.copy(pendingSearch = null))
-        BrowserIntent.DismissRecoveryLimit,
-        BrowserIntent.DismissSignIn,
-        BrowserIntent.CancelExternal,
-        BrowserIntent.FocusHud,
-        BrowserIntent.OpenHudMenu,
-        BrowserIntent.HidePassiveHud -> chrome(state, intent)
-        is BrowserIntent.Engine -> Reduction(onEngineEvent(state, intent.event))
+        else -> chrome(state, intent)
     }
 
     private fun chrome(state: UiState, intent: BrowserIntent): Reduction = when (intent) {

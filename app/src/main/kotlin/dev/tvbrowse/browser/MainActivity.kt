@@ -11,6 +11,7 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -84,37 +85,45 @@ class MainActivity : ComponentActivity() {
             if (insets.isVisible(WindowInsetsCompat.Type.ime())) inputController.onUserInput()
             insets
         }
-        setContent {
-            TvBrowseTheme {
-                // Debug builds only (H-3): the strip records each key on its way to the focused element. The
-                // root sees it first; returning false never consumes it. Release has no overlay, so no handler.
-                val keys = if (overlay == null) {
-                    Modifier
-                } else {
-                    Modifier.onPreviewKeyEvent { event ->
-                        overlay.onKeyEvent(event.nativeKeyEvent)
-                        false
-                    }
-                }
-                Box(modifier = Modifier.fillMaxSize().then(keys)) {
-                    val route by startup.route.collectAsStateWithLifecycle()
-                    when (route) {
-                        StartupRoute.Loading -> Box(Modifier.fillMaxSize().background(TvColors.BgBase))
-                        StartupRoute.Welcome -> {
-                            val welcome by startup.welcome.collectAsStateWithLifecycle()
-                            val saveFailed by startup.saveFailed.collectAsStateWithLifecycle()
-                            WelcomeScreen(welcome, saveFailed, startup::onWelcomeAction)
-                        }
-                        StartupRoute.Browser -> BrowserScreen(
-                            viewModel = viewModel,
-                            engineSurface = engineSurface,
-                            inputController = inputController,
-                        )
-                        else -> StartupMessage(route)
-                    }
-                    overlay?.Strip(modifier = Modifier.fillMaxSize())
-                }
+        setContent { AppContent(viewModel, startup, engineSurface, inputController, overlay) }
+    }
+}
+
+/** Route first-run and browser content without creating an engine view on Welcome. */
+@Composable
+private fun AppContent(
+    viewModel: BrowserViewModel,
+    startup: StartupViewModel,
+    engineSurface: EngineSurface,
+    inputController: InputController,
+    overlay: DiagnosticsOverlay?,
+) {
+    TvBrowseTheme {
+        val keys = if (overlay == null) {
+            Modifier
+        } else {
+            Modifier.onPreviewKeyEvent { event ->
+                overlay.onKeyEvent(event.nativeKeyEvent)
+                false
             }
+        }
+        Box(modifier = Modifier.fillMaxSize().then(keys)) {
+            val route by startup.route.collectAsStateWithLifecycle()
+            when (route) {
+                StartupRoute.Loading -> Box(Modifier.fillMaxSize().background(TvColors.BgBase))
+                StartupRoute.Welcome -> {
+                    val welcome by startup.welcome.collectAsStateWithLifecycle()
+                    val saveFailed by startup.saveFailed.collectAsStateWithLifecycle()
+                    WelcomeScreen(welcome, saveFailed, startup::onWelcomeAction)
+                }
+                StartupRoute.Browser -> BrowserScreen(
+                    viewModel = viewModel,
+                    engineSurface = engineSurface,
+                    inputController = inputController,
+                )
+                else -> StartupMessage(route)
+            }
+            overlay?.Strip(modifier = Modifier.fillMaxSize())
         }
     }
 }
