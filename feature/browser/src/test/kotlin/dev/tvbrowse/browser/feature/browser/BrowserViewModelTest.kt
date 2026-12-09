@@ -3,6 +3,7 @@ package dev.tvbrowse.browser.feature.browser
 import dev.tvbrowse.browser.core.engine.EngineCommand
 import dev.tvbrowse.browser.core.engine.EngineEvent
 import dev.tvbrowse.browser.core.engine.RefusalReason
+import dev.tvbrowse.browser.core.engine.SearchEngine
 import dev.tvbrowse.browser.core.engine.TabManager
 import dev.tvbrowse.browser.core.engine.UrlPolicy
 import dev.tvbrowse.browser.core.engine.testing.FakeEngine
@@ -25,6 +26,7 @@ import org.junit.Test
 class BrowserViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val engine = FakeEngine()
+    private val preferences = TestBrowserPreferences()
 
     @Before
     fun setUp() {
@@ -37,7 +39,8 @@ class BrowserViewModelTest {
     }
 
     private fun TestScope.viewModel(): BrowserViewModel =
-        BrowserViewModel(TabManager(), engine, UrlPolicy(allowChromeTestUrls = false)).also { advanceUntilIdle() }
+        BrowserViewModel(TabManager(), engine, UrlPolicy(allowChromeTestUrls = false), preferences)
+            .also { advanceUntilIdle() }
 
     @Test
     fun startsOnHomeWithTheSingleTab() = runTest(dispatcher) {
@@ -55,13 +58,39 @@ class BrowserViewModelTest {
     }
 
     @Test
-    fun bareWordsAreRefusedAndNothingLoads() = runTest(dispatcher) {
+    fun bareWordsOpenPickerWhenNoEngineIsChosen() = runTest(dispatcher) {
         val viewModel = viewModel()
 
         viewModel.onAddressSubmitted("weather")
 
+        advanceUntilIdle()
         assertTrue(engine.commands.isEmpty())
-        assertEquals(UserMessage.Refused(RefusalReason.NeedsAddress), viewModel.state.value.message)
+        assertEquals("weather", viewModel.state.value.pendingSearch)
+        viewModel.selectSearchEngine(SearchEngine.Ecosia)
+        advanceUntilIdle()
+        assertEquals(SearchEngine.Ecosia, preferences.values.value.engine)
+        assertEquals(
+            EngineCommand.LoadUrl("https://www.ecosia.org/search?q=weather", newRoot = true),
+            engine.commands.last(),
+        )
+    }
+
+    @Test
+    fun chosenEngineSearchesAndBackCancelsPickerWithoutNavigating() = runTest(dispatcher) {
+        preferences.setSearchEngine(SearchEngine.Bing)
+        val viewModel = viewModel()
+        viewModel.onAddressSubmitted("weather lahore")
+        advanceUntilIdle()
+        assertEquals(
+            EngineCommand.LoadUrl("https://www.bing.com/search?q=weather%20lahore", newRoot = true),
+            engine.commands.last(),
+        )
+        preferences.setSearchEngine(null)
+        viewModel.onAddressSubmitted("cats")
+        advanceUntilIdle()
+        assertEquals("cats", viewModel.state.value.pendingSearch)
+        viewModel.onIntent(BrowserIntent.Back)
+        assertEquals(null, viewModel.state.value.pendingSearch)
     }
 
     @Test

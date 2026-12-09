@@ -32,11 +32,12 @@ fun BrowserScreen(
     }
     SideEffect {
         inputController.render(BrowserReducer.backDecision(state))
-        engineSurface.setPageFocusable(state.pageError == null)
+        engineSurface.setPageFocusable(state.pageError == null && state.pendingSearch == null)
     }
 
     Box(modifier = modifier.fillMaxSize()) {
         when {
+            state.pendingSearch != null -> SearchPicker(onSelect = viewModel::selectSearchEngine)
             // Alone on screen, so the D-pad cannot leave it before it is dismissed.
             state.recoveryLimitShown -> RecoveryLimitMessage(
                 onDismiss = { viewModel.onIntent(BrowserIntent.DismissRecoveryLimit) },
@@ -49,16 +50,16 @@ fun BrowserScreen(
                 onSubmit = viewModel::onAddressSubmitted,
             )
         }
-        state.pageError?.let { error ->
+        state.pageError?.takeIf { state.pendingSearch == null }?.let { error ->
             ErrorPanel(error, onIntent = viewModel::onIntent)
         }
-        if (state.externalTarget != null) {
+        if (state.externalTarget != null && state.pendingSearch == null) {
             ExternalDialog(
                 onCancel = { viewModel.onIntent(BrowserIntent.CancelExternal) },
                 onOpen = { viewModel.onIntent(BrowserIntent.ConfirmExternal) },
             )
         }
-        if (state.signInDialog) {
+        if (state.signInDialog && state.pendingSearch == null) {
             SignInDialog(onDismiss = { viewModel.onIntent(BrowserIntent.DismissSignIn) })
         }
     }

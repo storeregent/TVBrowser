@@ -27,6 +27,8 @@ object BrowserReducer {
             state.externalTarget?.let { EngineCommand.OpenExternal(it) },
         )
         is BrowserIntent.SubmitAddress -> submit(state, intent.decision)
+        is BrowserIntent.OpenSearchPicker -> Reduction(state.copy(pendingSearch = intent.query))
+        BrowserIntent.CancelSearchPicker -> Reduction(state.copy(pendingSearch = null))
         BrowserIntent.DismissRecoveryLimit,
         BrowserIntent.DismissSignIn,
         BrowserIntent.CancelExternal,
@@ -57,7 +59,8 @@ object BrowserReducer {
      * (case 2). On Home the callback is disabled and the system finishes the Activity.
      */
     fun backDecision(state: UiState): BackDecision {
-        val modalVisible = state.recoveryLimitShown || state.signInDialog || state.externalTarget != null
+        val modalVisible = state.recoveryLimitShown || state.signInDialog || state.externalTarget != null ||
+            state.pendingSearch != null
         return if (modalVisible || state.screen == Screen.Page) {
             BackDecision.AppHandles
         } else {
@@ -66,6 +69,7 @@ object BrowserReducer {
     }
 
     private fun back(state: UiState): Reduction = when {
+        state.pendingSearch != null -> Reduction(state.copy(pendingSearch = null))
         state.recoveryLimitShown -> Reduction(state.copy(recoveryLimitShown = false))
         state.signInDialog -> Reduction(state.copy(signInDialog = false))
         state.externalTarget != null -> Reduction(state.copy(externalTarget = null))
@@ -100,6 +104,7 @@ object BrowserReducer {
             loading = false,
             externalTarget = null,
             pageError = null,
+            pendingSearch = null,
         ),
         EngineCommand.StopForHome,
     )

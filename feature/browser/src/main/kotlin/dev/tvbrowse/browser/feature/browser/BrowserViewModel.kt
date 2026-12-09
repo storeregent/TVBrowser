@@ -4,8 +4,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.tvbrowse.browser.core.engine.BrowserEngine
+import dev.tvbrowse.browser.core.engine.BrowserPreferences
 import dev.tvbrowse.browser.core.engine.EngineCommand
 import dev.tvbrowse.browser.core.engine.EngineEvent
+import dev.tvbrowse.browser.core.engine.SearchEngine
+import dev.tvbrowse.browser.core.engine.SearchInput
+import dev.tvbrowse.browser.core.engine.SearchInputPolicy
 import dev.tvbrowse.browser.core.engine.TabManager
 import dev.tvbrowse.browser.core.engine.UrlDecision
 import dev.tvbrowse.browser.core.engine.UrlPolicy
@@ -13,7 +17,9 @@ import dev.tvbrowse.browser.core.ui.theme.TvMotion
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.io.IOException
 import javax.inject.Inject
 
 /**
@@ -25,10 +31,12 @@ class BrowserViewModel @Inject constructor(
     tabManager: TabManager,
     private val engine: BrowserEngine,
     private val urlPolicy: UrlPolicy,
+    private val preferences: BrowserPreferences,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(BrowserReducer.initialState(openTabs = tabManager.tabs.value.size))
 
     val state: StateFlow<UiState> = mutableState.asStateFlow()
+    private var submissionGeneration = 0L
     private val hudTimer = PassiveHudTimer(viewModelScope, TvMotion.HudVisibleMillis)
 
     init {
@@ -37,15 +45,56 @@ class BrowserViewModel @Inject constructor(
         }
     }
 
-    /** OK on the address field. Bare words are refused, never searched (FD-15: no search engine before W1.3). */
+    /** Search requires an explicit engine; addresses still follow the existing URL/scheme policy. */
     fun onAddressSubmitted(text: String) {
-        onIntent(BrowserIntent.SubmitAddress(urlPolicy.evaluate(text)))
+        submissionGeneration += 1
+        when (val input = SearchInputPolicy(urlPolicy).evaluate(text)) {
+            is SearchInput.Address -> onIntent(BrowserIntent.SubmitAddress(UrlDecision.Allowed(input.url)))
+            is SearchInput.Refused -> onIntent(BrowserIntent.SubmitAddress(UrlDecision.Refused(input.reason)))
+            is SearchInput.Search -> openSearch(input.query, submissionGeneration)
+        }
+    }
+
+    private fun openSearch(query: String, generation: Long) {
+        viewModelScope.launch {
+            try {
+                val engine = preferences.values.first().engine
+                if (generation != submissionGeneration) return@launch
+                if (engine == null) {
+                    onIntent(BrowserIntent.OpenSearchPicker(query))
+                } else {
+                    onIntent(BrowserIntent.SubmitAddress(UrlDecision.Allowed(engine.searchUrl(query))))
+                }
+            } catch (_: IOException) {
+                if (generation == submissionGeneration) {
+                    mutableState.value = mutableState.value.copy(message = UserMessage.PreferenceStorageError)
+                }
+            }
+        }
+    }
+
+    /** Persist the explicit choice before navigating; Back can cancel a pending search. */
+    fun selectSearchEngine(engine: SearchEngine) {
+        val query = mutableState.value.pendingSearch ?: return
+        viewModelScope.launch {
+            try {
+                preferences.setSearchEngine(engine)
+                if (mutableState.value.pendingSearch == query) {
+                    onIntent(BrowserIntent.CancelSearchPicker)
+                    onIntent(BrowserIntent.SubmitAddress(UrlDecision.Allowed(engine.searchUrl(query))))
+                }
+            } catch (_: IOException) {
+                onIntent(BrowserIntent.CancelSearchPicker)
+                mutableState.value = mutableState.value.copy(message = UserMessage.PreferenceStorageError)
+            }
+        }
     }
 
     /** Input disarms the engine guard even if the event is subsequently handled by the page. */
     fun onUserInput() = engine.execute(EngineCommand.UserInput)
 
     fun onIntent(intent: BrowserIntent) {
+        if (intent == BrowserIntent.Back || intent == BrowserIntent.GoHome) submissionGeneration += 1
         val before = mutableState.value
         val reduction = BrowserReducer.reduce(before, intent)
         val after = if (!before.hudVisible && reduction.state.hudVisible) {

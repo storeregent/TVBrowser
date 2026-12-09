@@ -76,7 +76,7 @@ private fun WelcomeDisclosure() {
 }
 
 @Composable
-private fun EngineChoices(
+internal fun EngineChoices(
     selectedEngine: SearchEngine?,
     firstChoice: FocusRequester,
     onAction: (WelcomeAction) -> Unit,

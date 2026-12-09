@@ -72,7 +72,8 @@ class MainActivity : ComponentActivity() {
         val overlay = diagnostics.orElse(null)
         window.callback = ObservingWindowCallback(window.callback, inputController) {
             val state = viewModel.state.value
-            val dialogVisible = state.signInDialog || state.externalTarget != null || state.recoveryLimitShown
+            val dialogVisible = state.signInDialog || state.externalTarget != null ||
+                state.recoveryLimitShown || state.pendingSearch != null
             val modalVisible = dialogVisible || state.pageError != null
             val pageOrHudFocused = engineSurface.hasPageFocus() || state.hudFocused
             val keyboardVisible = ViewCompat.getRootWindowInsets(window.decorView)

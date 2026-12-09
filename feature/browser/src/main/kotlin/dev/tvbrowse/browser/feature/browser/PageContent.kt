@@ -51,8 +51,9 @@ internal fun PageContent(
             }
         }
     }
-    LaunchedEffect(state.hudFocused, state.signInDialog, state.externalTarget, state.pageError) {
-        val modalVisible = state.signInDialog || state.externalTarget != null || state.pageError != null
+    LaunchedEffect(state.hudFocused, state.signInDialog, state.externalTarget, state.pageError, state.pendingSearch) {
+        val modalVisible = state.signInDialog || state.externalTarget != null ||
+            state.pageError != null || state.pendingSearch != null
         if (!state.hudFocused && !modalVisible) engineSurface.requestPageFocus()
     }
 }

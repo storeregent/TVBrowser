@@ -31,7 +31,7 @@ class BrowserHudTimerTest {
 
     @Test
     fun timerBeginsWhenVisibleAndIsCancelledByANewLoad() = runTest(dispatcher) {
-        val viewModel = BrowserViewModel(TabManager(), FakeEngine(), UrlPolicy(false))
+        val viewModel = BrowserViewModel(TabManager(), FakeEngine(), UrlPolicy(false), TestBrowserPreferences())
         viewModel.onAddressSubmitted("example.com")
         viewModel.onIntent(BrowserIntent.Engine(EngineEvent.PageStarted("https://example.com", 1)))
         advanceTimeBy(5_000)
@@ -55,7 +55,7 @@ class BrowserHudTimerTest {
 
     @Test
     fun focusedHudIsNotHiddenByAnOldPassiveDeadline() = runTest(dispatcher) {
-        val viewModel = BrowserViewModel(TabManager(), FakeEngine(), UrlPolicy(false))
+        val viewModel = BrowserViewModel(TabManager(), FakeEngine(), UrlPolicy(false), TestBrowserPreferences())
         viewModel.onAddressSubmitted("example.com")
         viewModel.onIntent(BrowserIntent.Engine(EngineEvent.PageStarted("https://example.com", 1)))
         viewModel.onIntent(BrowserIntent.Engine(EngineEvent.PageFinished("https://example.com", 1)))
@@ -69,7 +69,7 @@ class BrowserHudTimerTest {
 
     @Test
     fun hintRevealCountIsLimitedBySessionRevealsNotRecomposition() = runTest(dispatcher) {
-        val viewModel = BrowserViewModel(TabManager(), FakeEngine(), UrlPolicy(false))
+        val viewModel = BrowserViewModel(TabManager(), FakeEngine(), UrlPolicy(false), TestBrowserPreferences())
         viewModel.onAddressSubmitted("example.com")
         viewModel.onIntent(BrowserIntent.Engine(EngineEvent.PageStarted("https://example.com", 1)))
         viewModel.onIntent(BrowserIntent.Engine(EngineEvent.PageFinished("https://example.com", 1)))

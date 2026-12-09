@@ -35,6 +35,9 @@ sealed interface UserMessage {
     /** A TLS certificate error cancelled the load (§5.1). */
     data object SslError : UserMessage
 
+    /** The search engine choice could not be stored. */
+    data object PreferenceStorageError : UserMessage
+
     /** NFR-12: no WebView package is installed or enabled. */
     data object WebViewMissing : UserMessage
 
@@ -70,6 +73,8 @@ data class UiState(
     /** A sanitised external target awaiting explicit confirmation. */
     val externalTarget: String? = null,
     val pageError: PageError? = null,
+    /** A search waits for an explicit engine selection, or null when the picker is closed. */
+    val pendingSearch: String? = null,
     /** The passive HUD does not take focus or consume Back. */
     val hudVisible: Boolean = false,
     val hudRevealCount: Int = 0,
@@ -111,6 +116,10 @@ sealed interface BrowserIntent {
     data object CancelExternal : BrowserIntent
 
     data object ConfirmExternal : BrowserIntent
+
+    data class OpenSearchPicker(val query: String) : BrowserIntent
+
+    data object CancelSearchPicker : BrowserIntent
 
     data object FocusHud : BrowserIntent
 

@@ -69,7 +69,7 @@ internal fun HomeContent(state: UiState, onSubmit: (String) -> Unit, modifier: M
                 HomeClock()
             }
             Column(modifier = Modifier.align(Alignment.Center).widthIn(max = TvLayout.ColumnMaxWidth)) {
-                AddressField(onSubmit = onSubmit, dialogOpen = state.signInDialog)
+                AddressField(onSubmit = onSubmit, dialogOpen = state.signInDialog || state.pendingSearch != null)
                 state.message?.let { message ->
                     Spacer(modifier = Modifier.height(TvLayout.Gap))
                     Text(
