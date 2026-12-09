@@ -30,6 +30,8 @@ data class AccessibilityState(val enabled: Boolean, val touchExploration: Boolea
 
 /** Optional diagnostics, bound only in debug builds. Never controls navigation. Main thread only. */
 interface NavigationObserver {
+    // The optional fields mirror distinct WebView callbacks in the debug-only trace.
+    @Suppress("LongParameterList")
     fun onEvent(
         kind: NavigationEventKind,
         view: WebView,

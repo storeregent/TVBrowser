@@ -221,7 +221,14 @@ jobs:
         working-directory: baseline-source
         env:
           TVBROWSE_GIT_SHA: 75235e31e228bca9d717dc78fae99693a6766e56
-        run: ./gradlew --console=plain :app:assembleGmsRelease
+        run: |
+          set -o pipefail
+          if ./gradlew --console=plain :app:assembleGmsRelease 2>&1 | tee ../baseline-release.log; then
+            :
+          else
+            ../head-source/config/ci/annotate_gradle_log.sh ../baseline-release.log "baseline release"
+            exit 1
+          fi
       # The isolated package lets Android keep both app versions installed without version-code downgrades.
       # Only the baseline applicationId changes; code, resources, build type and signing remain those of main.
       - name: Build isolated baseline releaseLike for cold start
@@ -230,7 +237,13 @@ jobs:
           TVBROWSE_GIT_SHA: 75235e31e228bca9d717dc78fae99693a6766e56
         run: |
           python3 ../head-source/config/ci/prepare_baseline.py .
-          ./gradlew --console=plain :app:assembleGmsReleaseLike
+          set -o pipefail
+          if ./gradlew --console=plain :app:assembleGmsReleaseLike 2>&1 | tee ../baseline-releaseLike.log; then
+            :
+          else
+            ../head-source/config/ci/annotate_gradle_log.sh ../baseline-releaseLike.log "baseline releaseLike"
+            exit 1
+          fi
           mkdir -p ../dist-baseline
           cp app/build/outputs/apk/gms/releaseLike/app-gms-releaseLike.apk ../dist-baseline/tvbrowse-main-75235e3-baseline.apk
           baseline=../dist-baseline/tvbrowse-main-75235e3-baseline.apk
