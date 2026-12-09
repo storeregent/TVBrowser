@@ -28,6 +28,7 @@ internal fun PageContent(
     engineSurface: EngineSurface,
     onIntent: (BrowserIntent) -> Unit,
     onSubmit: (String) -> Unit,
+    onSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier.fillMaxSize().background(TvColors.BgBase)) {
@@ -43,7 +44,7 @@ internal fun PageContent(
         }
         TvSafeArea {
             Column(modifier = Modifier.align(Alignment.TopCenter)) {
-                if (state.hudVisible) Hud(state, onIntent, onSubmit)
+                if (state.hudVisible) Hud(state, onIntent, onSubmit, onSettings)
                 state.message?.let { message ->
                     Spacer(modifier = Modifier.height(TvLayout.Gap))
                     PageLabel(text = stringResource(message.textRes()), tag = BrowserTestTags.MESSAGE)

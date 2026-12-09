@@ -1,7 +1,6 @@
 package dev.tvbrowse.browser.feature.browser
 
 import androidx.activity.compose.ReportDrawn
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
@@ -21,22 +19,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.tv.material3.Text
 import dev.tvbrowse.browser.core.engine.SearchEngine
+import dev.tvbrowse.browser.core.ui.EngineChoiceRow
 import dev.tvbrowse.browser.core.ui.TvAction
 import dev.tvbrowse.browser.core.ui.TvSafeArea
 import dev.tvbrowse.browser.core.ui.theme.TvColors
 import dev.tvbrowse.browser.core.ui.theme.TvLayout
 import dev.tvbrowse.browser.core.ui.theme.TvType
 import dev.tvbrowse.browser.core.ui.tvFocus
-import dev.tvbrowse.browser.core.ui.R as UiR
 
 /** The unselected picker and privacy disclosure are visible before the first WebView exists. */
 @Composable
@@ -83,29 +79,12 @@ internal fun EngineChoices(
 ) {
     SearchEngine.entries.forEachIndexed { index, engine ->
         val focus = if (index == 0) Modifier.focusRequester(firstChoice) else Modifier
-        TvAction(
-            onClick = { onAction(WelcomeAction.SelectEngine(engine)) },
-            modifier = focus.fillMaxWidth().heightIn(min = TvLayout.MinFocusable)
-                .testTag("welcome_engine_${engine.id}"),
-        ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(engine.label, color = TvColors.TextPrimary, style = TvType.Body)
-                if (selectedEngine == engine) SelectedLabel()
-            }
-        }
-    }
-}
-
-@Composable
-private fun SelectedLabel() {
-    Row(horizontalArrangement = Arrangement.spacedBy(TvLayout.Space2)) {
-        Image(
-            painterResource(UiR.drawable.ic_check),
-            contentDescription = null,
-            colorFilter = ColorFilter.tint(TvColors.Accent),
-            modifier = Modifier.size(TvLayout.IconSize),
-        )
-        Text(stringResource(R.string.welcome_selected), color = TvColors.Accent, style = TvType.Body)
+        EngineChoiceRow(
+            label = engine.label,
+            selected = selectedEngine == engine,
+            selectedLabel = stringResource(R.string.welcome_selected),
+            modifier = focus.testTag("welcome_engine_${engine.id}"),
+        ) { onAction(WelcomeAction.SelectEngine(engine)) }
     }
 }
 

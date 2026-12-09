@@ -29,6 +29,7 @@ tasks.register("ciFast") {
         ":core:data:testDebugUnitTest",
         ":core:ui:testDebugUnitTest",
         ":feature:browser:testDebugUnitTest",
+        ":feature:settings:testDebugUnitTest",
         // Static analysis (P-1)
         "detekt",
         "detektFailFirstProof",

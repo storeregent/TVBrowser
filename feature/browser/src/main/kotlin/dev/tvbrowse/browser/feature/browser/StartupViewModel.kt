@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.tvbrowse.browser.core.engine.BrowserPreferences
+import dev.tvbrowse.browser.core.engine.SafeBrowsingController
 import dev.tvbrowse.browser.core.engine.WebViewStatus
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -20,7 +21,8 @@ import javax.inject.Inject
 @HiltViewModel
 class StartupViewModel @Inject constructor(
     private val preferences: BrowserPreferences,
-    webViewStatus: WebViewStatus,
+    val webViewStatus: WebViewStatus,
+    private val safeBrowsing: SafeBrowsingController,
 ) : ViewModel() {
     private val initialRoute = when (webViewStatus) {
         WebViewStatus.Missing -> StartupRoute.WebViewMissing
@@ -30,7 +32,11 @@ class StartupViewModel @Inject constructor(
     val route: StateFlow<StartupRoute> = if (initialRoute != StartupRoute.Loading) {
         MutableStateFlow(initialRoute)
     } else {
-        preferences.values.map { if (it.firstRunComplete) StartupRoute.Browser else StartupRoute.Welcome }
+        preferences.values.map {
+            // Apply before Browser can be shown; subsequent changes update the live instance as well.
+            safeBrowsing.setEnabled(it.safeBrowsingEnabled)
+            if (it.firstRunComplete) StartupRoute.Browser else StartupRoute.Welcome
+        }
             .catch { error -> if (error is IOException) emit(StartupRoute.StorageError) else throw error }
             .stateIn(viewModelScope, SharingStarted.Eagerly, StartupRoute.Loading)
     }

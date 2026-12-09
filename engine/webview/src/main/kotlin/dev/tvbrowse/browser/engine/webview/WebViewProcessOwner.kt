@@ -16,6 +16,7 @@ import dev.tvbrowse.browser.core.engine.EngineUnavailableReason
 import dev.tvbrowse.browser.core.engine.GuardReason
 import dev.tvbrowse.browser.core.engine.LogLevel
 import dev.tvbrowse.browser.core.engine.Logger
+import dev.tvbrowse.browser.core.engine.SafeBrowsingController
 import dev.tvbrowse.browser.core.engine.TabManager
 import dev.tvbrowse.browser.core.engine.WebViewStatus
 import dev.tvbrowse.browser.core.engine.WebViewVersionPolicy
@@ -50,7 +51,7 @@ class WebViewProcessOwner @Inject constructor(
     private val bus: EngineEventBus,
     private val logger: Logger,
     private val backLandingGuard: BackLandingGuard,
-) {
+) : SafeBrowsingController {
     private var client: WebViewClient? = null
     private var hostStarted = false
     private var surfaceShown = false
@@ -64,6 +65,8 @@ class WebViewProcessOwner @Inject constructor(
 
     /** The live WebView, or null when there is none. */
     val liveWebView: WebView? get() = host.webView
+
+    override fun setEnabled(enabled: Boolean) = factory.setSafeBrowsing(enabled, liveWebView)
 
     /** Called from `Activity.onCreate`, before the content is set. */
     fun attachHost(activity: Activity, lifecycle: Lifecycle) {

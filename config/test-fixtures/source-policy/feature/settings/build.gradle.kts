@@ -1,1 +1,1 @@
-dependencies { implementation(project(":core:data")) }
+dependencies { implementation(project(":core:data")); implementation(project(":engine:webview")) }

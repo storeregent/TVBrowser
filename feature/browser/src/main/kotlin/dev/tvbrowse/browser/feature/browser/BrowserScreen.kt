@@ -1,14 +1,11 @@
 package dev.tvbrowse.browser.feature.browser
 
-import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.tvbrowse.browser.core.ui.EngineSurface
 
@@ -21,15 +18,10 @@ fun BrowserScreen(
     viewModel: BrowserViewModel,
     engineSurface: EngineSurface,
     inputController: InputController,
+    onSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val dispatcherOwner = LocalOnBackPressedDispatcherOwner.current
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(inputController, dispatcherOwner, lifecycleOwner) {
-        dispatcherOwner?.let { inputController.attach(it.onBackPressedDispatcher, lifecycleOwner) }
-        onDispose { inputController.detach() }
-    }
     SideEffect {
         inputController.render(BrowserReducer.backDecision(state))
         engineSurface.setPageFocusable(state.pageError == null && state.pendingSearch == null)
@@ -42,12 +34,17 @@ fun BrowserScreen(
             state.recoveryLimitShown -> RecoveryLimitMessage(
                 onDismiss = { viewModel.onIntent(BrowserIntent.DismissRecoveryLimit) },
             )
-            state.screen == Screen.Home -> HomeContent(state = state, onSubmit = viewModel::onAddressSubmitted)
+            state.screen == Screen.Home -> HomeContent(
+                state = state,
+                onSubmit = viewModel::onAddressSubmitted,
+                onSettings = onSettings,
+            )
             else -> PageContent(
                 state = state,
                 engineSurface = engineSurface,
                 onIntent = viewModel::onIntent,
                 onSubmit = viewModel::onAddressSubmitted,
+                onSettings = onSettings,
             )
         }
         state.pageError?.takeIf { state.pendingSearch == null }?.let { error ->

@@ -3,6 +3,7 @@ package dev.tvbrowse.browser.feature.browser
 import dev.tvbrowse.browser.core.engine.BrowserPreferenceValues
 import dev.tvbrowse.browser.core.engine.BrowserPreferences
 import dev.tvbrowse.browser.core.engine.Distribution
+import dev.tvbrowse.browser.core.engine.SafeBrowsingController
 import dev.tvbrowse.browser.core.engine.SearchEngine
 import dev.tvbrowse.browser.core.engine.WebViewStatus
 import kotlinx.coroutines.Dispatchers
@@ -24,6 +25,7 @@ import java.io.IOException
 class StartupViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val preferences = FakePreferences()
+    private val safeBrowsing = SafeBrowsingController { }
 
     @Before
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -33,7 +35,7 @@ class StartupViewModelTest {
 
     @Test
     fun firstRunKeepsDraftUntilContinueThenOpensHome() = runTest(dispatcher) {
-        val model = StartupViewModel(preferences, WebViewStatus.Supported("143"))
+        val model = StartupViewModel(preferences, WebViewStatus.Supported("143"), safeBrowsing)
         assertEquals(StartupRoute.Loading, model.route.value)
         advanceUntilIdle()
         assertEquals(StartupRoute.Welcome, model.route.value)
@@ -48,21 +50,35 @@ class StartupViewModelTest {
 
     @Test
     fun continueWithoutAnEngineAndRelaunchSkipWelcome() = runTest(dispatcher) {
-        val first = StartupViewModel(preferences, WebViewStatus.Supported("143"))
+        val first = StartupViewModel(preferences, WebViewStatus.Supported("143"), safeBrowsing)
         advanceUntilIdle()
         first.onWelcomeAction(WelcomeAction.Continue)
         advanceUntilIdle()
         assertEquals(StartupRoute.Browser, first.route.value)
         assertEquals(null, preferences.values.value.engine)
-        val relaunched = StartupViewModel(preferences, WebViewStatus.Supported("143"))
+        val relaunched = StartupViewModel(preferences, WebViewStatus.Supported("143"), safeBrowsing)
         advanceUntilIdle()
         assertEquals(StartupRoute.Browser, relaunched.route.value)
     }
 
     @Test
+    fun storedSafeBrowsingIsAppliedBeforeBrowserAndUpdatedAfterwards() = runTest(dispatcher) {
+        preferences.completeFirstRun(null, true)
+        preferences.setSafeBrowsingEnabled(false)
+        val applied = mutableListOf<Boolean>()
+        val model = StartupViewModel(preferences, WebViewStatus.Supported("143"), SafeBrowsingController { applied.add(it) })
+        advanceUntilIdle()
+        assertEquals(listOf(false), applied)
+        assertEquals(StartupRoute.Browser, model.route.value)
+        preferences.setSafeBrowsingEnabled(true)
+        advanceUntilIdle()
+        assertEquals(listOf(false, true), applied)
+    }
+
+    @Test
     fun missingOrOldWebViewTakesPrecedenceOverWelcome() = runTest(dispatcher) {
-        val missing = StartupViewModel(preferences, WebViewStatus.Missing)
-        val old = StartupViewModel(preferences, WebViewStatus.TooOld("120", 120))
+        val missing = StartupViewModel(preferences, WebViewStatus.Missing, safeBrowsing)
+        val old = StartupViewModel(preferences, WebViewStatus.TooOld("120", 120), safeBrowsing)
         assertEquals(StartupRoute.WebViewMissing, missing.route.value)
         assertEquals(StartupRoute.WebViewTooOld, old.route.value)
         advanceUntilIdle()
@@ -75,7 +91,7 @@ class StartupViewModelTest {
         val failing = object : BrowserPreferences by preferences {
             override val values = flow<BrowserPreferenceValues> { throw IOException("disk unavailable") }
         }
-        val model = StartupViewModel(failing, WebViewStatus.Supported("143"))
+        val model = StartupViewModel(failing, WebViewStatus.Supported("143"), safeBrowsing)
         advanceUntilIdle()
         assertEquals(StartupRoute.StorageError, model.route.value)
     }

@@ -29,6 +29,7 @@ include(":core:data")
 include(":core:ui")
 include(":engine:webview")
 include(":feature:browser")
+include(":feature:settings")
 
 // Fail-first probes (ES-6.1). They are NOT part of the normal build. CI includes them with
 // -Ptvbrowse.failFirstProbes=true and expects every probe task to FAIL (see config/ci/fail_first_probes.sh).
