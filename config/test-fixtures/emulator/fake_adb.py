@@ -44,6 +44,8 @@ def _device_gone() -> bool:
 
 
 def _instrument(args: list[str]) -> str:
+    if "P5ProbeTest" in " ".join(args):
+        return "INSTRUMENTATION_STATUS_CODE: 0\nOK (1 test)"
     base = args[args.index("testPageBase") + 1] if "testPageBase" in args else ""
     url = base.replace("10.0.2.2", "127.0.0.1") + "/a.html"
     try:
@@ -114,6 +116,17 @@ def main(args: list[str]) -> int:
         print(os.environ.get("FAKE_ADB_SDK", "36"))
     elif "am instrument" in joined:
         print(_instrument(args[1:] if args[:1] == ["shell"] else args))
+    elif args[:3] == ["shell", "id", "-u"]:
+        print(os.environ.get("FAKE_ADB_ROOT_UID", "0"))
+    elif args[:2] in (["shell", "iptables"], ["shell", "ip6tables"]):
+        if " -S OUTPUT" in joined:
+            print("-A OUTPUT -m owner --uid-owner 10123 -j TVBROWSE_P5")
+        elif " -L TVBROWSE_P5" in joined:
+            count = os.environ.get("FAKE_ADB_UID_PACKETS", "0")
+            print("Chain TVBROWSE_P5 (1 references)\n pkts bytes target prot opt in out source destination")
+            print(f" {count} 0 RETURN all -- * * 0.0.0.0/0 0.0.0.0/0")
+    elif args[:5] == ["shell", "ip", "-o", "addr", "show"]:
+        print("2: eth0    inet 10.0.2.15/24 scope global eth0")
     elif "pm clear dev.tvbrowse.browser" in joined:
         print("Failed" if os.environ.get("FAKE_ADB_CLEAR_FAIL") == "1" else "Success")
     elif "settings put secure show_ime_with_hard_keyboard" in joined:
@@ -154,7 +167,7 @@ def main(args: list[str]) -> int:
         version = os.environ['FAKE_ADB_VERSION_NAME']
         if "dev.tvbrowse.browser.baseline" in joined:
             version = os.environ.get("FAKE_ADB_BASELINE_VERSION_NAME", version.rsplit("+", 1)[0] + "+56e7b7f")
-        print(f"    versionCode={version_code} minSdk=26 targetSdk=36\n    versionName={version}")
+        print(f"    userId=10123\n    versionCode={version_code} minSdk=26 targetSdk=36\n    versionName={version}")
     elif "am start -S -W" in joined:
         baseline = "dev.tvbrowse.browser.baseline/" in joined
         component = "dev.tvbrowse.browser.baseline/dev.tvbrowse.browser.MainActivity" if baseline else APP

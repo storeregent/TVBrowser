@@ -188,7 +188,7 @@ jobs:
   apk-size:
     name: W1.3b release APK size comparison
     if: >-
-      (github.event_name == 'push' && github.ref == 'refs/heads/arena/c5da2d51-tvbrowser') ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/arena/0906f13f-tvbrowser') ||
       (github.event_name == 'pull_request' && github.event.label.name == 'run-emulator') ||
       github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
@@ -317,6 +317,28 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           ls -la /dev/kvm
 
+      - name: Start P5 recording proxy
+        run: |
+          set -euo pipefail
+          mkdir -p emulator-out
+          : > emulator-out/p5-proxy.jsonl
+          nohup env -u RUNNER_TRACKING_ID python3 -u config/ci/p5_proxy.py \
+            --port 8899 --log emulator-out/p5-proxy.jsonl > emulator-out/p5-proxy.log 2>&1 &
+          echo "$!" > emulator-out/p5-proxy.pid
+          python3 - <<'PYCODE'
+          import socket, time
+          deadline = time.monotonic() + 10
+          while True:
+              try:
+                  with socket.create_connection(('127.0.0.1', 8899), timeout=1):
+                      break
+              except OSError:
+                  if time.monotonic() >= deadline:
+                      raise
+                  time.sleep(0.1)
+          PYCODE
+          kill -0 "$(cat emulator-out/p5-proxy.pid)"
+
       - name: Emulator smoke test
         id: smoke
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
@@ -330,16 +352,47 @@ jobs:
           # The action adds no hardware keyboard, but the tv_1080p image still reports one (Lead run 1 of #67);
           # emulator_smoke.sh sets show_ime_with_hard_keyboard=1 so the on-screen keyboard shows (AddressKeyboardTest).
           enable-hw-keyboard: false
-          emulator-options: -no-window -no-snapshot-save -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -no-snapshot-save -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -http-proxy http://127.0.0.1:8899 -tcpdump ${{ github.workspace }}/emulator-out/p5.pcap
           emulator-boot-timeout: 1200
-          script: bash config/ci/emulator_smoke.sh apks emulator-out/api-${{ matrix.api-level }}
+          # The action splits multi-line script input into separate shells; keep all orchestration in one file.
+          script: bash config/ci/emulator_milestone.sh apks emulator-out/api-${{ matrix.api-level }} ${{ matrix.api-level }} emulator-out/p5-proxy.jsonl emulator-out/p5.pcap
+
+      - name: Stop P5 recording proxy
+        if: always()
+        run: |
+          if [ -s emulator-out/p5-proxy.pid ]; then kill "$(cat emulator-out/p5-proxy.pid)" || true; fi
+
+      - name: Assess P5 after the packet capture is closed
+        if: always() && matrix.api-level == 36
+        run: |
+          out="emulator-out/api-${{ matrix.api-level }}"
+          if [ ! -s "$out/p5-exit.txt" ]; then
+            echo 'P5 collection did not finish' >> "$out/p5-summary.txt"
+            exit 3
+          fi
+          collection=$(cat "$out/p5-exit.txt")
+          if [ "$collection" -ne 0 ]; then exit "$collection"; fi
+          set +e
+          python3 -B config/ci/p5_finalize.py --out "$out/p5" --capture emulator-out/p5.pcap \
+            --proxy emulator-out/p5-proxy.jsonl --expected config/ci/p5-expected.json \
+            --probe-port "$(cat "$out/test-page-server.port")" >> "$out/p5-summary.txt" 2>&1
+          result=$?
+          echo "$result" > "$out/p5-exit.txt"
+          exit "$result"
 
       - name: Publish the emulator results
         # SUMMARY.md and every instrumented test result as chunked notices, plus one PASS / FAIL / BLOCKED (infra)
         # outcome; a FAIL lists every FAIL line with its details (Lead review R-2 of #62). No SUMMARY.md
         # (the emulator did not boot or the script never ran) is BLOCKED (infra), not FAIL (TECH_SPEC §7.3).
         if: always()
-        run: config/ci/annotate_emulator_results.sh ${{ matrix.api-level }} emulator-out/api-${{ matrix.api-level }} ${{ steps.smoke.outcome }}
+        run: |
+          out="emulator-out/api-${{ matrix.api-level }}"
+          outcome='${{ steps.smoke.outcome }}'
+          if [ -s "$out/smoke-exit.txt" ]; then
+            if [ "$(cat "$out/smoke-exit.txt")" = 0 ]; then outcome=success; else outcome=failure; fi
+          fi
+          config/ci/annotate_emulator_results.sh ${{ matrix.api-level }} "$out" "$outcome"
+          python3 -B config/ci/annotate_p5_results.py ${{ matrix.api-level }} "$out"
 
       - name: Upload emulator evidence
         if: always()

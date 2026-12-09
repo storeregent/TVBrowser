@@ -39,6 +39,16 @@ def destination(first_line: bytes, headers: bytes) -> tuple[str, int, bool]:
     return parsed.hostname, port, method.upper() == "CONNECT"
 
 
+def origin_request(first_line: bytes, headers: bytes, remainder: bytes) -> bytes:
+    """A proxy-style absolute URI becomes the origin-form path required by ordinary HTTP servers."""
+    method, target, version = first_line.split(b" ", 2)
+    uri = urlsplit(target.decode("iso-8859-1"))
+    if uri.scheme:
+        path = (uri.path or "/") + ("?" + uri.query if uri.query else "")
+        target = path.encode("iso-8859-1")
+    return b" ".join((method, target, version)) + b"\r\n" + headers + b"\r\n\r\n" + remainder
+
+
 class Proxy(socketserver.ThreadingTCPServer):
     allow_reuse_address = True
     daemon_threads = True
@@ -70,13 +80,15 @@ class Handler(socketserver.BaseRequestHandler):
             first, _, headers = head.partition(b"\r\n")
             host, port, is_connect = destination(first, headers)
             self.server.record(host, port, is_connect)
-            with socket.create_connection((host, port), timeout=TIMEOUT) as upstream:
+            # 10.0.2.2 is Android Emulator's special alias for the host, not a host-side route.
+            upstream_host = "127.0.0.1" if host == "10.0.2.2" else host
+            with socket.create_connection((upstream_host, port), timeout=TIMEOUT) as upstream:
                 if is_connect:
                     self.request.sendall(b"HTTP/1.1 200 Connection Established\r\n\r\n")
                     if remainder:
                         upstream.sendall(remainder)
                 else:
-                    upstream.sendall(data)
+                    upstream.sendall(origin_request(first, headers, remainder))
                 self.relay(upstream)
         except (OSError, ValueError):
             try:
@@ -103,7 +115,7 @@ def main() -> None:
     parser.add_argument("--log", type=Path, required=True)
     args = parser.parse_args()
     args.log.parent.mkdir(parents=True, exist_ok=True)
-    with Proxy(("0.0.0.0", args.port), args.log) as proxy:
+    with Proxy(("127.0.0.1", args.port), args.log) as proxy:
         proxy.serve_forever()
 
 

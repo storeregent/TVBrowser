@@ -7,7 +7,7 @@ import threading
 import unittest
 from pathlib import Path
 
-from config.ci.p5_proxy import Proxy, destination
+from config.ci.p5_proxy import Proxy, destination, origin_request
 
 
 class ProxyTest(unittest.TestCase):
@@ -17,6 +17,16 @@ class ProxyTest(unittest.TestCase):
         self.assertEqual(("::1", 8080, True), destination(b"CONNECT [::1]:8080 HTTP/1.1", b""))
         with self.assertRaises(ValueError):
             destination(b"GET / HTTP/1.1", b"")
+
+    def test_plain_http_is_forwarded_in_origin_form(self) -> None:
+        request = origin_request(
+            b"GET http://10.0.2.2:1234/a.html?x=1 HTTP/1.1", b"Host: 10.0.2.2:1234", b"body",
+        )
+        self.assertEqual(b"GET /a.html?x=1 HTTP/1.1\r\nHost: 10.0.2.2:1234\r\n\r\nbody", request)
+        self.assertEqual(
+            b"GET /already HTTP/1.1\r\nHost: example.test\r\n\r\n",
+            origin_request(b"GET /already HTTP/1.1", b"Host: example.test", b""),
+        )
 
     def test_connect_relays_and_logs_without_payload(self) -> None:
         with tempfile.TemporaryDirectory() as directory, socket.socket() as origin:

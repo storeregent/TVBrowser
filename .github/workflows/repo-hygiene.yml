@@ -93,9 +93,9 @@ jobs:
           ruff --version
           ruff check --no-cache tools/repo/
           ruff check --no-cache --config tools/repo/ruff.toml \
-            config/ci/fully_drawn.py config/ci/p5_proxy.py config/ci/p5_pcap.py config/ci/p5_report.py config/ci/p5_uid.py \
-            config/ci/tests/test_fully_drawn.py config/ci/tests/test_p5_proxy.py \
-            config/ci/tests/test_p5_pcap.py config/ci/tests/test_p5_report.py config/ci/tests/test_p5_uid.py
+            config/ci/fully_drawn.py config/ci/annotate_p5_results.py config/ci/p5_proxy.py config/ci/p5_pcap.py config/ci/p5_report.py config/ci/p5_uid.py config/ci/p5_finalize.py \
+            config/ci/tests/test_fully_drawn.py config/ci/tests/test_annotate_p5_results.py config/ci/tests/test_p5_proxy.py \
+            config/ci/tests/test_p5_pcap.py config/ci/tests/test_p5_report.py config/ci/tests/test_p5_uid.py config/ci/tests/test_p5_emulator.py
 
       - name: shellcheck (default severity; tools/repo/ and config/ci/)
         run: |
