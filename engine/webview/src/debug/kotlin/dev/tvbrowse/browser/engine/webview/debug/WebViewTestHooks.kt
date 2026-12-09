@@ -65,6 +65,8 @@ data class PermissionCallbackProbe(val location: LocationCallbackProbe, val medi
  * (M-1). They exist so that no test code outside `:engine:webview` touches `android.webkit` (§3.3 rule 1).
  * Every function runs on the main thread.
  */
+// The debug entry point groups the probes that must never be exposed by production builds.
+@Suppress("TooManyFunctions")
 class WebViewTestHooks @Inject constructor(
     private val owner: WebViewProcessOwner,
     private val factory: WebViewFactory,

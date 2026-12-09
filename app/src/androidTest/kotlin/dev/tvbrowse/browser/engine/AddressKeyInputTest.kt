@@ -65,14 +65,8 @@ class AddressKeyInputTest {
             assertEquals("typed keys in the address field", url, robot.addressText())
             robot.pressKey("ENTER")
 
-            when (status) {
-                is WebViewStatus.Supported -> {
-                    robot.waitForPageText(BrowserRobot.PAGE_A_TEXT)
-                    assertNotNull(robot.liveWebViewId())
-                }
-                is WebViewStatus.TooOld -> error("guard must have returned before input")
-                WebViewStatus.Missing -> throw AssertionError("the CI emulator images ship a WebView")
-            }
+            robot.waitForPageText(BrowserRobot.PAGE_A_TEXT)
+            assertNotNull(robot.liveWebViewId())
         }
     }
 }

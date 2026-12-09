@@ -1,0 +1,42 @@
+"""Proxy records destinations without claiming to know which process made them."""
+
+import json
+import socket
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+
+from config.ci.p5_proxy import Proxy, destination
+
+
+class ProxyTest(unittest.TestCase):
+    def test_destination_parsing(self) -> None:
+        self.assertEqual(("example.test", 443, True), destination(b"CONNECT example.test:443 HTTP/1.1", b""))
+        self.assertEqual(("example.test", 80, False), destination(b"GET http://example.test/a HTTP/1.1", b""))
+        self.assertEqual(("::1", 8080, True), destination(b"CONNECT [::1]:8080 HTTP/1.1", b""))
+        with self.assertRaises(ValueError):
+            destination(b"GET / HTTP/1.1", b"")
+
+    def test_connect_relays_and_logs_without_payload(self) -> None:
+        with tempfile.TemporaryDirectory() as directory, socket.socket() as origin:
+            origin.bind(("127.0.0.1", 0))
+            origin.listen()
+            log = Path(directory) / "proxy.jsonl"
+            with Proxy(("127.0.0.1", 0), log) as proxy:
+                thread = threading.Thread(target=proxy.serve_forever, daemon=True)
+                thread.start()
+                try:
+                    with socket.create_connection(proxy.server_address, timeout=2) as client:
+                        port = origin.getsockname()[1]
+                        client.sendall(f"CONNECT 127.0.0.1:{port} HTTP/1.1\r\nHost: x\r\n\r\n".encode())
+                        self.assertIn(b"200 Connection Established", client.recv(1024))
+                        with origin.accept()[0] as peer:
+                            client.sendall(b"private content")
+                            self.assertEqual(b"private content", peer.recv(1024))
+                    entry = json.loads(log.read_text().strip())
+                    self.assertEqual(("127.0.0.1", port, True), (entry["host"], entry["port"], entry["connect"]))
+                    self.assertNotIn("private content", log.read_text())
+                finally:
+                    proxy.shutdown()
+                    thread.join(timeout=2)

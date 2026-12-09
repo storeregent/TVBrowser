@@ -114,6 +114,10 @@ refusal_shown() { ui_dump | grep -qF "$refusal_text"; }
 # uiautomator writes the attributes in a fixed order: class before focused.
 address_field_focused() { ui_dump | grep -qE 'class="android.widget.EditText"[^>]*focused="true"'; }
 welcome_shown() { ui_dump | grep -qF "$(app_string welcome_title)"; }
+fully_drawn_ready() {
+  adb logcat -d -s ActivityTaskManager:I ActivityManager:I '*:S' >"$draw_log" 2>/dev/null || true
+  python3 -B "$script_dir/fully_drawn.py" "$draw_log" "$draw_component" >"$draw_time" 2>/dev/null
+}
 # A string from feature/browser strings.xml, so the script cannot drift from the app text (FR-53).
 app_string() {
   python3 -B -c 'import sys, xml.etree.ElementTree as ET
@@ -307,8 +311,16 @@ measure_cold_phase() {
       fi
       adb shell am force-stop "$force_stop" >/dev/null 2>&1 || true
       output="$out/cold-start-$phase-$variant-$run.txt"
+      draw_log="$out/cold-start-$phase-$variant-$run-logcat.txt"
+      draw_time="$out/cold-start-$phase-$variant-$run-fully-drawn.txt"
+      draw_component="$component"
+      adb logcat -c || true
       adb shell am start -S -W -n "$component" >"$output" 2>&1 || true
-      t="$(grep -E '^TotalTime:' "$output" | awk '{print $2}' | tr -d '\r' || true)"
+      if wait_for "$wait_ceiling_s" fully_drawn_ready; then
+        t="$(cat "$draw_time")"
+      else
+        t=""
+      fi
       if grep -q '^Status: ok' "$output" && grep -q "^Activity: $expected_pkg/" "$output" \
         && [[ "$t" =~ ^[0-9]+$ ]] && [ "$t" -gt 0 ]; then
         if [ "$variant" = main ]; then main_times+=("$t"); else head_times+=("$t"); fi
@@ -323,7 +335,7 @@ measure_cold_phase() {
   main_median="$(printf '%s\n' "${main_times[@]}" | sort -n | sed -n '3p')"
   head_median="$(printf '%s\n' "${head_times[@]}" | sort -n | sed -n '3p')"
   ratio="$(awk -v head="$head_median" -v main="$main_median" 'BEGIN { printf "%.3f", head / main }')"
-  note "- INFO cold start A/B $phase TotalTime (ms): main ${main_times[*]}; head ${head_times[*]}"
+  note "- INFO cold start A/B $phase FullyDrawn (ms; launch files also contain TotalTime for the first frame): main ${main_times[*]}; head ${head_times[*]}"
   result="main median $main_median ms, head median $head_median ms, ratio $ratio (limit 1.200)"
   if [ "$((head_median * 5))" -le "$((main_median * 6))" ]; then
     pass "cold start A/B $phase: $result"

@@ -68,7 +68,7 @@ No other key and no secret may be committed.
 | Job | When | What |
 |---|---|---|
 | **Fast job** (`build`) | every push | `./gradlew ciFast`, the fail-first probes and the tests of the emulator-job scripts (`config/ci/tests/`). Uploads the four APKs and `SHA256SUMS.txt` as the artifact `tvbrowse-<shortSHA>` |
-| **Emulator job** (`emulator`) | manual run or the `run-emulator` PR label | API 36 and, for a milestone, API 26. The runner clears data and runs the fresh-process Welcome test before the rest of the suite, then separately tests Back / no-engine first run. It measures first-Welcome and later-Home cold launches against isolated Part A `56e7b7f` (each median ≤ 1.20 × baseline), as well as StrictMode, regression and releaseLike checks. P5 network evidence is not yet implemented; do not interpret this runner as a zero-call proof. Results and logs are uploaded as emulator artifacts. |
+| **Emulator job** (`emulator`) | manual run or the `run-emulator` PR label | API 36 and, for a milestone, API 26. The runner clears data and runs the fresh-process Welcome test before the rest of the suite, then separately tests Back / no-engine first run. It measures fully drawn first-Welcome and later-Home cold launches against isolated Part A `56e7b7f` (each median ≤ 1.20 × baseline), retaining first-frame TotalTime too, as well as StrictMode, regression and releaseLike checks. P5 network evidence is not yet implemented; do not interpret this runner as a zero-call proof. Results and logs are uploaded as emulator artifacts. |
 
 Emulator results are emulator evidence only. They never replace a test on a real TV.
 

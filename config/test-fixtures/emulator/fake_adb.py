@@ -103,7 +103,10 @@ def main(args: list[str]) -> int:
     elif args[:1] in (["install"], ["uninstall"]):
         print("Success")
     elif args[:2] == ["logcat", "-d"]:
-        sys.stdout.write(Path(os.environ["FAKE_ADB_LOGCAT"]).read_text())
+        if "-s" in args and (STATE / "last-fully-drawn").exists():
+            sys.stdout.write((STATE / "last-fully-drawn").read_text())
+        else:
+            sys.stdout.write(Path(os.environ["FAKE_ADB_LOGCAT"]).read_text())
     elif "getprop ro.build.version.sdk" in joined:
         print(os.environ.get("FAKE_ADB_SDK", "36"))
     elif "am instrument" in joined:
@@ -157,6 +160,7 @@ def main(args: list[str]) -> int:
         if series:
             values = series.split(",")
             duration = values[(_counter("cold-main" if baseline else "cold-head") - 1) % len(values)]
+        (STATE / "last-fully-drawn").write_text(f"I ActivityTaskManager: Fully drawn {component}: +{duration}ms\n")
         print(f"Status: ok\nLaunchState: COLD\nActivity: {component}\nTotalTime: {duration}\nWaitTime: 820\nComplete")
     elif "dumpsys activity activities" in joined:
         current = resumed.read_text() if resumed.exists() else LAUNCHER
