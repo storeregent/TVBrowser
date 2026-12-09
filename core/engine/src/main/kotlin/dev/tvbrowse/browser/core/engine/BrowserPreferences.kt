@@ -22,6 +22,7 @@ data class BrowserPreferenceValues(
 /** Storage boundary; implementations read and write off the main thread. */
 interface BrowserPreferences {
     val values: Flow<BrowserPreferenceValues>
+
     /** Commit the first-run choices and completion together so a restart cannot observe a half-complete setup. */
     suspend fun completeFirstRun(engine: SearchEngine?, suggestionsEnabled: Boolean)
     suspend fun setSearchEngine(engine: SearchEngine?)

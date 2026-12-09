@@ -11,19 +11,21 @@ sealed interface SearchInput {
 class SearchInputPolicy(private val addressPolicy: UrlPolicy) {
     fun evaluate(input: String): SearchInput {
         val text = input.trim()
-        if (text.isEmpty()) return SearchInput.Refused(RefusalReason.Empty)
-        // Keep the address policy's control-character and length protections on search as well.
-        if (text.length > MAX_LENGTH || text.any(Char::isISOControl)) {
-            return SearchInput.Refused(RefusalReason.Malformed)
+        return when {
+            text.isEmpty() -> SearchInput.Refused(RefusalReason.Empty)
+            // Keep the address policy's control-character and length protections on search as well.
+            text.length > MAX_LENGTH || text.any(Char::isISOControl) -> SearchInput.Refused(RefusalReason.Malformed)
+            text.any(Char::isWhitespace) -> SearchInput.Search(text)
+            else -> classifyAddress(text)
         }
-        if (text.any(Char::isWhitespace)) return SearchInput.Search(text)
-        return when (val result = addressPolicy.evaluate(text)) {
-            is UrlDecision.Allowed -> SearchInput.Address(result.url)
-            is UrlDecision.Refused -> if (result.reason == RefusalReason.NeedsAddress) {
-                SearchInput.Search(text)
-            } else {
-                SearchInput.Refused(result.reason)
-            }
+    }
+
+    private fun classifyAddress(text: String): SearchInput = when (val result = addressPolicy.evaluate(text)) {
+        is UrlDecision.Allowed -> SearchInput.Address(result.url)
+        is UrlDecision.Refused -> if (result.reason == RefusalReason.NeedsAddress) {
+            SearchInput.Search(text)
+        } else {
+            SearchInput.Refused(result.reason)
         }
     }
 
