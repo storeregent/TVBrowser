@@ -101,6 +101,36 @@ class AnnotateEmulatorResultsTest(unittest.TestCase):
             "::error title=emulator API 36 - BLOCKED (infra)::BLOCKED (infra) adb lost at step 4 (cold start x5)", line
         )
 
+    def test_first_run_failure_reports_first_assertion(self) -> None:
+        (self.out / "first-run-instrumentation.txt").write_text(
+            "INSTRUMENTATION_STATUS: class=dev.tvbrowse.browser.engine.WelcomeFirstRunTest\n"
+            "INSTRUMENTATION_STATUS: test=firstRunHasNoWebViewAndDpadCanCompleteWelcome\n"
+            "INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: Timed out waiting for address text "
+            "'http://10.0.2.2:35461/i1-pending'; focused: address_field\n"
+            "  at dev.tvbrowse.browser.engine.WelcomeFirstRunTest.test(WelcomeFirstRunTest.kt:42)\n"
+            "INSTRUMENTATION_STATUS_CODE: -2\nFAILURES!!!\nTests run: 1,  Failures: 1\n",
+        )
+        text = self.error_text(self.annotate("- **FAIL** T-19 fresh-process Welcome\nResult: 1\n", "failure"))
+        self.assertIn("T-19 FAIL WelcomeFirstRunTest.firstRunHasNoWebViewAndDpadCanCompleteWelcome", text)
+        self.assertIn(
+            "java.lang.AssertionError: Timed out waiting for address text "
+            "'http://10.0.2.2:35461/i1-pending'; focused: address_field", text,
+        )
+        self.assertIn("WelcomeFirstRunTest.kt:42", text)
+
+    def test_nogms_failure_reports_first_assertion(self) -> None:
+        (self.out / "nogms-privacy-instrumentation.txt").write_text(
+            "INSTRUMENTATION_STATUS: class=dev.tvbrowse.browser.PrivacyDisclosureTest\n"
+            "INSTRUMENTATION_STATUS: test=welcomeShowsNogmsDisclosureWithoutPlayWording\n"
+            "INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: disclosure missing\n"
+            "  at dev.tvbrowse.browser.PrivacyDisclosureTest.test(PrivacyDisclosureTest.kt:22)\n"
+            "INSTRUMENTATION_STATUS_CODE: -2\nFAILURES!!!\nTests run: 1,  Failures: 1\n",
+        )
+        summary = "- **FAIL** nogms Compose privacy disclosure\nResult: 1 failure(s)\n"
+        text = self.error_text(self.annotate(summary, "failure"))
+        self.assertIn("nogms FAIL PrivacyDisclosureTest.welcomeShowsNogmsDisclosureWithoutPlayWording", text)
+        self.assertIn("java.lang.AssertionError: disclosure missing", text)
+
     def test_a_script_cut_off_without_a_result_is_blocked(self) -> None:
         summary = HEALTHY.replace("Result: 0 failure(s)\n", "")
 

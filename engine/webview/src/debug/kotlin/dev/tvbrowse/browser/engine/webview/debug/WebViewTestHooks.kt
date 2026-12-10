@@ -65,11 +65,14 @@ data class PermissionCallbackProbe(val location: LocationCallbackProbe, val medi
  * (M-1). They exist so that no test code outside `:engine:webview` touches `android.webkit` (§3.3 rule 1).
  * Every function runs on the main thread.
  */
+// The debug entry point groups the probes that must never be exposed by production builds.
+@Suppress("TooManyFunctions")
 class WebViewTestHooks @Inject constructor(
     private val owner: WebViewProcessOwner,
     private val factory: WebViewFactory,
     private val trace: NavigationTrace,
     private val bus: EngineEventBus,
+    private val constructionCounter: WebViewConstructionCounter,
 ) {
     /** A fresh crash-loop window and recovery counter (T-3, T-4). */
     fun resetRecoveryState() = owner.resetRecoveryState()
@@ -79,8 +82,14 @@ class WebViewTestHooks @Inject constructor(
 
     fun navigationTrace(): List<NavigationTraceEvent> = trace.snapshot()
 
+    /** Number of WebViews constructed since this process started (never reset). */
+    fun constructionCount(): Int = constructionCounter.count
+
     /** The identity of the live WebView (T-7: the same instance after a configuration change), or null. */
     fun liveWebViewId(): Int? = owner.liveWebView?.let(System::identityHashCode)
+
+    /** The live view's actual Safe Browsing setting, or null if no WebView exists. */
+    fun liveSafeBrowsingEnabled(): Boolean? = owner.liveWebView?.settings?.safeBrowsingEnabled
 
     /** The live WebView's `canGoBack()`, the value the app's Back uses (TECH_SPEC §3.5), or null without one. */
     fun canGoBack(): Boolean? = owner.liveWebView?.canGoBack()

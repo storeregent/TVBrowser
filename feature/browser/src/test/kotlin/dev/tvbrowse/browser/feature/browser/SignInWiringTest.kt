@@ -31,7 +31,7 @@ class SignInWiringTest {
 
     @Test
     fun typedGoogleAccountShowsDialogWithoutLoading() {
-        val viewModel = BrowserViewModel(TabManager(), engine, UrlPolicy(false))
+        val viewModel = BrowserViewModel(TabManager(), engine, UrlPolicy(false), TestBrowserPreferences())
         viewModel.onAddressSubmitted("accounts.google.com")
         assertTrue(viewModel.state.value.signInDialog)
         assertEquals(Screen.Home, viewModel.state.value.screen)

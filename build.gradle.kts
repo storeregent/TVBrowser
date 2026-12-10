@@ -22,11 +22,14 @@ tasks.register("ciFast") {
         ":app:assembleGmsReleaseLike",
         ":app:assembleNogmsReleaseLike",
         ":app:assembleGmsDebugAndroidTest",
+        ":app:assembleNogmsDebugAndroidTest",
         // JVM unit tests, including the unit tests of the check logic in build-logic
         gradle.includedBuild("build-logic").task(":convention:test"),
         ":core:engine:test",
+        ":core:data:testDebugUnitTest",
         ":core:ui:testDebugUnitTest",
         ":feature:browser:testDebugUnitTest",
+        ":feature:settings:testDebugUnitTest",
         // Static analysis (P-1)
         "detekt",
         "detektFailFirstProof",

@@ -11,9 +11,13 @@ import dev.tvbrowse.browser.core.engine.CrashLoopGuard
 import dev.tvbrowse.browser.core.engine.Distribution
 import dev.tvbrowse.browser.core.engine.LogRedactor
 import dev.tvbrowse.browser.core.engine.Logger
+import dev.tvbrowse.browser.core.engine.SafeBrowsingController
 import dev.tvbrowse.browser.core.engine.SecurityDefaults
 import dev.tvbrowse.browser.core.engine.TabManager
 import dev.tvbrowse.browser.core.engine.UrlPolicy
+import dev.tvbrowse.browser.core.engine.WebViewStatus
+import dev.tvbrowse.browser.core.engine.WebViewVersionPolicy
+import dev.tvbrowse.browser.engine.webview.WebViewProcessOwner
 import dev.tvbrowse.browser.logging.LogcatLogger
 import javax.inject.Singleton
 
@@ -39,6 +43,17 @@ object AppModule {
     @Provides
     fun provideUrlPolicy(defaults: SecurityDefaults): UrlPolicy =
         UrlPolicy(allowChromeTestUrls = defaults.chromeTestUrlsAllowed)
+
+    /** NFR-12: check package metadata before Welcome without creating a WebView. */
+    @Provides
+    fun provideWebViewStatus(owner: WebViewProcessOwner): WebViewStatus =
+        WebViewVersionPolicy.decide(owner.currentWebViewVersion())
+
+    @Provides
+    fun provideSafeBrowsingController(owner: WebViewProcessOwner): SafeBrowsingController = owner
+
+    @Provides
+    fun provideDistribution(): Distribution = Distribution.fromFlavor(BuildConfig.FLAVOR)
 
     /** FR-43 / P-11: the crash-loop window uses elapsedRealtime, never the wall clock. */
     @Provides

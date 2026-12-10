@@ -15,6 +15,14 @@ object BrowserReducer {
     fun initialState(openTabs: Int): UiState = UiState(screen = Screen.Home, openTabs = openTabs)
 
     fun reduce(state: UiState, intent: BrowserIntent): Reduction = when (intent) {
+        is BrowserIntent.Engine -> Reduction(onEngineEvent(state, intent.event))
+        is BrowserIntent.SubmitAddress -> submit(state, intent.decision)
+        is BrowserIntent.OpenSearchPicker -> Reduction(state.copy(pendingSearch = intent.query))
+        BrowserIntent.CancelSearchPicker -> Reduction(state.copy(pendingSearch = null))
+        else -> reduceControls(state, intent)
+    }
+
+    private fun reduceControls(state: UiState, intent: BrowserIntent): Reduction = when (intent) {
         BrowserIntent.Back -> back(state)
         BrowserIntent.NavigateBack -> navigateBack(state)
         BrowserIntent.GoHome -> goHome(state)
@@ -26,14 +34,7 @@ object BrowserReducer {
             state.copy(externalTarget = null),
             state.externalTarget?.let { EngineCommand.OpenExternal(it) },
         )
-        is BrowserIntent.SubmitAddress -> submit(state, intent.decision)
-        BrowserIntent.DismissRecoveryLimit,
-        BrowserIntent.DismissSignIn,
-        BrowserIntent.CancelExternal,
-        BrowserIntent.FocusHud,
-        BrowserIntent.OpenHudMenu,
-        BrowserIntent.HidePassiveHud -> chrome(state, intent)
-        is BrowserIntent.Engine -> Reduction(onEngineEvent(state, intent.event))
+        else -> chrome(state, intent)
     }
 
     private fun chrome(state: UiState, intent: BrowserIntent): Reduction = when (intent) {
@@ -57,7 +58,8 @@ object BrowserReducer {
      * (case 2). On Home the callback is disabled and the system finishes the Activity.
      */
     fun backDecision(state: UiState): BackDecision {
-        val modalVisible = state.recoveryLimitShown || state.signInDialog || state.externalTarget != null
+        val modalVisible = state.recoveryLimitShown || state.signInDialog || state.externalTarget != null ||
+            state.pendingSearch != null
         return if (modalVisible || state.screen == Screen.Page) {
             BackDecision.AppHandles
         } else {
@@ -66,6 +68,7 @@ object BrowserReducer {
     }
 
     private fun back(state: UiState): Reduction = when {
+        state.pendingSearch != null -> Reduction(state.copy(pendingSearch = null))
         state.recoveryLimitShown -> Reduction(state.copy(recoveryLimitShown = false))
         state.signInDialog -> Reduction(state.copy(signInDialog = false))
         state.externalTarget != null -> Reduction(state.copy(externalTarget = null))
@@ -100,6 +103,7 @@ object BrowserReducer {
             loading = false,
             externalTarget = null,
             pageError = null,
+            pendingSearch = null,
         ),
         EngineCommand.StopForHome,
     )

@@ -17,3 +17,6 @@ thread-sleep@app/src/androidTest/kotlin/fixture/SleepInAndroidTest.kt
 intent-extras-in-main@app/src/main/kotlin/fixture/W12Violations.kt
 external-storage-in-main@app/src/main/kotlin/fixture/W12Violations.kt
 feature-ui-literals@feature/browser/src/main/kotlin/fixture/UiLiterals.kt
+feature-depends-on-core-data@feature/settings/build.gradle.kts
+feature-depends-on-engine-webview@feature/settings/build.gradle.kts
+core-data-depends-on-implementation@core/data/build.gradle.kts

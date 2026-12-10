@@ -23,11 +23,13 @@ import dev.tvbrowse.browser.core.ui.theme.TvType
 
 /** The WebView remains mounted; an opaque loading panel prevents stale pixels from being mistaken for a new page. */
 @Composable
+@Suppress("LongParameterList")
 internal fun PageContent(
     state: UiState,
     engineSurface: EngineSurface,
     onIntent: (BrowserIntent) -> Unit,
     onSubmit: (String) -> Unit,
+    onSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier.fillMaxSize().background(TvColors.BgBase)) {
@@ -43,7 +45,7 @@ internal fun PageContent(
         }
         TvSafeArea {
             Column(modifier = Modifier.align(Alignment.TopCenter)) {
-                if (state.hudVisible) Hud(state, onIntent, onSubmit)
+                if (state.hudVisible) Hud(state, onIntent, onSubmit, onSettings)
                 state.message?.let { message ->
                     Spacer(modifier = Modifier.height(TvLayout.Gap))
                     PageLabel(text = stringResource(message.textRes()), tag = BrowserTestTags.MESSAGE)
@@ -51,8 +53,9 @@ internal fun PageContent(
             }
         }
     }
-    LaunchedEffect(state.hudFocused, state.signInDialog, state.externalTarget, state.pageError) {
-        val modalVisible = state.signInDialog || state.externalTarget != null || state.pageError != null
+    LaunchedEffect(state.hudFocused, state.signInDialog, state.externalTarget, state.pageError, state.pendingSearch) {
+        val modalVisible = state.signInDialog || state.externalTarget != null ||
+            state.pageError != null || state.pendingSearch != null
         if (!state.hudFocused && !modalVisible) engineSurface.requestPageFocus()
     }
 }

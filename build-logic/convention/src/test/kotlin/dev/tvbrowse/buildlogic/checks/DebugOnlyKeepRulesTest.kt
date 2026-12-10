@@ -22,6 +22,7 @@ class DebugOnlyKeepRulesTest {
             listOf(
                 "-keep class dev.tvbrowse.browser.debug.** { *; }",
                 "-keep class dev.tvbrowse.browser.core.engine.testing.** { *; }",
+                "-keep class dev.tvbrowse.browser.feature.browser.debug.** { *; }",
                 "-keep class dev.tvbrowse.browser.engine.webview.debug.** { *; }",
             ),
             rules,
@@ -43,6 +44,7 @@ class DebugOnlyKeepRulesTest {
         assertEquals(
             listOf(
                 "-keep class dev.tvbrowse.browser.core.engine.testing.** { *; }",
+                "-keep class dev.tvbrowse.browser.feature.browser.debug.** { *; }",
                 "-keep class dev.tvbrowse.browser.engine.webview.debug.** { *; }",
             ),
             DebugOnlyKeepRules.missingIn(configuration, DEBUG_ONLY_PREFIXES),

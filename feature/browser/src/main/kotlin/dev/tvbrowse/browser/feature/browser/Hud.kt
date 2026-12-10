@@ -56,7 +56,12 @@ import dev.tvbrowse.browser.core.ui.R as UiR
 
 /** Passive until explicitly focused; opening the menu moves focus to Home. */
 @Composable
-internal fun Hud(state: UiState, onIntent: (BrowserIntent) -> Unit, onSubmit: (String) -> Unit) {
+internal fun Hud(
+    state: UiState,
+    onIntent: (BrowserIntent) -> Unit,
+    onSubmit: (String) -> Unit,
+    onSettings: () -> Unit,
+) {
     val backFocus = remember { FocusRequester() }
     val homeFocus = remember { FocusRequester() }
     Column(
@@ -91,6 +96,9 @@ internal fun Hud(state: UiState, onIntent: (BrowserIntent) -> Unit, onSubmit: (S
                 onClick = { onIntent(BrowserIntent.GoHome) },
                 modifier = Modifier.focusRequester(homeFocus).testTag(BrowserTestTags.HUD_HOME),
             ) { Text(stringResource(R.string.hud_home), color = TvColors.TextPrimary, style = TvType.Body) }
+            TvAction(onSettings, Modifier.testTag("hud_settings")) {
+                Text(stringResource(R.string.hud_settings), color = TvColors.TextPrimary, style = TvType.Body)
+            }
         }
     }
     LaunchedEffect(state.hudFocused, state.hudMenuOpen) {

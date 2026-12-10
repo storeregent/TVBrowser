@@ -17,6 +17,7 @@ internal fun UserMessage.textRes(): Int = when (this) {
     UserMessage.LocationUnsupported -> R.string.message_location_unsupported
     UserMessage.MediaPermissionUnsupported -> R.string.message_media_permission_unsupported
     UserMessage.SslError -> R.string.message_ssl_error
+    UserMessage.PreferenceStorageError -> R.string.welcome_storage_error
     UserMessage.WebViewMissing -> R.string.message_webview_missing
     UserMessage.WebViewTooOld -> R.string.message_webview_too_old
 }

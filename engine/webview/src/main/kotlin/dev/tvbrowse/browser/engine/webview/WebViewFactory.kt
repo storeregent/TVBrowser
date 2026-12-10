@@ -14,7 +14,9 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.tvbrowse.browser.core.engine.LogLevel
 import dev.tvbrowse.browser.core.engine.Logger
 import dev.tvbrowse.browser.core.engine.MixedContentMode
+import dev.tvbrowse.browser.core.engine.SafeBrowsingPolicy
 import dev.tvbrowse.browser.core.engine.SecurityDefaults
+import java.util.Optional
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -29,7 +31,23 @@ class WebViewFactory @Inject constructor(
     private val defaults: SecurityDefaults,
     private val logger: Logger,
     private val bus: EngineEventBus,
+    observer: Optional<WebViewConstructionObserver>,
 ) {
+    private val constructionObserver = observer.orElse(null)
+    private var safeBrowsingEnabled = defaults.safeBrowsingEnabled
+
+    /** Cache the effective value for new views and update an existing one. Main thread only. */
+    fun setSafeBrowsing(enabled: Boolean, live: WebView?) {
+        safeBrowsingEnabled = SafeBrowsingPolicy.effective(defaults.safeBrowsingEnabled, enabled)
+        live?.let { applySafeBrowsing(it) }
+    }
+
+    private fun applySafeBrowsing(view: WebView) {
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.SAFE_BROWSING_ENABLE)) {
+            WebSettingsCompat.setSafeBrowsingEnabled(view.settings, safeBrowsingEnabled)
+        }
+    }
+
     /**
      * The version name of the current WebView package, or null when none is installed or enabled (NFR-12).
      * Any thread (`WebViewCompat.getCurrentWebViewPackage` is `@AnyThread`).
@@ -47,7 +65,10 @@ class WebViewFactory @Inject constructor(
             logger.log(LogLevel.Error, TAG, "WebView package missing", error = missingPackage)
             null
         }
-        view?.let { apply(it, client, isLive) }
+        view?.let {
+            constructionObserver?.onConstructed()
+            apply(it, client, isLive)
+        }
         return view
     }
 
@@ -68,9 +89,7 @@ class WebViewFactory @Inject constructor(
             setSupportMultipleWindows(defaults.supportMultipleWindows)
             mediaPlaybackRequiresUserGesture = defaults.mediaPlaybackRequiresUserGesture
         }
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.SAFE_BROWSING_ENABLE)) {
-            WebSettingsCompat.setSafeBrowsingEnabled(view.settings, defaults.safeBrowsingEnabled)
-        }
+        applySafeBrowsing(view)
         CookieManager.getInstance().setAcceptThirdPartyCookies(view, defaults.acceptThirdPartyCookies)
         view.webViewClient = client
         view.webChromeClient = EngineWebChromeClient(bus) { isLive(view) }

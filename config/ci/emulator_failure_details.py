@@ -167,6 +167,16 @@ def details(out: Path) -> list[str]:
     lines += [f"{r.outcome} {r.name}: {first_cause(r.stack)}" for r in failed]
     if instrumentation and ("FAILURES!!!" in instrumentation or "OK (" not in instrumentation):
         lines += [f"instrumentation: {line}" for line in run_end(instrumentation)]
+    first_run = _read(out / "first-run-instrumentation.txt")
+    first_run_failed = [r for r in parse_instrumentation(first_run) if r.outcome in ("FAIL", "ERROR")]
+    lines += [f"T-19 {r.outcome} {r.name}: {first_cause(r.stack)}" for r in first_run_failed]
+    if first_run and ("FAILURES!!!" in first_run or "OK (" not in first_run):
+        lines += [f"T-19 instrumentation: {line}" for line in run_end(first_run)]
+    nogms = _read(out / "nogms-privacy-instrumentation.txt")
+    nogms_failed = [r for r in parse_instrumentation(nogms) if r.outcome in ("FAIL", "ERROR")]
+    lines += [f"nogms {r.outcome} {r.name}: {first_cause(r.stack)}" for r in nogms_failed]
+    if nogms and ("FAILURES!!!" in nogms or "OK (" not in nogms):
+        lines += [f"nogms instrumentation: {line}" for line in run_end(nogms)]
     fatal = parse_fatal_exceptions(_read(out / "logcat.txt"))
     lines += [describe_fatal(block) for block in fatal[:MAX_FATAL_BLOCKS]]
     if len(fatal) > MAX_FATAL_BLOCKS:

@@ -40,6 +40,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.tv.material3.Text
+import dev.tvbrowse.browser.core.ui.TvAction
 import dev.tvbrowse.browser.core.ui.TvSafeArea
 import dev.tvbrowse.browser.core.ui.theme.TvColors
 import dev.tvbrowse.browser.core.ui.theme.TvLayout
@@ -52,7 +53,12 @@ import dev.tvbrowse.browser.core.ui.R as UiR
 
 /** Home: the wordmark, local clock, and initially focused address field (W1.3 A.1). */
 @Composable
-internal fun HomeContent(state: UiState, onSubmit: (String) -> Unit, modifier: Modifier = Modifier) {
+internal fun HomeContent(
+    state: UiState,
+    onSubmit: (String) -> Unit,
+    onSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     // NFR-03: Home is the first frame the user can use.
     ReportDrawn()
     Box(modifier = modifier.fillMaxSize().background(TvColors.BgBase)) {
@@ -68,8 +74,11 @@ internal fun HomeContent(state: UiState, onSubmit: (String) -> Unit, modifier: M
                 )
                 HomeClock()
             }
+            TvAction(onSettings, Modifier.align(Alignment.BottomCenter).testTag("home_settings")) {
+                Text(stringResource(R.string.hud_settings), color = TvColors.TextPrimary, style = TvType.Body)
+            }
             Column(modifier = Modifier.align(Alignment.Center).widthIn(max = TvLayout.ColumnMaxWidth)) {
-                AddressField(onSubmit = onSubmit, dialogOpen = state.signInDialog)
+                AddressField(onSubmit = onSubmit, dialogOpen = state.signInDialog || state.pendingSearch != null)
                 state.message?.let { message ->
                     Spacer(modifier = Modifier.height(TvLayout.Gap))
                     Text(

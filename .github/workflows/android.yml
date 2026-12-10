@@ -137,6 +137,7 @@ jobs:
           done > dist/SIGNING_CERTS.txt
           mkdir -p dist-androidtest
           cp app/build/outputs/apk/androidTest/gms/debug/app-gms-debug-androidTest.apk dist-androidtest/
+          cp app/build/outputs/apk/androidTest/nogms/debug/app-nogms-debug-androidTest.apk dist-androidtest/
 
       - name: Upload APKs (founder artifact)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -185,9 +186,9 @@ jobs:
 
   # W1.3a size evidence and the W1.2 A/B cold-start baseline for the same-emulator job.
   apk-size:
-    name: W1.3a release APK size comparison
+    name: W1.3b release APK size comparison
     if: >-
-      (github.event_name == 'push' && github.ref == 'refs/heads/arena/c5da2d51-tvbrowser') ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/arena/0906f13f-tvbrowser') ||
       (github.event_name == 'pull_request' && github.event.label.name == 'run-emulator') ||
       github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
@@ -199,10 +200,10 @@ jobs:
           ref: ${{ env.TVBROWSE_GIT_SHA }}
           path: head-source
           persist-credentials: false
-      - name: Checkout main baseline 75235e3
+      - name: Checkout main baseline 56e7b7f
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: 75235e31e228bca9d717dc78fae99693a6766e56
+          ref: 56e7b7f42944e4d7df4be389d7342fdec3cfec0b
           path: baseline-source
           persist-credentials: false
       - name: Validate Gradle wrappers
@@ -220,7 +221,7 @@ jobs:
       - name: Build unsigned release APK at main baseline
         working-directory: baseline-source
         env:
-          TVBROWSE_GIT_SHA: 75235e31e228bca9d717dc78fae99693a6766e56
+          TVBROWSE_GIT_SHA: 56e7b7f42944e4d7df4be389d7342fdec3cfec0b
         run: |
           set -o pipefail
           if ./gradlew --console=plain :app:assembleGmsRelease 2>&1 | tee ../baseline-release.log; then
@@ -234,7 +235,7 @@ jobs:
       - name: Build isolated baseline releaseLike for cold start
         working-directory: baseline-source
         env:
-          TVBROWSE_GIT_SHA: 75235e31e228bca9d717dc78fae99693a6766e56
+          TVBROWSE_GIT_SHA: 56e7b7f42944e4d7df4be389d7342fdec3cfec0b
         run: |
           python3 ../head-source/config/ci/prepare_baseline.py .
           set -o pipefail
@@ -245,8 +246,8 @@ jobs:
             exit 1
           fi
           mkdir -p ../dist-baseline
-          cp app/build/outputs/apk/gms/releaseLike/app-gms-releaseLike.apk ../dist-baseline/tvbrowse-main-75235e3-baseline.apk
-          baseline=../dist-baseline/tvbrowse-main-75235e3-baseline.apk
+          cp app/build/outputs/apk/gms/releaseLike/app-gms-releaseLike.apk ../dist-baseline/tvbrowse-main-56e7b7f-baseline.apk
+          baseline=../dist-baseline/tvbrowse-main-56e7b7f-baseline.apk
           aapt="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -n 1)"
           "$aapt" dump badging "$baseline" | grep -F "package: name='dev.tvbrowse.browser.baseline'"
           "$aapt" dump xmltree "$baseline" AndroidManifest.xml | grep -F 'dev.tvbrowse.browser.MainActivity'
@@ -254,8 +255,8 @@ jobs:
       - name: Upload isolated baseline APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: tvbrowse-main-75235e3-baseline
-          path: dist-baseline/tvbrowse-main-75235e3-baseline.apk
+          name: tvbrowse-main-56e7b7f-baseline
+          path: dist-baseline/tvbrowse-main-56e7b7f-baseline.apk
           if-no-files-found: error
           retention-days: 7
       - name: Build unsigned release APK at PR head
@@ -270,8 +271,8 @@ jobs:
           old=$(stat -c %s "$baseline")
           new=$(stat -c %s "$head")
           delta=$((new - old))
-          echo "::notice title=W1.3a gmsRelease APK size::main 75235e3: ${old} bytes; head ${TVBROWSE_GIT_SHA::7}: ${new} bytes; delta: ${delta} bytes (unsigned APKs)"
-          echo "gmsRelease unsigned: main 75235e3 ${old} bytes, head ${TVBROWSE_GIT_SHA::7} ${new} bytes, delta ${delta} bytes." >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=W1.3b gmsRelease APK size::main 56e7b7f: ${old} bytes; head ${TVBROWSE_GIT_SHA::7}: ${new} bytes; delta: ${delta} bytes (unsigned APKs)"
+          echo "gmsRelease unsigned: main 56e7b7f ${old} bytes, head ${TVBROWSE_GIT_SHA::7} ${new} bytes, delta ${delta} bytes." >> "$GITHUB_STEP_SUMMARY"
 
   emulator:
     name: Emulator smoke (API ${{ matrix.api-level }})
@@ -306,7 +307,7 @@ jobs:
       - name: Download isolated W1.2 cold-start baseline
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: tvbrowse-main-75235e3-baseline
+          name: tvbrowse-main-56e7b7f-baseline
           path: apks/baseline/
 
       - name: Enable KVM
@@ -315,6 +316,28 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           ls -la /dev/kvm
+
+      - name: Start P5 recording proxy
+        run: |
+          set -euo pipefail
+          mkdir -p emulator-out
+          : > emulator-out/p5-proxy.jsonl
+          nohup env -u RUNNER_TRACKING_ID python3 -u config/ci/p5_proxy.py \
+            --port 8899 --log emulator-out/p5-proxy.jsonl > emulator-out/p5-proxy.log 2>&1 &
+          echo "$!" > emulator-out/p5-proxy.pid
+          python3 - <<'PYCODE'
+          import socket, time
+          deadline = time.monotonic() + 10
+          while True:
+              try:
+                  with socket.create_connection(('127.0.0.1', 8899), timeout=1):
+                      break
+              except OSError:
+                  if time.monotonic() >= deadline:
+                      raise
+                  time.sleep(0.1)
+          PYCODE
+          kill -0 "$(cat emulator-out/p5-proxy.pid)"
 
       - name: Emulator smoke test
         id: smoke
@@ -329,16 +352,56 @@ jobs:
           # The action adds no hardware keyboard, but the tv_1080p image still reports one (Lead run 1 of #67);
           # emulator_smoke.sh sets show_ime_with_hard_keyboard=1 so the on-screen keyboard shows (AddressKeyboardTest).
           enable-hw-keyboard: false
-          emulator-options: -no-window -no-snapshot-save -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -no-snapshot-save -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -http-proxy http://127.0.0.1:8899 -tcpdump ${{ github.workspace }}/emulator-out/p5.pcap
           emulator-boot-timeout: 1200
-          script: bash config/ci/emulator_smoke.sh apks emulator-out/api-${{ matrix.api-level }}
+          # The action splits multi-line script input into separate shells; keep all orchestration in one file.
+          script: bash config/ci/emulator_milestone.sh apks emulator-out/api-${{ matrix.api-level }} ${{ matrix.api-level }} emulator-out/p5-proxy.jsonl emulator-out/p5.pcap
+
+      - name: Stop P5 recording proxy
+        if: always()
+        run: |
+          if [ -s emulator-out/p5-proxy.pid ] && kill -0 "$(cat emulator-out/p5-proxy.pid)" 2>/dev/null; then
+            echo alive > emulator-out/p5-proxy-state.txt
+            kill "$(cat emulator-out/p5-proxy.pid)" || true
+          else
+            echo dead > emulator-out/p5-proxy-state.txt
+          fi
+
+      - name: Assess P5 after the packet capture is closed
+        if: always() && matrix.api-level == 36
+        run: |
+          out="emulator-out/api-${{ matrix.api-level }}"
+          if [ ! -s "$out/p5-exit.txt" ]; then
+            echo 'P5 collection did not finish' >> "$out/p5-summary.txt"
+            exit 3
+          fi
+          if [ "$(cat emulator-out/p5-proxy-state.txt 2>/dev/null || true)" != alive ]; then
+            echo 'BLOCKED (infra) P5 recording proxy did not stay alive' >> "$out/p5-summary.txt"
+            echo 3 > "$out/p5-exit.txt"
+            exit 3
+          fi
+          collection=$(cat "$out/p5-exit.txt")
+          if [ "$collection" -ne 0 ]; then exit "$collection"; fi
+          set +e
+          python3 -B config/ci/p5_finalize.py --out "$out/p5" --capture emulator-out/p5.pcap \
+            --proxy emulator-out/p5-proxy.jsonl --expected config/ci/p5-expected.json >> "$out/p5-summary.txt" 2>&1
+          result=$?
+          echo "$result" > "$out/p5-exit.txt"
+          exit "$result"
 
       - name: Publish the emulator results
         # SUMMARY.md and every instrumented test result as chunked notices, plus one PASS / FAIL / BLOCKED (infra)
         # outcome; a FAIL lists every FAIL line with its details (Lead review R-2 of #62). No SUMMARY.md
         # (the emulator did not boot or the script never ran) is BLOCKED (infra), not FAIL (TECH_SPEC §7.3).
         if: always()
-        run: config/ci/annotate_emulator_results.sh ${{ matrix.api-level }} emulator-out/api-${{ matrix.api-level }} ${{ steps.smoke.outcome }}
+        run: |
+          out="emulator-out/api-${{ matrix.api-level }}"
+          outcome='${{ steps.smoke.outcome }}'
+          if [ -s "$out/smoke-exit.txt" ]; then
+            if [ "$(cat "$out/smoke-exit.txt")" = 0 ]; then outcome=success; else outcome=failure; fi
+          fi
+          config/ci/annotate_emulator_results.sh ${{ matrix.api-level }} "$out" "$outcome"
+          python3 -B config/ci/annotate_p5_results.py ${{ matrix.api-level }} "$out"
 
       - name: Upload emulator evidence
         if: always()
