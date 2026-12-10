@@ -35,6 +35,8 @@ import dev.tvbrowse.browser.core.ui.theme.TvLayout
 import dev.tvbrowse.browser.core.ui.theme.TvType
 import dev.tvbrowse.browser.core.ui.tvFocus
 
+private const val LARGE_FONT_SCALE = 1.3f
+
 /** The unselected picker and privacy disclosure are visible before the first WebView exists. */
 @Composable
 fun WelcomeScreen(state: WelcomeState, saveFailed: Boolean, onAction: (WelcomeAction) -> Unit) {
@@ -42,7 +44,7 @@ fun WelcomeScreen(state: WelcomeState, saveFailed: Boolean, onAction: (WelcomeAc
     val firstChoice = remember { FocusRequester() }
     Box(Modifier.fillMaxSize().background(TvColors.BgBase).testTag("welcome")) {
         TvSafeArea {
-            val fallback = LocalDensity.current.fontScale > 1.3f
+            val fallback = LocalDensity.current.fontScale > LARGE_FONT_SCALE
             Row(
                 modifier = Modifier.fillMaxSize().then(
                     if (fallback) Modifier.verticalScroll(rememberScrollState()) else Modifier,

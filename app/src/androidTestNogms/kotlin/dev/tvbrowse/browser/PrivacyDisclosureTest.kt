@@ -22,14 +22,19 @@ class PrivacyDisclosureTest {
     fun welcomeShowsNogmsDisclosureWithoutPlayWording() {
         assumeTrue(
             "API 26 TV image has an unsupported WebView; Welcome is behind the version guard",
-            Build.VERSION.SDK_INT >= 36,
+            Build.VERSION.SDK_INT >= FIRST_SUPPORTED_TEST_API,
         )
         ActivityScenario.launch(MainActivity::class.java).use {
-            compose.waitUntil(30_000) {
+            compose.waitUntil(OBSERVATION_TIMEOUT_MS) {
                 compose.onAllNodesWithText("TVBrowse does not send crash reports.").fetchSemanticsNodes().isNotEmpty()
             }
             compose.onNodeWithText("TVBrowse does not send crash reports.").assertIsDisplayed()
             compose.onNodeWithText("Play", substring = true, ignoreCase = true).assertDoesNotExist()
         }
+    }
+
+    private companion object {
+        const val FIRST_SUPPORTED_TEST_API = 36
+        const val OBSERVATION_TIMEOUT_MS = 30_000L
     }
 }
