@@ -129,6 +129,8 @@ def main(args: list[str]) -> int:
         print(os.environ.get("FAKE_ADB_SDK", "36"))
     elif "am instrument" in joined:
         print(_instrument(args[1:] if args[:1] == ["shell"] else args))
+    elif args[:3] == ["shell", "nc", "-w"]:
+        print("HTTP/1.1 200 OK\r\n\r\n")
     elif args[:4] == ["shell", "dumpsys", "netstats", "--poll"]:
         print("Forced poll")
     elif args[:4] == ["shell", "dumpsys", "netstats", "--full"]:

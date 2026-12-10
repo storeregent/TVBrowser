@@ -10,6 +10,15 @@ if [ ! -f "$proxy" ] || [ ! -s "$capture" ]; then
   echo 'BLOCKED (infra) P5 proxy log or emulator packet capture is missing'
   exit 3
 fi
+# Exercise the guest network stack before either measured interval. A failure is recorded here,
+# but finalization independently checks both sensors after the pcap has been flushed.
+if printf 'GET /p5-control HTTP/1.1\r\nHost: 203.0.113.10\r\nConnection: close\r\n\r\n' \
+  | timeout 20 adb shell nc -w 5 203.0.113.10 80 >"$out/control-response.txt" 2>&1 \
+  && grep -q 'HTTP/1.[01] 200' "$out/control-response.txt"; then
+  echo 'P5 control device HTTP response: 200'
+else
+  echo 'P5 control device HTTP response: unavailable (sensor checks follow)'
+fi
 failed=0
 for flavor in nogms gms; do
   if [ "$flavor" = gms ]; then apk="$gms"; test_apk="$gms_test"; else apk="$nogms"; test_apk="$nogms_test"; fi

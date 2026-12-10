@@ -18,6 +18,8 @@ from urllib.parse import urlsplit
 
 MAX_HEADER = 64 * 1024
 TIMEOUT = 15
+CONTROL_HOST = "203.0.113.10"
+CONTROL_PATH = "/p5-control"
 
 
 def destination(first_line: bytes, headers: bytes) -> tuple[str, int, bool]:
@@ -58,8 +60,8 @@ class Proxy(socketserver.ThreadingTCPServer):
         self.lock = threading.Lock()
         super().__init__(address, Handler)
 
-    def record(self, host: str, port: int, connect: bool) -> None:
-        entry = {"time": time.time(), "host": host, "port": port, "connect": connect}
+    def record(self, host: str, port: int, connect: bool, control: bool = False) -> None:
+        entry = {"time": time.time(), "host": host, "port": port, "connect": connect, "control": control}
         with self.lock, self.log.open("a", encoding="utf-8") as stream:
             stream.write(json.dumps(entry, sort_keys=True) + "\n")
 
@@ -80,6 +82,29 @@ class Handler(socketserver.BaseRequestHandler):
             first, _, headers = head.partition(b"\r\n")
             host, port, is_connect = destination(first, headers)
             self.server.record(host, port, is_connect)
+            if host == CONTROL_HOST and port == 80:
+                # The emulator may use CONNECT even for plain HTTP. Terminate that tunnel here;
+                # neither form ever opens an upstream socket for this reserved address.
+                if is_connect:
+                    self.request.sendall(b"HTTP/1.1 200 Connection Established\r\n\r\n")
+                    data = remainder
+                    while b"\r\n\r\n" not in data and len(data) < MAX_HEADER:
+                        chunk = self.request.recv(4096)
+                        if not chunk:
+                            return
+                        data += chunk
+                    if b"\r\n\r\n" not in data:
+                        raise ValueError("control header too large or incomplete")
+                    first = data.split(b"\r\n", 1)[0]
+                method, target, _ = first.decode("iso-8859-1").split(" ", 2)
+                uri = urlsplit(target)
+                if method != "GET" or uri.path != CONTROL_PATH or uri.query or uri.fragment:
+                    raise ValueError("invalid control request")
+                if uri.hostname and (uri.hostname != CONTROL_HOST or (uri.port or 80) != 80):
+                    raise ValueError("invalid control destination")
+                self.server.record(host, port, is_connect, control=True)
+                self.request.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                return
             # 10.0.2.2 is Android Emulator's special alias for the host, not a host-side route.
             upstream_host = "127.0.0.1" if host == "10.0.2.2" else host
             with socket.create_connection((upstream_host, port), timeout=TIMEOUT) as upstream:

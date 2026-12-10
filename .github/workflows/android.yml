@@ -384,8 +384,7 @@ jobs:
           if [ "$collection" -ne 0 ]; then exit "$collection"; fi
           set +e
           python3 -B config/ci/p5_finalize.py --out "$out/p5" --capture emulator-out/p5.pcap \
-            --proxy emulator-out/p5-proxy.jsonl --expected config/ci/p5-expected.json \
-            --probe-port "$(cat "$out/test-page-server.port")" >> "$out/p5-summary.txt" 2>&1
+            --proxy emulator-out/p5-proxy.jsonl --expected config/ci/p5-expected.json >> "$out/p5-summary.txt" 2>&1
           result=$?
           echo "$result" > "$out/p5-exit.txt"
           exit "$result"

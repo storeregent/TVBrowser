@@ -42,13 +42,13 @@ class P5EmulatorTest(unittest.TestCase):
         )
         clock.chmod(0o755)
         self.proxy = self.root / "proxy.jsonl"
-        self.proxy.write_text('{"time": 99, "host": "10.0.2.2", "port": 7777}\n')
+        self.proxy.write_text('{"time": 99, "host": "203.0.113.10", "port": 80, "control": true}\n')
         self.capture = self.root / "capture.pcap"
         header = b"\xd4\xc3\xb2\xa1" + struct.pack("<HHIIII", 2, 4, 0, 0, 65535, 1)
         ethernet = b"\0" * 12 + b"\x08\x00"
         ip = (bytes.fromhex("450000180000000040060000") + ipaddress.ip_address("10.0.2.15").packed
-              + ipaddress.ip_address("10.0.2.2").packed)
-        frame = ethernet + ip + struct.pack("!HH", 1234, 7777)
+              + ipaddress.ip_address("203.0.113.10").packed)
+        frame = ethernet + ip + struct.pack("!HH", 1234, 80)
         self.control = header + struct.pack("<IIII", 99, 0, len(frame), len(frame)) + frame
         self.capture.write_bytes(self.control)
         self.expected = self.root / "expected.json"
@@ -72,7 +72,7 @@ class P5EmulatorTest(unittest.TestCase):
         final = subprocess.run(
             [sys.executable, str(ROOT / "config/ci/p5_finalize.py"), "--out", str(self.root / "out"),
              "--capture", str(self.capture), "--proxy", str(self.proxy), "--expected", str(self.expected),
-             "--probe-port", "7777"],
+             ],
             env=environment, text=True, capture_output=True, timeout=30, check=False,
         )
         return subprocess.CompletedProcess(
@@ -121,6 +121,8 @@ class P5EmulatorTest(unittest.TestCase):
         self.assertIn('P5 gms welcome:', result.stdout)
         self.assertIn('P5 nogms home:', result.stdout)
         calls = (self.state / "calls.txt").read_text()
+        self.assertIn("shell nc -w 5 203.0.113.10 80", calls)
+        self.assertLess(calls.index("shell nc -w 5 203.0.113.10 80"), calls.index("P5ProbeTest"))
         self.assertEqual(2, calls.count("P5ProbeTest"))
         self.assertEqual(2, calls.count("shell dumpsys netstats --poll"))
         self.assertNotIn("adb root", calls)
@@ -161,15 +163,35 @@ class P5EmulatorTest(unittest.TestCase):
         self.proxy.write_text("")
         result = self.run_p5()
         self.assertEqual(3, result.returncode, result.stdout + result.stderr)
-        self.assertIn("not observed by both proxy and packet capture", result.stdout)
+        self.assertIn("proxy saw control: no", result.stdout)
+        self.assertIn("pcap saw control: yes", result.stdout)
+        self.assertIn("failed sensor(s): proxy", result.stdout)
+
+    def test_pcap_control_absent_and_both_absent_are_reported_independently(self) -> None:
+        self.capture.write_bytes(self.control[:24])
+        result = self.run_p5()
+        self.assertEqual(3, result.returncode, result.stdout + result.stderr)
+        self.assertIn("proxy saw control: yes", result.stdout)
+        self.assertIn("pcap saw control: no", result.stdout)
+        self.assertIn("failed sensor(s): pcap", result.stdout)
+        self.proxy.write_text("")
+        result = self.run_p5()
+        self.assertEqual(3, result.returncode, result.stdout + result.stderr)
+        self.assertIn("failed sensor(s): proxy, pcap", result.stdout)
 
     def test_reviewed_destinations_do_not_cross_flavors(self) -> None:
         self.capture.write_bytes(self.control + pcap()[24:])
         self.expected.write_text('{"gms": ["ip:8.8.8.8:17:53"], "nogms": []}')
         result = self.run_p5()
         self.assertEqual(1, result.returncode, result.stdout + result.stderr)
-        self.assertIn('P5 gms welcome: {"observed": ["ip:8.8.8.8:17:53"], "status": "PASS"', result.stdout)
-        self.assertIn('P5 nogms welcome: {"observed": ["ip:8.8.8.8:17:53"], "status": "FAIL"', result.stdout)
+        self.assertIn(
+            'P5 gms welcome: {"observed": ["ip:8.8.8.8:17:53"], '
+            '"reviewed_webview_os": ["ip:8.8.8.8:17:53"], "status": "PASS"', result.stdout,
+        )
+        self.assertIn(
+            'P5 nogms welcome: {"observed": ["ip:8.8.8.8:17:53"], '
+            '"reviewed_webview_os": [], "status": "FAIL"', result.stdout,
+        )
 
     def test_nonzero_welcome_uid_bytes_fail(self) -> None:
         result = self.run_p5(FAKE_ADB_UID_BYTES="1")

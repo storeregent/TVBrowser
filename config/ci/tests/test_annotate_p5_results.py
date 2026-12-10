@@ -31,6 +31,16 @@ class P5AnnotationsTest(unittest.TestCase):
             self.assertIn('"uid": 10123', published)
             self.assertIn("FAIL", published)
 
+    def test_long_summary_is_published_in_full_without_truncation(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory)
+            (out / "p5-exit.txt").write_text("1")
+            (out / "p5-summary.txt").write_text("A" * 30000 + "LAST-ENDPOINT\n")
+            published = "\n".join(annotations("36", out))
+            self.assertIn("part 11", published)
+            self.assertIn("LAST-ENDPOINT", published)
+            self.assertIn("FAIL", published)
+
     def test_all_phases_and_zero_welcome_bytes_are_required(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             out = Path(directory)

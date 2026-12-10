@@ -38,7 +38,7 @@ def annotations(api: str, out: Path) -> list[str]:
             if causes:
                 summary += f"\n{flavor} instrumented failure: " + " | ".join(causes[:4]) + "\n"
     parts = chunks(summary)
-    lines = [f"::notice title=P5 API {api} (part {n})::{escape(part)}" for n, part in enumerate(parts[:9], 1)]
+    lines = [f"::notice title=P5 API {api} (part {n})::{escape(part)}" for n, part in enumerate(parts, 1)]
     results = {}
     try:
         for line in summary.splitlines():
@@ -48,7 +48,7 @@ def annotations(api: str, out: Path) -> list[str]:
                     raise ValueError("duplicate flavor result")
                 results[label] = json.loads(payload)
         expected = {f"P5 {flavor} {phase}" for flavor in ("gms", "nogms") for phase in ("welcome", "home")}
-        passed = len(parts) <= 9 and set(results) == expected and all(
+        passed = set(results) == expected and all(
             value.get("status") == "PASS" and not value.get("unclassified")
             and (not label.endswith("welcome") or value.get("uid_bytes") == 0)
             for label, value in results.items()
