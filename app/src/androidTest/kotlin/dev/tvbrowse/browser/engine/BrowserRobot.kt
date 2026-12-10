@@ -3,8 +3,10 @@ package dev.tvbrowse.browser.engine
 import android.os.ParcelFileDescriptor
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.core.net.toUri
@@ -80,22 +82,36 @@ internal class BrowserRobot(private val compose: ComposeTestRule) {
     fun addressText(): String = compose.onNodeWithTag(BrowserTestTags.ADDRESS_FIELD).fetchSemanticsNode()
         .config.getOrNull(SemanticsProperties.EditableText)?.text.orEmpty()
 
-    /** Waits until the address field shows [text]; the caller asserts afterwards, so a timeout names the text. */
+    /** Wait until the address field contains the expected text; a timeout reports the current focus. */
     fun waitForAddressText(text: String) {
-        runCatching { compose.waitUntil(PAGE_TIMEOUT_MS) { addressText() == text } }
+        await("address text '$text'") { addressText() == text }
     }
 
     fun waitForHome() {
-        compose.waitUntil(PAGE_TIMEOUT_MS) { exists(BrowserTestTags.ADDRESS_FIELD) }
+        await("Home address field") { exists(BrowserTestTags.ADDRESS_FIELD) }
     }
 
     fun exists(tag: String): Boolean = compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
 
-    fun waitUntilFocused(tag: String) {
-        compose.waitUntil(PAGE_TIMEOUT_MS) {
+    fun waitUntilFocused(tag: String, timeoutMillis: Long = PAGE_TIMEOUT_MS) {
+        await("focus on '$tag'", timeoutMillis) {
             runCatching { compose.onNodeWithTag(tag).assertIsFocused() }.isSuccess
         }
     }
+
+    private fun await(description: String, timeoutMillis: Long = PAGE_TIMEOUT_MS, condition: () -> Boolean) {
+        try {
+            compose.waitUntil(timeoutMillis, condition)
+        } catch (timeout: ComposeTimeoutException) {
+            throw AssertionError("Timed out waiting for $description; focused: ${focusedDescription()}", timeout)
+        }
+    }
+
+    private fun focusedDescription(): String = runCatching {
+        compose.onAllNodes(isFocused()).fetchSemanticsNodes().joinToString { node ->
+            node.config.getOrNull(SemanticsProperties.TestTag) ?: "untagged node ${node.id}"
+        }.ifEmpty { "no focused Compose node" }
+    }.getOrElse { "focus unavailable (${it.javaClass.simpleName})" }
 
     /** A real key event through the input pipeline, as from the remote ("BACK", "DPAD_CENTER", ...). */
     fun pressKey(name: String) {
@@ -124,7 +140,7 @@ internal class BrowserRobot(private val compose: ComposeTestRule) {
 
     /** Waits until the live page's text contains [text]: the page is really displayed, not only loaded. */
     fun waitForPageText(text: String) {
-        compose.waitUntil(PAGE_TIMEOUT_MS) { evaluate(BODY_TEXT)?.contains(text) == true }
+        await("page text '$text'") { evaluate(BODY_TEXT)?.contains(text) == true }
     }
 
     /**
@@ -141,7 +157,7 @@ internal class BrowserRobot(private val compose: ComposeTestRule) {
         }
         check(evaluate(ACTIVE_ELEMENT_ID) == expected) {
             "$MAX_DPAD_PRESSES DPAD_DOWN presses did not focus #$id; focused: ${evaluate(ACTIVE_ELEMENT_ID)}, " +
-                "page has focus: ${evaluate("document.hasFocus()")}"
+                "page has focus: ${evaluate("document.hasFocus()")}; Compose focus: ${focusedDescription()}"
         }
     }
 

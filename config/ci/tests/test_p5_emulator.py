@@ -125,6 +125,38 @@ class P5EmulatorTest(unittest.TestCase):
         self.assertEqual(2, calls.count("shell dumpsys netstats --poll"))
         self.assertNotIn("adb root", calls)
 
+    def test_api36_package_uid_precedes_dumpsys_and_is_reported(self) -> None:
+        result = self.run_p5(FAKE_ADB_PACKAGE_UID_OUTPUT="package:dev.tvbrowse.browser uid:10123",
+                             FAKE_ADB_DUMPSYS_UID_FIELD="appId")
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertIn("P5 gms UID: 10123", result.stdout)
+        self.assertIn('"uid": 10123', result.stdout)
+        calls = (self.state / "calls.txt").read_text()
+        self.assertIn("shell cmd package list packages -U dev.tvbrowse.browser", calls)
+        self.assertNotIn("shell dumpsys package dev.tvbrowse.browser", calls)
+
+    def test_uid_fallback_supports_both_dumpsys_formats(self) -> None:
+        for field in ("userId", "appId"):
+            with self.subTest(field=field):
+                result = self.run_p5(FAKE_ADB_PACKAGE_UID_OUTPUT="package:other uid:12345",
+                                     FAKE_ADB_DUMPSYS_UID_FIELD=field)
+                self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+                self.assertIn("P5 nogms UID: 10123", result.stdout)
+                self.assertIn("shell dumpsys package dev.tvbrowse.browser", (self.state / "calls.txt").read_text())
+
+    def test_unsupported_package_uid_command_uses_fallback(self) -> None:
+        result = self.run_p5(FAKE_ADB_PACKAGE_UID_FAIL="1", FAKE_ADB_DUMPSYS_UID_FIELD="userId")
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertIn("P5 gms UID: 10123", result.stdout)
+        self.assertIn("shell dumpsys package dev.tvbrowse.browser", (self.state / "calls.txt").read_text())
+
+    def test_missing_or_invalid_uid_fails_closed(self) -> None:
+        result = self.run_p5(FAKE_ADB_PACKAGE_UID_OUTPUT="package:dev.tvbrowse.browser uid:0",
+                             FAKE_ADB_DUMPSYS_UID_FIELD="none")
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        self.assertIn("FAIL P5 gms app UID unavailable", result.stdout)
+        self.assertNotIn("P5ProbeTest", (self.state / "calls.txt").read_text())
+
     def test_missing_proxy_or_pcap_control_cannot_pass(self) -> None:
         self.proxy.write_text("")
         result = self.run_p5()

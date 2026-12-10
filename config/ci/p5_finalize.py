@@ -62,7 +62,7 @@ def finalize(out: Path, capture: Path, proxy: Path, expected: Path, probe_port: 
             ):
                 result = classify(count, capture, proxy, start_at, end_at, guest, set(allowlists[flavor]),
                                   require_zero=phase == "welcome")
-                entry = {"status": result.status, "uid_bytes": result.app_bytes,
+                entry = {"status": result.status, "uid": uid, "uid_bytes": result.app_bytes,
                          "observed": result.observed, "unclassified": result.unclassified}
                 print(f"P5 {flavor} {phase}: {json.dumps(entry, sort_keys=True)}")
                 statuses.append(result.status)

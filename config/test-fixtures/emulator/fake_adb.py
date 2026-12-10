@@ -6,6 +6,9 @@ State lives in $FAKE_ADB_DIR. Behaviour:
 - FAKE_ADB_LOGCAT=PATH: the output of `adb logcat -d`.
 - FAKE_ADB_BACK_EXITS=0: Back does not leave the app.
 - FAKE_ADB_VERSION_NAME: the versionName that `dumpsys package` reports.
+- FAKE_ADB_PACKAGE_UID_OUTPUT: `cmd package list packages -U` output; empty simulates no result.
+- FAKE_ADB_PACKAGE_UID_FAIL=1: the package-list command fails.
+- FAKE_ADB_DUMPSYS_UID_FIELD: userId, appId or none in `dumpsys package`.
 - `am instrument` fetches <testPageBase>/a.html from the host (10.0.2.2 is the host's loopback here) and
   passes only if the test page server answered with test page A.
 - FAKE_ADB_JSONL=0: `run-as ... cat` of the diagnostics JSONL prints nothing (the file is missing);
@@ -179,12 +182,19 @@ def main(args: list[str]) -> int:
         dump = STATE / "device-dump.xml"
         if dump.exists():
             sys.stdout.write(dump.read_text())
+    elif args[:6] == ["shell", "cmd", "package", "list", "packages", "-U"]:
+        if os.environ.get("FAKE_ADB_PACKAGE_UID_FAIL") == "1":
+            print("Unknown option: -U", file=sys.stderr)
+            return 1
+        print(os.environ.get("FAKE_ADB_PACKAGE_UID_OUTPUT", f"package:{args[-1]} uid:10123"))
     elif "dumpsys package" in joined:
         version_code = os.environ.get("FAKE_ADB_VERSION_CODE", "1")
         version = os.environ['FAKE_ADB_VERSION_NAME']
         if "dev.tvbrowse.browser.baseline" in joined:
             version = os.environ.get("FAKE_ADB_BASELINE_VERSION_NAME", version.rsplit("+", 1)[0] + "+56e7b7f")
-        print(f"    userId=10123\n    versionCode={version_code} minSdk=26 targetSdk=36\n    versionName={version}")
+        field = os.environ.get("FAKE_ADB_DUMPSYS_UID_FIELD", "appId")
+        uid = f"    {field}=10123\n" if field in ("userId", "appId") else ""
+        print(f"{uid}    versionCode={version_code} minSdk=26 targetSdk=36\n    versionName={version}")
     elif "am start -S -W" in joined:
         baseline = "dev.tvbrowse.browser.baseline/" in joined
         component = "dev.tvbrowse.browser.baseline/dev.tvbrowse.browser.MainActivity" if baseline else APP

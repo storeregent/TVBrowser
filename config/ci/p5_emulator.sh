@@ -23,10 +23,25 @@ for flavor in nogms gms; do
     echo "FAIL P5 $flavor install or fresh data setup"
     failed=1; continue
   fi
-  uid="$(adb shell dumpsys package "$pkg" | tr -d '\r' | sed -nE 's/.*userId=([0-9]+).*/\1/p' | head -n1 || true)"
-  if ! [[ "$uid" =~ ^[0-9]+$ ]] || [ "$uid" -le 0 ]; then
+  # package list reports the full UID on current Android, including the user component. Match the
+  # package exactly because the command's package filter is substring-based.
+  uid=""
+  if adb shell cmd package list packages -U "$pkg" >"$out/$flavor-package-uid.txt" 2>&1; then
+    uid="$(tr -d '\r' <"$out/$flavor-package-uid.txt" | awk -v target="package:$pkg" '
+      $1 == target { for (i = 2; i <= NF; i++) if ($i ~ /^uid:[0-9]+$/) { sub(/^uid:/, "", $i); value=$i; n++ } }
+      END { if (n == 1) print value }
+    ')"
+  fi
+  if ! [[ "$uid" =~ ^[1-9][0-9]*$ ]]; then
+    # Older package managers may not support -U; this emulator runs as user 0.
+    adb shell dumpsys package "$pkg" >"$out/$flavor-package-dump.txt" 2>&1 || true
+    uid="$(tr -d '\r' <"$out/$flavor-package-dump.txt" \
+      | sed -nE 's/^[[:space:]]*(userId|appId)=([0-9]+)([[:space:]].*)?$/\2/p' | head -n1 || true)"
+  fi
+  if ! [[ "$uid" =~ ^[1-9][0-9]*$ ]]; then
     echo "FAIL P5 $flavor app UID unavailable"; failed=1; continue
   fi
+  echo "P5 $flavor UID: $uid"
   if ! adb shell ip -o addr show >"$out/$flavor-addresses-raw.txt" 2>&1; then
     echo "FAIL P5 $flavor emulator addresses unavailable"; failed=1; continue
   fi
