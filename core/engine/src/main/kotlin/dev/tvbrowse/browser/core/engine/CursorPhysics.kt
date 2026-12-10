@@ -127,8 +127,14 @@ object CursorPhysics {
     private fun clamp(state: CursorState, bounds: CursorBounds): CursorState {
         val x = state.x.coerceIn(bounds.left, bounds.right)
         val y = state.y.coerceIn(bounds.top, bounds.bottom)
-        val vx = if ((x == bounds.left && state.vx < 0) || (x == bounds.right && state.vx > 0)) 0.0 else state.vx
-        val vy = if ((y == bounds.top && state.vy < 0) || (y == bounds.bottom && state.vy > 0)) 0.0 else state.vy
+        val vx = velocityWithinBounds(x, bounds.left, bounds.right, state.vx)
+        val vy = velocityWithinBounds(y, bounds.top, bounds.bottom, state.vy)
         return state.copy(x = x, y = y, vx = vx, vy = vy)
+    }
+
+    private fun velocityWithinBounds(position: Double, minimum: Double, maximum: Double, velocity: Double) = when {
+        position == minimum && velocity < 0 -> 0.0
+        position == maximum && velocity > 0 -> 0.0
+        else -> velocity
     }
 }

@@ -1,5 +1,6 @@
 package dev.tvbrowse.browser.engine
 
+import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
 import android.view.InputDevice
@@ -240,10 +241,10 @@ class I2ProbeTest {
                 val point = point("hover-menu")
                 main { probe.hover(point.first, point.second) }
                 val synthetic = count.get()
-                val origin = AtomicReference<Pair<Int, Int>>()
-                main { origin.set(probe.screenOrigin()) }
-                val x = (origin.get().first + point.first).toInt()
-                val y = (origin.get().second + point.second).toInt()
+                val bounds = AtomicReference<Rect>()
+                main { bounds.set(probe.boundsOnScreen()) }
+                val x = (bounds.get().left + point.first).toInt()
+                val y = (bounds.get().top + point.second).toInt()
                 val command = robot.shell("input mouse tap $x $y").trim().replace('\n', ' ')
                 val received = runCatching {
                     compose.waitUntil(SCROLL_TIMEOUT_MS) { count.get() > synthetic }
@@ -304,10 +305,10 @@ class I2ProbeTest {
             "return {x:r.left+(b?b.x+b.width/2:r.width/2),y:r.top+(b?b.y+b.height/2:r.height/2)," +
             "w:innerWidth,h:innerHeight}})())"
         val rect = JSONObject(evaluate(script))
-        val size = AtomicReference<Pair<Int, Int>>()
-        main { size.set(probe.size()) }
-        return (rect.getDouble("x") * size.get().first / rect.getDouble("w")).toFloat() to
-            (rect.getDouble("y") * size.get().second / rect.getDouble("h")).toFloat()
+        val bounds = AtomicReference<Rect>()
+        main { bounds.set(probe.boundsOnScreen()) }
+        return (rect.getDouble("x") * bounds.get().width() / rect.getDouble("w")).toFloat() to
+            (rect.getDouble("y") * bounds.get().height() / rect.getDouble("h")).toFloat()
     }
 
     private fun evaluate(script: String): String {

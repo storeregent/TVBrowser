@@ -2,6 +2,7 @@ package dev.tvbrowse.browser.engine.webview.debug
 
 import android.app.Activity
 import android.content.res.Configuration
+import android.graphics.Rect
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
@@ -64,17 +65,16 @@ class I2Probe @Inject constructor(
         web.evaluateJavascript(script) { result -> callback(result) }
     }
 
-    fun size(): Pair<Int, Int> = checkNotNull(view).let { it.width to it.height }
-
     fun focusState(request: Boolean): Pair<Boolean, Boolean> = checkNotNull(view).let {
         if (request) it.requestFocus()
         it.hasFocus() to it.hasWindowFocus()
     }
 
-    fun screenOrigin(): Pair<Int, Int> {
+    fun boundsOnScreen(): Rect {
         val coords = IntArray(2)
-        checkNotNull(view).getLocationOnScreen(coords)
-        return coords[0] to coords[1]
+        val web = checkNotNull(view)
+        web.getLocationOnScreen(coords)
+        return Rect(coords[0], coords[1], coords[0] + web.width, coords[1] + web.height)
     }
 
     /** A: hover only. The click candidates are separate experiments. */
