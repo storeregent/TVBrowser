@@ -29,8 +29,7 @@ class I2AnnotationsTest(unittest.TestCase):
         targets = ("hover-menu", "select", "text", "link", "frame", "close")
         labels = [
             *(f"viewport {trial} {page}" for trial in (
-                "baseline", "wide-overview-auto", "wide-overview-100", "wide-overview-150", "density-160",
-                "density-240",
+                "baseline", "wide-overview-auto", "display-density-213",
             ) for page in ("meta", "no-meta")),
             *(f"pointer {candidate} {target}" for candidate in ("A-hover", "A2", "B", "C") for target in targets),
             "IME A2", "IME B", "IME C", "scroll inner", "scroll outer-target", "mouse dispatch",
@@ -61,8 +60,7 @@ class I2AnnotationsTest(unittest.TestCase):
                 *(f"pointer {candidate} {target}" for candidate in ("A-hover", "A2", "B", "C")
                   for target in targets),
                 *(f"viewport {trial} {page}" for trial in (
-                    "baseline", "wide-overview-auto", "wide-overview-100", "wide-overview-150", "density-160",
-                    "density-240",
+                    "baseline", "wide-overview-auto", "display-density-213",
                 ) for page in ("meta", "no-meta")),
                 "IME A2", "IME B", "IME C", "scroll inner", "scroll outer-target", "mouse dispatch",
             ]

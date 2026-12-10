@@ -13,6 +13,7 @@ import dev.tvbrowse.browser.MainActivity
 import dev.tvbrowse.browser.debug.DebugHooks
 import dev.tvbrowse.browser.engine.webview.debug.I2Probe
 import org.json.JSONObject
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -43,15 +44,26 @@ class I2ProbeTest {
         val trials = listOf(
             Trial("baseline", null, false, false, 0),
             Trial("wide-overview-auto", null, true, true, 0),
-            Trial("wide-overview-100", null, true, true, SCALE_100),
-            Trial("wide-overview-150", null, true, true, SCALE_150),
-            Trial("density-160", DENSITY_160, true, true, 0),
-            Trial("density-240", DENSITY_240, true, true, 0),
         )
         for (trial in trials) {
             for (page in listOf("meta", "no-meta")) {
                 viewportTrial(trial, page)
             }
+        }
+    }
+
+    @Test
+    fun displayDensity213() {
+        assumeTrue("I-2 display density trial is API 36 only", Build.VERSION.SDK_INT >= API_36)
+        try {
+            robot.shell("wm density 213")
+            check(robot.shell("wm density").contains("Override density: 213")) { "display density override failed" }
+            for (page in listOf("meta", "no-meta")) {
+                viewportTrial(Trial("display-density-213", null, true, true, 0), page)
+            }
+        } finally {
+            robot.shell("wm density reset")
+            check(!robot.shell("wm density").contains("Override density:")) { "display density reset failed" }
         }
     }
 
@@ -87,14 +99,20 @@ class I2ProbeTest {
                     open(scenario, Trial.DEFAULT, "i2-scroll.html", "measurements")
                     val point = point(target)
                     val before = evaluate("document.getElementById('measurements').textContent")
-                    main { probe.scroll(point.first, point.second, -1f, 0f) }
+                    main {
+                        probe.hover(point.first, point.second)
+                        repeat(SCROLL_TICKS) { probe.scroll(point.first, point.second, -1f, 0f) }
+                    }
                     val changed = runCatching {
                         compose.waitUntil(SCROLL_TIMEOUT_MS) {
                             evaluate("document.getElementById('measurements').textContent") != before
                         }
                     }.isSuccess
                     val after = evaluate("document.getElementById('measurements').textContent")
-                    report("scroll $target", "changed=$changed before=$before after=$after")
+                    report(
+                        "scroll $target",
+                        "hover=true ticks=$SCROLL_TICKS changed=$changed before=$before after=$after",
+                    )
                 } finally {
                     main { probe.close() }
                 }
@@ -117,7 +135,9 @@ class I2ProbeTest {
                 } else {
                     "NOT_TESTED"
                 }
+                val focusBefore = if (target == "text") focusProbe() else "NOT_TESTED"
                 val buttons = injectClick(candidate, point)
+                val focusAfter = if (target == "text") focusProbe(request = false) else "NOT_TESTED"
                 val received = if (candidate == Candidate.A_HOVER) {
                     hover
                 } else {
@@ -134,7 +154,8 @@ class I2ProbeTest {
                 report(
                     "pointer ${candidate.label} $target",
                     "viewPoint=${point.first},${point.second} hover=$hover hoverDisplay=$hoverDisplay " +
-                        "received=$received actionButtons=$buttons selection=$selected $result",
+                        "received=$received actionButtons=$buttons selection=$selected " +
+                        "focusBefore=$focusBefore focusAfter=$focusAfter $result",
                 )
                 if (target == "text" && candidate != Candidate.A_HOVER) {
                     reportTextInput(scenario, candidate, result)
@@ -143,6 +164,15 @@ class I2ProbeTest {
                 main { probe.close() }
             }
         }
+    }
+
+    private fun focusProbe(request: Boolean = true): String {
+        val focus = AtomicReference<Pair<Boolean, Boolean>>()
+        main {
+            if (request) probe.requestFocus()
+            focus.set(probe.focusState())
+        }
+        return "view:${focus.get().first},window:${focus.get().second}"
     }
 
     private fun observeHover(candidate: Candidate, point: Pair<Float, Float>, expected: String): String {
@@ -201,6 +231,11 @@ class I2ProbeTest {
                             if (event.isFromSource(InputDevice.SOURCE_MOUSE)) count.incrementAndGet()
                             return callback.dispatchGenericMotionEvent(event)
                         }
+
+                        override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+                            if (event.isFromSource(InputDevice.SOURCE_MOUSE)) count.incrementAndGet()
+                            return callback.dispatchTouchEvent(event)
+                        }
                     }
                 }
                 val point = point("hover-menu")
@@ -210,7 +245,7 @@ class I2ProbeTest {
                 main { origin.set(probe.screenOrigin()) }
                 val x = (origin.get().first + point.first).toInt()
                 val y = (origin.get().second + point.second).toInt()
-                val command = robot.shell("input mouse motionevent HOVER_MOVE $x $y").trim().replace('\n', ' ')
+                val command = robot.shell("input mouse tap $x $y").trim().replace('\n', ' ')
                 val received = runCatching {
                     compose.waitUntil(SCROLL_TIMEOUT_MS) { count.get() > synthetic }
                 }.isSuccess
@@ -313,10 +348,8 @@ class I2ProbeTest {
     }
 
     private companion object {
-        const val SCALE_100 = 100
-        const val SCALE_150 = 150
-        const val DENSITY_160 = 160
-        const val DENSITY_240 = 240
+        const val API_36 = 36
+        const val SCROLL_TICKS = 3
         const val EVALUATE_TIMEOUT_SECONDS = 10L
         const val SCROLL_TIMEOUT_MS = 3_000L
     }

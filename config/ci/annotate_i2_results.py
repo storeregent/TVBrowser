@@ -42,7 +42,7 @@ def annotations(api: str, out: Path) -> list[str]:
     labels = {item.split(": ", 1)[0] for item in observations}
     expected = {
         *(f"viewport {trial} {page}" for trial in (
-            "baseline", "wide-overview-auto", "wide-overview-100", "wide-overview-150", "density-160", "density-240",
+            "baseline", "wide-overview-auto", "display-density-213",
         ) for page in ("meta", "no-meta")),
         *(f"pointer {kind} {target}" for kind in ("A-hover", "A2", "B", "C")
           for target in ("hover-menu", "select", "text", "link", "frame", "close")),
