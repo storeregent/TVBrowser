@@ -52,7 +52,7 @@ class P5EmulatorTest(unittest.TestCase):
         self.control = header + struct.pack("<IIII", 99, 0, len(frame), len(frame)) + frame
         self.capture.write_bytes(self.control)
         self.expected = self.root / "expected.json"
-        self.expected.write_text('{"gms": [], "nogms": []}')
+        self.expected.write_text((ROOT / "config/ci/p5-expected.json").read_text())
 
     def run_p5(self, **env_overrides: str) -> subprocess.CompletedProcess[str]:
         environment = dict(os.environ)
@@ -114,6 +114,9 @@ class P5EmulatorTest(unittest.TestCase):
         first = next(i for i, call in enumerate(calls) if "WelcomeFirstRunTest" in call)
         p5_run = next(i for i, call in enumerate(calls) if "P5ProbeTest" in call)
         self.assertLess(first, p5_run)
+        clear = next(i for i, call in enumerate(calls) if "shell pm clear dev.tvbrowse.browser" in call)
+        self.assertLess(clear, first)
+        self.assertFalse(any("P5ProbeTest" in call for call in calls[:first]))
 
     def test_two_flavors_and_netstats_are_required(self) -> None:
         result = self.run_p5()
@@ -179,28 +182,34 @@ class P5EmulatorTest(unittest.TestCase):
         self.assertEqual(3, result.returncode, result.stdout + result.stderr)
         self.assertIn("failed sensor(s): proxy, pcap", result.stdout)
 
-    def test_reviewed_destinations_do_not_cross_flavors(self) -> None:
+    def test_destinations_are_info_not_an_ip_allowlist_gate(self) -> None:
         self.capture.write_bytes(self.control + pcap()[24:])
-        self.expected.write_text('{"gms": ["ip:8.8.8.8:17:53"], "nogms": []}')
         result = self.run_p5()
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertIn('"destinations_info": ["ip:8.8.8.8:17:53"]', result.stdout)
+        self.assertIn('app-UID positive control: {"status": "PASS"', result.stdout)
+
+    def test_zero_or_failed_app_uid_positive_control_is_blocked(self) -> None:
+        for env in ({"FAKE_ADB_CONTROL_UID_BYTES": "0"}, {"FAKE_ADB_CONTROL_RESPONSE": "request failed"}):
+            with self.subTest(env=env):
+                result = self.run_p5(**env)
+                self.assertEqual(3, result.returncode, result.stdout + result.stderr)
+                self.assertIn("BLOCKED (evidence) P5 gms app-UID positive control", result.stdout)
+                self.assertIn("BLOCKED (evidence) P5 nogms app-UID positive control", result.stdout)
+
+    def test_nonzero_home_uid_bytes_fail(self) -> None:
+        result = self.run_p5(FAKE_ADB_HOME_UID_BYTES="10")
         self.assertEqual(1, result.returncode, result.stdout + result.stderr)
-        self.assertIn(
-            'P5 gms welcome: {"observed": ["ip:8.8.8.8:17:53"], '
-            '"reviewed_webview_os": ["ip:8.8.8.8:17:53"], "status": "PASS"', result.stdout,
-        )
-        self.assertIn(
-            'P5 nogms welcome: {"observed": ["ip:8.8.8.8:17:53"], '
-            '"reviewed_webview_os": [], "status": "FAIL"', result.stdout,
-        )
+        self.assertIn('"status": "FAIL", "uid": 10123, "uid_bytes": 10', result.stdout)
 
     def test_nonzero_welcome_uid_bytes_fail(self) -> None:
         result = self.run_p5(FAKE_ADB_UID_BYTES="1")
         self.assertEqual(1, result.returncode, result.stdout + result.stderr)
         self.assertIn('"status": "FAIL"', result.stdout)
 
-    def test_unclassified_packet_fails(self) -> None:
+    def test_packet_without_uid_ownership_is_info(self) -> None:
         self.capture.write_bytes(self.control + pcap()[24:])
         result = self.run_p5()
-        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
-        self.assertIn('"status": "FAIL"', result.stdout)
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertIn('"status": "PASS"', result.stdout)
         self.assertIn("ip:8.8.8.8:17:53", result.stdout)

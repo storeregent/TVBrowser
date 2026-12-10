@@ -10,6 +10,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.IOException
+import java.net.InetSocketAddress
+import java.net.Socket
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -45,7 +48,29 @@ class P5ProbeTest {
             snapshot("home")
             instrumentation.runOnMainSync { count.set(hooks.constructionCount()) }
             assertEquals(0, count.get())
+            // Only after Home was measured: this request runs in the instrumented app UID, not adb's shell UID.
+            positiveControl()
         }
+    }
+
+    private fun positiveControl() {
+        val dir = InstrumentationRegistry.getInstrumentation().targetContext.filesDir
+        val response = try {
+            Socket().use { socket ->
+                socket.connect(InetSocketAddress(CONTROL_HOST, CONTROL_PORT), CONTROL_TIMEOUT_MS)
+                socket.soTimeout = CONTROL_TIMEOUT_MS
+                socket.getOutputStream().write(
+                    "GET /p5-control HTTP/1.1\r\nHost: $CONTROL_HOST\r\nConnection: close\r\n\r\n".toByteArray(),
+                )
+                socket.getInputStream().bufferedReader().readLine().orEmpty()
+            }
+        } catch (error: IOException) {
+            "request failed: ${error.javaClass.simpleName}: ${error.message}"
+        }
+        dir.resolve("p5-control-response.txt").writeText(response)
+        // Failure to poll must leave missing evidence, so the host reports BLOCKED, not a zero-byte PASS.
+        runCatching { snapshot("control") }
+            .onFailure { dir.resolve("p5-control-error.txt").writeText(it.toString()) }
     }
 
     /** Force a shell-owned netstats poll, then retain its full UID history for the host-side delta parser. */
@@ -71,5 +96,8 @@ class P5ProbeTest {
 
     private companion object {
         const val IDLE_SECONDS = 60L
+        const val CONTROL_HOST = "203.0.113.10"
+        const val CONTROL_PORT = 80
+        const val CONTROL_TIMEOUT_MS = 10_000
     }
 }

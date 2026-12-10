@@ -1,4 +1,9 @@
 {
-  "gms": [],
-  "nogms": []
+  "description": "Run 4 Lead-reviewed background traffic categories; informational only, not an IP allowlist or proof of UID ownership.",
+  "categories": {
+    "dns_resolver": "Android emulator resolver, 10.0.2.3 port 53",
+    "connectivity_check": "connectivitycheck.gstatic.com port 80",
+    "play_services_push": "Google Play services push, port 5228",
+    "google_endpoints": "Google endpoints on TCP or UDP ports 80 and 443; addresses rotate"
+  }
 }

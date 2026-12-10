@@ -84,7 +84,11 @@ internal class BrowserRobot(private val compose: ComposeTestRule) {
 
     /** Wait until the address field contains the expected text; a timeout reports the current focus. */
     fun waitForAddressText(text: String) {
-        await("address text '$text'") { addressText() == text }
+        try {
+            await("address text '$text'") { addressText() == text }
+        } catch (error: AssertionError) {
+            throw AssertionError("${error.message}; actual address text: '${addressText()}'", error)
+        }
     }
 
     fun waitForHome() {

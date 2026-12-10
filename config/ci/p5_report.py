@@ -13,7 +13,6 @@ from p5_pcap import Endpoint, read_pcap
 class P5Result:
     status: str
     app_bytes: int
-    unclassified: tuple[str, ...]
     observed: tuple[str, ...]
 
 
@@ -24,15 +23,8 @@ def classify(
     start: float,
     end: float,
     guest_addresses: set[str],
-    expected_non_app: set[str],
-    require_zero: bool = True,
 ) -> P5Result:
-    """Classify UID byte deltas and report all other destinations for review.
-
-    `app_bytes` must be supplied by netstats UID deltas. Proxy logs and pcaps
-    do not carry UID ownership; non-app is only assigned from a Lead-reviewed expected set. A missing
-    input or unreviewed endpoint is not a pass. Home reports bytes without asserting ownership.
-    """
+    """Gate on app UID bytes; endpoints are informational and have no proven process attribution."""
     if app_bytes < 0 or not guest_addresses or end <= start:
         raise ValueError("invalid UID evidence, guest addresses or capture interval")
     endpoints: set[Endpoint] = read_pcap(pcap, start, end)
@@ -45,6 +37,5 @@ def classify(
         item = json.loads(line)
         if start <= item["time"] <= end:
             observed.add(f"proxy:{item['host']}:{item['port']}")
-    unknown = tuple(sorted(observed - expected_non_app))
-    status = "FAIL" if unknown or (require_zero and app_bytes) else "PASS"
-    return P5Result(status, app_bytes, unknown, tuple(sorted(observed)))
+    status = "FAIL" if app_bytes else "PASS"
+    return P5Result(status, app_bytes, tuple(sorted(observed)))

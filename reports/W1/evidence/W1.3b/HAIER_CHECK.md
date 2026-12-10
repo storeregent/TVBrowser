@@ -1,6 +1,10 @@
 # W1.3b Haier check
 
-**Result: NOT TESTED.** This is a checklist for the founder after the Part B build is complete and the Lead's emulator milestone is green. Do not treat this document as evidence of a pass.
+**Founder result (2026-12-10): PASS for items 1–16, except Ecosia (item 8) FAIL**, as reported in [Lead review](https://github.com/storeregent/TVBrowser/issues/comments/7594199750). Tested APK: `tvbrowse-d712435-gms-releaseLike.apk`, commit `d712435`, gms releaseLike. Device model, Android/WebView versions and photograph were not included in the report; do not infer them.
+
+- **O-5 — Ecosia: FAIL.** Ecosia's results page opened, but no results appeared and it seemed to keep loading. Bing, DuckDuckGo, Google and Startpage: PASS. Lead says O-5 is not a Part B blocker; keep Ecosia for now. In W3–4 PR 1, retest with the FR-33 desktop user agent and capture network and console signals; if it still fails, the founder decides whether to keep it. The site/challenge or blocked WebView feature hypotheses are unverified.
+- Welcome initially focuses Bing, the first engine. This matches the brief; it is not selected until OK and then displays “Selected”. No change is requested now.
+- **Emulator observation, not a Haier finding:** `pushStateHistory` was observed as either 2 or 3 entries; root was first, the timer entry was present, and Home was reached in one Back. Lead will update TECH_SPEC §3.5 wording.
 
 Record the date, device model, APK filename, version and commit, build flavor, Android and WebView versions, and the outcome of each item. Record any failures and attach the Welcome photograph. Use the TV remote only unless a step says otherwise.
 
@@ -14,12 +18,12 @@ Record the date, device model, APK filename, version and commit, build flavor, A
 
 ## Search and Settings
 
-- For each engine, select it and search for `weather lahore`; record whether its actual results page opens. All five templates remain **UNVERIFIED** until individually checked on the Haier.
-  - Bing: NOT TESTED
-  - DuckDuckGo: NOT TESTED
-  - Ecosia: NOT TESTED
-  - Google: NOT TESTED
-  - Startpage: NOT TESTED
+- For each engine, select it and search for `weather lahore`; record whether its actual results page opens. Founder results:
+  - Bing: PASS
+  - DuckDuckGo: PASS
+  - Ecosia: FAIL (O-5; page opened but remained loading without results)
+  - Google: PASS
+  - Startpage: PASS
 - Enter `example.com` and check that it opens as an address. Press OK on the focused Home search field and check that the TV keyboard opens and its Go key submits.
 - Open Settings from the Home dock and from the HUD. Check Back closes Settings and returns to the prior screen. Change the engine and suggestions preference and check they persist after relaunch.
 - On a gms build, check that Safe Browsing is available and on by default, and that it can be turned off and back on. On a nogms build, check that Safe Browsing is described as unavailable. The emulator's WebView readback is separate evidence of the actual setting.

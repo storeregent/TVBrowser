@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Called as one command by android-emulator-runner (the action splits its script input at newlines).
-# Run the smoke suite and P5 even when either fails; preserve each exit code for separate annotations.
+# Run smoke first: it clears app data and runs T-19 in a fresh process before P5 can install/clear anything.
+# Run P5 even on smoke failure; preserve each exit code for separate annotations.
 set -uo pipefail
 apk_dir="$1"
 out="$2"

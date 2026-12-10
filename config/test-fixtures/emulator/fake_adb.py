@@ -48,13 +48,19 @@ def _device_gone() -> bool:
 
 def _instrument(args: list[str]) -> str:
     if "P5ProbeTest" in " ".join(args):
-        for phase, timestamp in (("welcome", "161"), ("home", "222")):
+        welcome = int(os.environ.get("FAKE_ADB_UID_BYTES", "0"))
+        home = welcome + int(os.environ.get("FAKE_ADB_HOME_UID_BYTES", "0"))
+        control = home + int(os.environ.get("FAKE_ADB_CONTROL_UID_BYTES", "100"))
+        for phase, timestamp, count in (("welcome", "161", welcome), ("home", "222", home),
+                                        ("control", "223", control)):
             (STATE / f"p5-{phase}-time.txt").write_text(timestamp)
-            count = os.environ.get("FAKE_ADB_UID_BYTES", "0")
             (STATE / f"p5-{phase}-netstats.txt").write_text(
                 f"UID stats:\n  Complete history:\n  ident=[wifi] uid=10123 set=DEFAULT tag=0x0\n"
                 f"    NetworkStatsHistory: bucketDuration=7200\n      st=100 rb={count} tb=0\n",
             )
+        (STATE / "p5-control-response.txt").write_text(
+            os.environ.get("FAKE_ADB_CONTROL_RESPONSE", "HTTP/1.1 200 OK"),
+        )
         return "INSTRUMENTATION_STATUS_CODE: 0\nOK (1 test)"
     base = args[args.index("testPageBase") + 1] if "testPageBase" in args else ""
     url = base.replace("10.0.2.2", "127.0.0.1") + "/a.html"

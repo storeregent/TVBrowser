@@ -48,26 +48,36 @@ def annotations(api: str, out: Path) -> list[str]:
                     raise ValueError("duplicate flavor result")
                 results[label] = json.loads(payload)
         expected = {f"P5 {flavor} {phase}" for flavor in ("gms", "nogms") for phase in ("welcome", "home")}
+        controls = {}
+        for line in summary.splitlines():
+            if line.startswith(("P5 gms app-UID positive control: ", "P5 nogms app-UID positive control: ")):
+                label, payload = line.split(": ", 1)
+                if label in controls:
+                    raise ValueError("duplicate UID control")
+                controls[label] = json.loads(payload)
+        expected_controls = {f"P5 {flavor} app-UID positive control" for flavor in ("gms", "nogms")}
         passed = set(results) == expected and all(
-            value.get("status") == "PASS" and not value.get("unclassified")
-            and (not label.endswith("welcome") or value.get("uid_bytes") == 0)
-            for label, value in results.items()
+            value.get("status") == "PASS" and value.get("uid_bytes") == 0
+            for value in results.values()
+        ) and set(controls) == expected_controls and all(
+            value.get("status") == "PASS" and type(value.get("uid_bytes")) is int and value["uid_bytes"] > 0
+            for value in controls.values()
         )
     except (ValueError, AttributeError, TypeError):
         passed = False
     if status == "0" and passed:
         lines.append(
-            f"::notice title=P5 API {api} - PASS::Both Welcome UID deltas were zero; "
-            "all destinations were reviewed; Home UID deltas are reported.",
+            f"::notice title=P5 API {api} - PASS::Welcome and Home UID deltas were zero for both flavors; "
+            "app-UID positive controls passed; destinations are informational.",
         )
     elif status in ("0", "1"):
         lines.append(
-            f"::error title=P5 API {api} - FAIL::Unreviewed traffic, Welcome UID bytes, "
+            f"::error title=P5 API {api} - FAIL::Welcome or Home UID bytes, "
             "an idle-path failure, or incomplete results; see summary.",
         )
     else:
         lines.append(
-            f"::error title=P5 API {api} - BLOCKED::Capture, attribution, or destination review is incomplete.",
+            f"::error title=P5 API {api} - BLOCKED::Capture or app-UID positive control evidence is incomplete.",
         )
     return lines
 

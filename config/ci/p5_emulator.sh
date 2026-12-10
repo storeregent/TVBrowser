@@ -81,6 +81,10 @@ for flavor in nogms gms; do
       fi
     done
   done
+  # Positive control evidence is fail-closed at finalization (BLOCKED if unavailable or stale).
+  for kind in response netstats time error; do
+    adb exec-out run-as "$pkg" cat "files/p5-control-$kind.txt" >"$out/$flavor-control-$kind.txt" 2>/dev/null || true
+  done
   echo "P5 $flavor collection complete; classification follows after emulator shutdown"
 done
 adb uninstall "$pkg.test" >"$out/uninstall-final-test.txt" 2>&1 || true

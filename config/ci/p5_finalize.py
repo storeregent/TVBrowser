@@ -6,21 +6,20 @@ import argparse
 import json
 from pathlib import Path
 
-from p5_netstats import deltas
+from p5_netstats import deltas, total_bytes
 from p5_pcap import read_pcap
 from p5_report import classify
 
 
 def finalize(out: Path, capture: Path, proxy: Path, expected: Path) -> int:
     try:
-        allowlists = json.loads(expected.read_text(encoding="utf-8"))
-        if not isinstance(allowlists, dict) or set(allowlists) != {"gms", "nogms"}:
-            raise ValueError("expected destinations must list both distribution flavors")
-        if any(not isinstance(items, list) or any(not isinstance(item, str) for item in items)
-               for items in allowlists.values()):
-            raise ValueError("each flavor's expected destinations must be a list of strings")
+        categories = json.loads(expected.read_text(encoding="utf-8"))["categories"]
+        if not isinstance(categories, dict) or not all(isinstance(v, str) for v in categories.values()):
+            raise ValueError("P5 categories must be a descriptive mapping")
+        if set(categories) != {"dns_resolver", "connectivity_check", "play_services_push", "google_endpoints"}:
+            raise ValueError("missing P5 background traffic categories")
     except (OSError, ValueError, KeyError, TypeError) as error:
-        print(f"FAIL P5 destination review: {error}")
+        print(f"FAIL P5 category documentation: {error}")
         return 1
     # Check the sensors separately, even when one file is missing or corrupt.
     errors = []
@@ -57,7 +56,7 @@ def finalize(out: Path, capture: Path, proxy: Path, expected: Path) -> int:
               + (f"; {'; '.join(errors)}" if errors else ""))
         return 3
     print("P5 attribution: UID deltas are app-wide; endpoint sensors do not establish process ownership. "
-          "Reviewed endpoints are expected WebView/OS, not proven process attribution.")
+          "Destinations are INFO, not proof of OS or Play services ownership.")
     statuses = []
     for flavor in ("nogms", "gms"):
         try:
@@ -68,26 +67,35 @@ def finalize(out: Path, capture: Path, proxy: Path, expected: Path) -> int:
                 raise ValueError("capture is shorter than the two required 60-second idle periods")
             uid = int((out / f"{flavor}-uid.txt").read_text())
             guest = set((out / f"{flavor}-addresses.txt").read_text().splitlines())
-            welcome_bytes, home_bytes = deltas(
-                (out / f"{flavor}-before-netstats.txt").read_text(),
-                (out / f"{flavor}-welcome-netstats.txt").read_text(),
-                (out / f"{flavor}-home-netstats.txt").read_text(), uid,
-            )
+            before_stats = (out / f"{flavor}-before-netstats.txt").read_text()
+            welcome_stats = (out / f"{flavor}-welcome-netstats.txt").read_text()
+            home_stats = (out / f"{flavor}-home-netstats.txt").read_text()
+            welcome_bytes, home_bytes = deltas(before_stats, welcome_stats, home_stats, uid)
             for phase, start_at, end_at, count in (
                 ("welcome", start, middle, welcome_bytes), ("home", middle, end, home_bytes),
             ):
-                result = classify(count, capture, proxy, start_at, end_at, guest, set(allowlists[flavor]),
-                                  require_zero=phase == "welcome")
+                result = classify(count, capture, proxy, start_at, end_at, guest)
                 entry = {"status": result.status, "uid": uid, "uid_bytes": result.app_bytes,
-                         "observed": result.observed,
-                         "reviewed_webview_os": sorted(set(result.observed) & set(allowlists[flavor])),
-                         "unclassified": result.unclassified}
+                         "destinations_info": result.observed}
                 print(f"P5 {flavor} {phase}: {json.dumps(entry, sort_keys=True)}")
                 statuses.append(result.status)
+            try:
+                response = (out / f"{flavor}-control-response.txt").read_text().strip()
+                control_time = float((out / f"{flavor}-control-time.txt").read_text())
+                control_stats = (out / f"{flavor}-control-netstats.txt").read_text()
+                control_bytes = total_bytes(control_stats, uid) - total_bytes(home_stats, uid)
+                if (control_time < end or control_bytes <= 0
+                        or not response.startswith(("HTTP/1.1 200", "HTTP/1.0 200"))):
+                    raise ValueError(f"response={response!r}, UID delta={control_bytes}, control time={control_time}")
+                entry = {"status": "PASS", "uid": uid, "uid_bytes": control_bytes}
+                print(f"P5 {flavor} app-UID positive control: {json.dumps(entry, sort_keys=True)}")
+            except (OSError, ValueError, TypeError) as error:
+                print(f"BLOCKED (evidence) P5 {flavor} app-UID positive control: {error}")
+                statuses.append("BLOCKED")
         except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError) as error:
             print(f"FAIL P5 {flavor} evidence: {error}")
             statuses.append("FAIL")
-    return 1 if "FAIL" in statuses else 0
+    return 1 if "FAIL" in statuses else 3 if "BLOCKED" in statuses else 0
 
 
 def main() -> int:

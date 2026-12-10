@@ -41,18 +41,27 @@ class P5AnnotationsTest(unittest.TestCase):
             self.assertIn("LAST-ENDPOINT", published)
             self.assertIn("FAIL", published)
 
-    def test_all_phases_and_zero_welcome_bytes_are_required(self) -> None:
+    def test_all_phases_both_zero_and_positive_controls_are_required(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             out = Path(directory)
             (out / "p5-exit.txt").write_text("0")
             (out / "p5-summary.txt").write_text(
                 'P5 gms welcome: {"uid_bytes": 0, "status": "PASS"}\n'
-                'P5 gms home: {"uid_bytes": 22, "status": "PASS"}\n'
+                'P5 gms home: {"uid_bytes": 0, "status": "PASS"}\n'
                 'P5 nogms welcome: {"uid_bytes": 0, "status": "PASS"}\n'
-                'P5 nogms home: {"uid_bytes": 10, "status": "PASS"}\n',
+                'P5 nogms home: {"uid_bytes": 0, "status": "PASS"}\n'
+                'P5 gms app-UID positive control: {"status": "PASS", "uid_bytes": 10}\n'
+                'P5 nogms app-UID positive control: {"status": "PASS", "uid_bytes": 10}\n',
             )
             self.assertIn("PASS", annotations("36", out)[-1])
-            (out / "p5-summary.txt").write_text((out / "p5-summary.txt").read_text() + "percent%test\n")
+            complete = (out / "p5-summary.txt").read_text()
+            (out / "p5-summary.txt").write_text(complete.replace('"uid_bytes": 0', '"uid_bytes": 1', 1))
+            self.assertIn("FAIL", annotations("36", out)[-1])
+            (out / "p5-summary.txt").write_text(complete.replace("P5 nogms app-UID positive control:", "missing"))
+            self.assertIn("FAIL", annotations("36", out)[-1])
+            (out / "p5-summary.txt").write_text(complete.replace('"uid_bytes": 10', '"uid_bytes": 0', 1))
+            self.assertIn("FAIL", annotations("36", out)[-1])
+            (out / "p5-summary.txt").write_text(complete + "percent%test\n")
             self.assertIn("%25", annotations("36", out)[0])
             (out / "p5-summary.txt").write_text((out / "p5-summary.txt").read_text().replace('"PASS"', '"BLOCKED"'))
             self.assertIn("FAIL", annotations("36", out)[-1])

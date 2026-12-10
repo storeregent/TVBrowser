@@ -1,5 +1,8 @@
 package dev.tvbrowse.browser.engine
 
+import android.os.Build
+import android.view.WindowInsets
+import android.view.inputmethod.InputMethodManager
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.state.ToggleableState
@@ -20,6 +23,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
 /** T-19: run once in a fresh app process and data state before the remaining browser suite. */
@@ -37,7 +41,7 @@ class WelcomeFirstRunTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val hooks = DebugHooks.from(instrumentation.targetContext).webViewTestHooks()
         val constructions = AtomicInteger(-1)
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             compose.waitUntil(PAGE_TIMEOUT_MS) { robot.exists("welcome") }
             compose.onNodeWithTag("welcome_title").assertIsDisplayed()
             compose.onNodeWithTag("welcome_suggestions").assertIsDisplayed()
@@ -69,6 +73,9 @@ class WelcomeFirstRunTest {
             try {
                 robot.waitUntilFocused(BrowserTestTags.ADDRESS_FIELD)
                 robot.pressKey("DPAD_CENTER")
+                // Focus alone precedes the asynchronous IME window/input-session transition. Injecting
+                // keys during that transition can lose them; wait for the real keyboard, not a delay.
+                compose.waitUntil(PAGE_TIMEOUT_MS) { keyboardReady(scenario) }
                 robot.typeText(robot.pageUrl("i1-pending"))
                 robot.pressKey("ENTER")
                 compose.waitUntil(PAGE_TIMEOUT_MS) { serverGet("i1-pending-state") == "pending" }
@@ -84,6 +91,20 @@ class WelcomeFirstRunTest {
             robot.waitForHome()
             assertFalse(robot.exists("welcome"))
         }
+    }
+
+    private fun keyboardReady(scenario: ActivityScenario<MainActivity>): Boolean {
+        val ready = AtomicBoolean(false)
+        scenario.onActivity { activity ->
+            val input = activity.getSystemService(InputMethodManager::class.java)
+            val visible = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                activity.window.decorView.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == true
+            } else {
+                true // Pre-R has no reliable IME visibility API; require an active input connection.
+            }
+            ready.set(visible && input.isAcceptingText)
+        }
+        return ready.get()
     }
 
     private fun serverGet(path: String): String {
