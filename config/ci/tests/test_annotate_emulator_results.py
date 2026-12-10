@@ -118,6 +118,23 @@ class AnnotateEmulatorResultsTest(unittest.TestCase):
         )
         self.assertIn("WelcomeFirstRunTest.kt:42", text)
 
+    def test_i2_failures_include_first_assertion_and_top_frames(self) -> None:
+        (self.out / "instrumentation.txt").write_text(
+            "INSTRUMENTATION_STATUS: class=dev.tvbrowse.browser.engine.I2ProbeTest\n"
+            "INSTRUMENTATION_STATUS: test=pointerAndScrollCandidates\n"
+            "INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: probe timeout\n"
+            "  at example.First.one(First.kt:1)\n"
+            "  at example.Second.two(Second.kt:2)\n"
+            "  at dev.tvbrowse.browser.engine.I2ProbeTest.test(I2ProbeTest.kt:70)\n"
+            "INSTRUMENTATION_STATUS_CODE: -2\nFAILURES!!!\nTests run: 1,  Failures: 1\n",
+        )
+        summary = "- **FAIL** instrumented tests (gmsDebug)\nResult: 1 failure(s)\n"
+        text = self.error_text(self.annotate(summary, "failure"))
+        self.assertIn("java.lang.AssertionError: probe timeout", text)
+        self.assertIn("at example.First.one(First.kt:1)", text)
+        self.assertIn("at example.Second.two(Second.kt:2)", text)
+        self.assertIn("at dev.tvbrowse.browser.engine.I2ProbeTest.test(I2ProbeTest.kt:70)", text)
+
     def test_nogms_failure_reports_first_assertion(self) -> None:
         (self.out / "nogms-privacy-instrumentation.txt").write_text(
             "INSTRUMENTATION_STATUS: class=dev.tvbrowse.browser.PrivacyDisclosureTest\n"

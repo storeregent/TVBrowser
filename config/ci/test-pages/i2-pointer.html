@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>I-2 pointer investigation</title>
+<style>
+body { font: 20px sans-serif; margin: 20px; }
+#close { position: absolute; right: 24px; top: 24px; width: 24px; height: 24px; padding: 0; }
+#hover-menu { display: inline-block; padding: 12px; background: #ddd; }
+#hover-target { display: none; padding: 12px; background: #afa; }
+#hover-menu:hover #hover-target { display: block; }
+#frame { width: 280px; height: 120px; }
+#events { white-space: pre-wrap; font: 13px monospace; max-height: 220px; overflow: auto; }
+</style></head><body>
+<h1>I-2 pointer investigation</h1>
+<button id="close" aria-label="Close">X</button>
+<div id="hover-menu">Hover menu<button id="hover-target">Hover item</button></div>
+<label>Choice <select id="select"><option>One</option><option>Two</option></select></label>
+<form id="text-form"><label>Text <input id="text" type="text"></label><button type="submit">Submit</button></form>
+<a id="link" href="#link-activated">Link</a>
+<iframe id="frame" title="Cross-origin button"></iframe>
+<h2>Events</h2><pre id="events"></pre>
+<script>
+window.i2Events = [];
+window.i2Submitted = false;
+document.getElementById('text-form').addEventListener('submit', event => {
+  event.preventDefault();
+  window.i2Submitted = true;
+});
+function record(event) {
+  const data = {type: event.type, target: event.target.id || event.target.tagName,
+    pointerType: event.pointerType || '', x: event.clientX, y: event.clientY,
+    button: event.button, buttons: event.buttons, time: event.timeStamp};
+  window.i2Events.push(data);
+  document.getElementById('events').textContent += JSON.stringify(data) + '\n';
+  console.log('I2_EVENT ' + JSON.stringify(data));
+}
+['pointerover', 'pointermove', 'pointerdown', 'pointerup', 'click', 'change'].forEach(
+  type => document.addEventListener(type, record, true));
+window.addEventListener('message', event => {
+  if (event.origin === `http://127.0.0.1:${location.port}` && event.data && event.data.i2Bounds) {
+    window.i2FrameBounds = event.data.i2Bounds;
+  }
+  if (event.origin === `http://127.0.0.1:${location.port}` && event.data && event.data.i2Frame) {
+    window.i2Events.push(event.data.i2Frame);
+    document.getElementById('events').textContent += JSON.stringify(event.data.i2Frame) + '\n';
+    console.log('I2_FRAME ' + JSON.stringify(event.data.i2Frame));
+  }
+});
+document.getElementById('frame').src = `http://127.0.0.1:${location.port}/i2-frame.html`;
+</script></body></html>

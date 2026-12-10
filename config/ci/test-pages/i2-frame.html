@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>I-2 cross-origin frame</title></head>
+<body><button id="frame-button">Frame button</button><script>
+const frameButton = document.getElementById('frame-button').getBoundingClientRect();
+parent.postMessage({i2Bounds: {x: frameButton.x, y: frameButton.y, width: frameButton.width, height: frameButton.height}},
+  `http://10.0.2.2:${location.port}`);
+['pointerover', 'pointermove', 'pointerdown', 'pointerup', 'click'].forEach(type =>
+  document.addEventListener(type, event => {
+    const data = {type: event.type, target: event.target.id || event.target.tagName,
+      pointerType: event.pointerType || '', x: event.clientX, y: event.clientY,
+      button: event.button, buttons: event.buttons, time: event.timeStamp};
+    console.log('I2_FRAME ' + JSON.stringify(data));
+    parent.postMessage({i2Frame: data}, `http://10.0.2.2:${location.port}`);
+  }, true));
+</script></body></html>

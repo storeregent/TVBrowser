@@ -84,7 +84,11 @@ def first_cause(stack: str) -> str:
         return "no stack trace reported"
     cause = lines[0]
     app_frame = next((line for line in lines if line.startswith("at dev.tvbrowse.")), None)
-    return f"{cause} ({app_frame})" if app_frame else cause
+    detail = f"{cause} ({app_frame})" if app_frame else cause
+    frames = [line for line in lines if line.startswith("at ")][:3]
+    if len(frames) > 1:
+        detail += "; top frames: " + " | ".join(frames)
+    return detail
 
 
 def run_end(text: str) -> list[str]:

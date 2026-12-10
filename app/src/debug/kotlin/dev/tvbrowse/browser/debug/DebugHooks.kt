@@ -8,6 +8,7 @@ import dagger.hilt.components.SingletonComponent
 import dev.tvbrowse.browser.core.engine.BrowserPreferences
 import dev.tvbrowse.browser.core.engine.SecurityDefaults
 import dev.tvbrowse.browser.engine.webview.WebViewProcessOwner
+import dev.tvbrowse.browser.engine.webview.debug.I2Probe
 import dev.tvbrowse.browser.engine.webview.debug.WebViewTestHooks
 import dev.tvbrowse.browser.feature.browser.debug.SearchUrlTestOverride
 
@@ -21,6 +22,8 @@ interface DebugHooks {
     fun processOwner(): WebViewProcessOwner
 
     fun webViewTestHooks(): WebViewTestHooks
+
+    fun i2Probe(): I2Probe
 
     fun preferences(): BrowserPreferences
 

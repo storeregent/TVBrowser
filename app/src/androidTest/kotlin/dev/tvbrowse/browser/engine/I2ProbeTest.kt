@@ -1,0 +1,265 @@
+package dev.tvbrowse.browser.engine
+
+import android.os.Build
+import android.os.Bundle
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.Window
+import android.view.WindowInsets
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import dev.tvbrowse.browser.MainActivity
+import dev.tvbrowse.browser.debug.DebugHooks
+import dev.tvbrowse.browser.engine.webview.debug.I2Probe
+import org.json.JSONObject
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
+
+/** I-2 experiments: observations, not claims that either candidate satisfies the brief. */
+@RunWith(AndroidJUnit4::class)
+class I2ProbeTest {
+    @get:Rule
+    val compose = engineComposeRule()
+    private val robot = BrowserRobot(compose)
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val probe: I2Probe by lazy { DebugHooks.from(instrumentation.targetContext).i2Probe() }
+
+    @Before
+    fun setup() {
+        robot.assumeSupportedWebView()
+        robot.resetEngine()
+    }
+
+    @Test
+    fun viewportCandidates() {
+        val trials = listOf(
+            Trial("baseline", null, false, false, 0),
+            Trial("wide-overview-auto", null, true, true, 0),
+            Trial("wide-overview-100", null, true, true, SCALE_100),
+            Trial("wide-overview-150", null, true, true, SCALE_150),
+            Trial("density-160", DENSITY_160, true, true, 0),
+            Trial("density-240", DENSITY_240, true, true, 0),
+        )
+        for (trial in trials) {
+            for (page in listOf("meta", "no-meta")) {
+                ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                    try {
+                        open(scenario, trial, "i2-viewport-$page.html", "measurements")
+                        compose.waitUntil(PAGE_TIMEOUT_MS) {
+                            evaluate("document.getElementById('measurements').textContent").startsWith("{")
+                        }
+                        val data = evaluate("document.getElementById('measurements').textContent")
+                        val point = point("text")
+                        main { probe.pointer(point.first, point.second, false, true) }
+                        val shown = keyboardShown(scenario)
+                        val focused = evaluate("String(document.activeElement.id==='text')")
+                        report("viewport ${trial.name} $page", "$data focused=$focused ime=$shown hud=NOT_TESTED")
+                    } finally {
+                        main { probe.close() }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun pointerAndScrollCandidates() {
+        for (mouse in listOf(true, false)) {
+            for (target in listOf("hover-menu", "select", "text", "link", "frame", "close")) {
+                ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                    try {
+                        open(scenario, Trial.DEFAULT, "i2-pointer.html", "events")
+                        if (target == "frame") compose.waitUntil(PAGE_TIMEOUT_MS) {
+                            evaluate("String(!!window.i2FrameBounds)") == "true"
+                        }
+                        val point = point(target)
+                        main { probe.pointer(point.first, point.second, mouse, target != "hover-menu") }
+                        val eventType = if (target == "hover-menu") "pointermove" else "click"
+                        val expected = if (target == "frame") "frame-button" else target
+                        val received = runCatching {
+                            compose.waitUntil(SCROLL_TIMEOUT_MS) {
+                                evaluate("String(window.i2Events.some(e=>e.type==='$eventType' && " +
+                                    "e.target==='$expected'))") == "true"
+                            }
+                        }.isSuccess
+                        val selected = if (target == "select" && received) {
+                            robot.pressKey("DPAD_DOWN")
+                            robot.pressKey("DPAD_CENTER")
+                            evaluate("document.getElementById('select').value")
+                        } else {
+                            "NOT_TESTED"
+                        }
+                        val result = evaluate(
+                            "JSON.stringify({bounds:(()=>{let r=document.getElementById('$target')" +
+                                ".getBoundingClientRect();" +
+                                "return {x:r.x,y:r.y,width:r.width,height:r.height,frame:window.i2FrameBounds}})()," +
+                                "events:window.i2Events,hover:" +
+                                "getComputedStyle(document.getElementById('hover-target')).display," +
+                                "active:document.activeElement.id})",
+                        )
+                        report(
+                            "pointer ${if (mouse) "mouse" else "touch"} $target",
+                            "viewPoint=${point.first},${point.second} received=$received selection=$selected $result",
+                        )
+                        if (target == "text") reportTextInput(scenario, mouse)
+                    } finally {
+                        main { probe.close() }
+                    }
+                }
+            }
+        }
+        for (target in listOf("inner", "outer-target")) {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                try {
+                    open(scenario, Trial.DEFAULT, "i2-scroll.html", "measurements")
+                    val point = point(target)
+                    val before = evaluate("document.getElementById('measurements').textContent")
+                    main { probe.scroll(point.first, point.second, -1f, 0f) }
+                    val changed = runCatching {
+                        compose.waitUntil(SCROLL_TIMEOUT_MS) {
+                            evaluate("document.getElementById('measurements').textContent") != before
+                        }
+                    }.isSuccess
+                    val after = evaluate("document.getElementById('measurements').textContent")
+                    report("scroll $target", "changed=$changed before=$before after=$after")
+                } finally {
+                    main { probe.close() }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun mouseDispatchBoundary() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            val count = AtomicInteger(0)
+            var original: Window.Callback? = null
+            try {
+                open(scenario, Trial.DEFAULT, "i2-pointer.html", "events")
+                scenario.onActivity { activity ->
+                    val callback = activity.window.callback
+                    original = callback
+                    activity.window.callback = object : Window.Callback by callback {
+                        override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+                            if (event.isFromSource(InputDevice.SOURCE_MOUSE)) count.incrementAndGet()
+                            return callback.dispatchGenericMotionEvent(event)
+                        }
+                    }
+                }
+                val point = point("hover-menu")
+                main { probe.pointer(point.first, point.second, true, false) }
+                val synthetic = count.get()
+                val origin = AtomicReference<Pair<Int, Int>>()
+                main { origin.set(probe.screenOrigin()) }
+                val x = (origin.get().first + point.first).toInt()
+                val y = (origin.get().second + point.second).toInt()
+                val command = robot.shell("input mouse motionevent HOVER_MOVE $x $y").trim().replace('\n', ' ')
+                val received = runCatching {
+                    compose.waitUntil(SCROLL_TIMEOUT_MS) { count.get() > synthetic }
+                }.isSuccess
+                report(
+                    "mouse dispatch", "direct=$synthetic shellReceived=$received count=${count.get()} shell=$command",
+                )
+            } finally {
+                scenario.onActivity { activity -> original?.let { activity.window.callback = it } }
+                main { probe.close() }
+            }
+        }
+    }
+
+    private fun reportTextInput(scenario: ActivityScenario<MainActivity>, mouse: Boolean) {
+        val shown = keyboardShown(scenario)
+        if (shown) {
+            robot.shell("input text i2test")
+            robot.pressKey("ENTER")
+            runCatching { compose.waitUntil(SCROLL_TIMEOUT_MS) { evaluate("String(i2Submitted)") == "true" } }
+        }
+        val value = evaluate("JSON.stringify({text:document.getElementById('text').value,submitted:i2Submitted})")
+        report("IME ${if (mouse) "mouse" else "touch"}", "shown=$shown $value")
+    }
+
+    private fun keyboardShown(scenario: ActivityScenario<MainActivity>): Boolean {
+        val visible = AtomicBoolean(false)
+        return runCatching {
+            compose.waitUntil(SCROLL_TIMEOUT_MS) {
+                scenario.onActivity { activity ->
+                    visible.set(
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                            activity.window.decorView.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == true,
+                    )
+                }
+                visible.get()
+            }
+        }.isSuccess
+    }
+
+    private fun open(scenario: ActivityScenario<MainActivity>, trial: Trial, name: String, id: String) {
+        scenario.onActivity { activity ->
+            probe.open(activity, trial.density, trial.wide, trial.overview, trial.scale, robot.pageUrl(name))
+        }
+        compose.waitUntil(PAGE_TIMEOUT_MS) {
+            runCatching { evaluate("String(!!document.getElementById('$id'))") == "true" }.getOrDefault(false)
+        }
+    }
+
+    private fun point(id: String): Pair<Float, Float> {
+        val script = "JSON.stringify((()=>{let r=document.getElementById('$id').getBoundingClientRect();" +
+            "let b='$id'==='frame'?window.i2FrameBounds:null;" +
+            "return {x:r.left+(b?b.x+b.width/2:r.width/2),y:r.top+(b?b.y+b.height/2:r.height/2)," +
+            "w:innerWidth,h:innerHeight}})())"
+        val rect = JSONObject(evaluate(script))
+        val size = AtomicReference<Pair<Int, Int>>()
+        main { size.set(probe.size()) }
+        return (rect.getDouble("x") * size.get().first / rect.getDouble("w")).toFloat() to
+            (rect.getDouble("y") * size.get().second / rect.getDouble("h")).toFloat()
+    }
+
+    private fun evaluate(script: String): String {
+        val done = CountDownLatch(1)
+        val result = AtomicReference<String?>()
+        main {
+            probe.evaluate(script) { value ->
+                result.set(value)
+                done.countDown()
+            }
+        }
+        check(done.await(EVALUATE_TIMEOUT_SECONDS, TimeUnit.SECONDS)) { "I-2 evaluate timed out" }
+        // evaluateJavascript JSON-encodes strings. Use JSONObject's parser rather than manually unescaping.
+        return JSONObject("{\"value\":${result.get() ?: "null"}}").optString("value", "")
+    }
+
+    private fun main(action: () -> Unit) = instrumentation.runOnMainSync { action() }
+
+    private fun report(label: String, value: String) {
+        instrumentation.sendStatus(0, Bundle().apply { putString("i2_result", "$label: $value") })
+    }
+
+    private data class Trial(
+        val name: String,
+        val density: Int?,
+        val wide: Boolean,
+        val overview: Boolean,
+        val scale: Int,
+    ) {
+        companion object {
+            val DEFAULT = Trial("baseline", null, false, false, 0)
+        }
+    }
+
+    private companion object {
+        const val SCALE_100 = 100
+        const val SCALE_150 = 150
+        const val DENSITY_160 = 160
+        const val DENSITY_240 = 240
+        const val EVALUATE_TIMEOUT_SECONDS = 10L
+        const val SCROLL_TIMEOUT_MS = 3_000L
+    }
+}

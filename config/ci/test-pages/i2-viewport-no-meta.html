@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<title>I-2 viewport investigation</title></head><body>
+<h1>I-2 viewport investigation</h1><p>Body text sample for computed size and readability.</p>
+<pre id="measurements"></pre><input id="text" aria-label="Test text field">
+<script>
+function measure() {
+  const values = {innerWidth, outerWidth, devicePixelRatio, screenWidth: screen.width,
+    bodyFontSize: getComputedStyle(document.body).fontSize};
+  document.getElementById('measurements').textContent = JSON.stringify(values);
+  console.log('I2_VIEWPORT ' + JSON.stringify(values));
+}
+addEventListener('resize', measure); measure();
+</script></body></html>

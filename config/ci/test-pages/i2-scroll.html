@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>I-2 scroll investigation</title><style>
+body { font: 20px sans-serif; min-height: 3500px; }
+#inner { width: 300px; height: 220px; overflow: auto; border: 2px solid; }
+#inner-content { height: 1800px; }
+#outer-target { position: absolute; left: 400px; top: 120px; width: 200px; height: 200px; background: #ddd; }
+#measurements { position: fixed; right: 10px; top: 10px; background: white; }
+</style></head><body><h1>I-2 scroll investigation</h1>
+<div id="inner"><div id="inner-content">Inner scroll area</div></div>
+<div id="outer-target">Outer scroll area</div><pre id="measurements"></pre>
+<script>
+function report() { document.getElementById('measurements').textContent = JSON.stringify({
+  inner: document.getElementById('inner').scrollTop, outer: window.scrollY}); }
+addEventListener('scroll', report); document.getElementById('inner').addEventListener('scroll', report); report();
+</script></body></html>
