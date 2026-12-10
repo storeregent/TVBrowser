@@ -72,38 +72,61 @@ class I2Probe @Inject constructor(
         return coords[0] to coords[1]
     }
 
-    /** A: hover and mouse button events; B: touchscreen down/up. Coordinates are local view pixels. */
-    fun pointer(x: Float, y: Float, mouse: Boolean, click: Boolean) {
-        val web = checkNotNull(view)
-        val source = if (mouse) InputDevice.SOURCE_MOUSE else InputDevice.SOURCE_TOUCHSCREEN
-        val tool = if (mouse) MotionEvent.TOOL_TYPE_MOUSE else MotionEvent.TOOL_TYPE_FINGER
+    /** A: hover only. The click candidates are separate experiments. */
+    fun hover(x: Float, y: Float) {
+        sendPointer(x to y, true, MotionEvent.ACTION_HOVER_MOVE, 0, SystemClock.uptimeMillis())
+    }
+
+    /** B: a touchscreen down/up tap; C combines [hover] with this tap. */
+    fun touchTap(x: Float, y: Float) {
         val now = SystemClock.uptimeMillis()
-        fun send(action: Int, buttons: Int, generic: Boolean) {
-            val properties = MotionEvent.PointerProperties().apply {
-                id = 0
-                toolType = tool
-            }
-            val coords = MotionEvent.PointerCoords().apply {
-                this.x = x
-                this.y = y
-                pressure = 1f
-                size = 1f
-            }
-            val event = MotionEvent.obtain(
-                now, SystemClock.uptimeMillis(), action, 1, arrayOf(properties), arrayOf(coords),
-                0, buttons, 1f, 1f, 0, 0, source, 0,
-            )
-            try {
-                if (generic) web.dispatchGenericMotionEvent(event) else web.dispatchTouchEvent(event)
-            } finally {
-                event.recycle()
-            }
+        sendPointer(x to y, false, MotionEvent.ACTION_DOWN, 0, now)
+        sendPointer(x to y, false, MotionEvent.ACTION_UP, 0, now)
+    }
+
+    /** A2: record-only public-API mouse sequence. actionButton cannot be set via public API. */
+    fun mouseButtonClick(x: Float, y: Float): List<Int> {
+        val now = SystemClock.uptimeMillis()
+        return listOf(
+            sendPointer(x to y, true, MotionEvent.ACTION_DOWN, MotionEvent.BUTTON_PRIMARY, now),
+            sendPointer(x to y, true, MotionEvent.ACTION_BUTTON_PRESS, MotionEvent.BUTTON_PRIMARY, now),
+            sendPointer(x to y, true, MotionEvent.ACTION_BUTTON_RELEASE, 0, now),
+            sendPointer(x to y, true, MotionEvent.ACTION_UP, 0, now),
+        )
+    }
+
+    private fun sendPointer(
+        point: Pair<Float, Float>,
+        mouse: Boolean,
+        action: Int,
+        buttons: Int,
+        downTime: Long,
+    ): Int {
+        val properties = MotionEvent.PointerProperties().apply {
+            id = 0
+            toolType = if (mouse) MotionEvent.TOOL_TYPE_MOUSE else MotionEvent.TOOL_TYPE_FINGER
         }
-        if (mouse) send(MotionEvent.ACTION_HOVER_MOVE, 0, true)
-        if (click) {
-            val button = if (mouse) MotionEvent.BUTTON_PRIMARY else 0
-            send(MotionEvent.ACTION_DOWN, button, false)
-            send(MotionEvent.ACTION_UP, 0, false)
+        val coords = MotionEvent.PointerCoords().apply {
+            x = point.first
+            y = point.second
+            pressure = 1f
+            size = 1f
+        }
+        val source = if (mouse) InputDevice.SOURCE_MOUSE else InputDevice.SOURCE_TOUCHSCREEN
+        val event = MotionEvent.obtain(
+            downTime, SystemClock.uptimeMillis(), action, 1, arrayOf(properties), arrayOf(coords),
+            0, buttons, 1f, 1f, 0, 0, source, 0,
+        )
+        try {
+            val actionButton = event.actionButton
+            if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_UP) {
+                checkNotNull(view).dispatchTouchEvent(event)
+            } else {
+                checkNotNull(view).dispatchGenericMotionEvent(event)
+            }
+            return actionButton
+        } finally {
+            event.recycle()
         }
     }
 

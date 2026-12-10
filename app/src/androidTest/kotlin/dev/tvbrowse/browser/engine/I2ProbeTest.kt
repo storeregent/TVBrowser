@@ -64,7 +64,7 @@ class I2ProbeTest {
                 }
                 val data = evaluate("document.getElementById('measurements').textContent")
                 val point = point("text")
-                main { probe.pointer(point.first, point.second, false, true) }
+                main { probe.touchTap(point.first, point.second) }
                 val shown = keyboardShown(scenario)
                 val focused = evaluate("String(document.activeElement.id==='text')")
                 report("viewport ${trial.name} $page", "$data focused=$focused ime=$shown hud=NOT_TESTED")
@@ -76,9 +76,9 @@ class I2ProbeTest {
 
     @Test
     fun pointerAndScrollCandidates() {
-        for (mouse in listOf(true, false)) {
+        for (candidate in Candidate.entries) {
             for (target in listOf("hover-menu", "select", "text", "link", "frame", "close")) {
-                pointerTrial(mouse, target)
+                pointerTrial(candidate, target)
             }
         }
         for (target in listOf("inner", "outer-target")) {
@@ -102,7 +102,7 @@ class I2ProbeTest {
         }
     }
 
-    private fun pointerTrial(mouse: Boolean, target: String) {
+    private fun pointerTrial(candidate: Candidate, target: String) {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             try {
                 open(scenario, Trial.DEFAULT, "i2-pointer.html", "events")
@@ -110,35 +110,72 @@ class I2ProbeTest {
                     compose.waitUntil(PAGE_TIMEOUT_MS) { evaluate("String(!!window.i2FrameBounds)") == "true" }
                 }
                 val point = point(target)
-                main { probe.pointer(point.first, point.second, mouse, target != "hover-menu") }
-                val eventType = if (target == "hover-menu") "pointermove" else "click"
                 val expected = if (target == "frame") "frame-button" else target
-                val received = awaitPointerEvent(eventType, expected)
-                val selected = if (target == "select" && received) {
+                val hover = observeHover(candidate, point, expected)
+                val hoverDisplay = if (hover != "NOT_TESTED") {
+                    evaluate("getComputedStyle(document.getElementById('hover-target')).display")
+                } else {
+                    "NOT_TESTED"
+                }
+                val buttons = injectClick(candidate, point)
+                val received = if (candidate == Candidate.A_HOVER) {
+                    hover
+                } else {
+                    awaitPointerEvent("click", expected).toString()
+                }
+                val result = pointerSummary(target)
+                val selected = if (target == "select" && received == "true") {
                     robot.pressKey("DPAD_DOWN")
                     robot.pressKey("DPAD_CENTER")
                     evaluate("document.getElementById('select').value")
                 } else {
                     "NOT_TESTED"
                 }
-                val result = evaluate(
-                    "JSON.stringify({bounds:(()=>{let r=document.getElementById('$target')" +
-                        ".getBoundingClientRect();" +
-                        "return {x:r.x,y:r.y,width:r.width,height:r.height,frame:window.i2FrameBounds}})()," +
-                        "events:window.i2Events,hover:" +
-                        "getComputedStyle(document.getElementById('hover-target')).display," +
-                        "active:document.activeElement.id})",
-                )
                 report(
-                    "pointer ${if (mouse) "mouse" else "touch"} $target",
-                    "viewPoint=${point.first},${point.second} received=$received selection=$selected $result",
+                    "pointer ${candidate.label} $target",
+                    "viewPoint=${point.first},${point.second} hover=$hover hoverDisplay=$hoverDisplay " +
+                        "received=$received actionButtons=$buttons selection=$selected $result",
                 )
-                if (target == "text") reportTextInput(scenario, mouse)
+                if (target == "text" && candidate != Candidate.A_HOVER) {
+                    reportTextInput(scenario, candidate, result)
+                }
             } finally {
                 main { probe.close() }
             }
         }
     }
+
+    private fun observeHover(candidate: Candidate, point: Pair<Float, Float>, expected: String): String {
+        if (candidate != Candidate.A_HOVER && candidate != Candidate.C) return "NOT_TESTED"
+        main { probe.hover(point.first, point.second) }
+        return awaitPointerEvent("pointermove", expected).toString()
+    }
+
+    private fun injectClick(candidate: Candidate, point: Pair<Float, Float>): String {
+        val buttons = AtomicReference<List<Int>>()
+        main {
+            when (candidate) {
+                Candidate.A_HOVER -> Unit
+                Candidate.A2 -> buttons.set(probe.mouseButtonClick(point.first, point.second))
+                Candidate.B, Candidate.C -> probe.touchTap(point.first, point.second)
+            }
+        }
+        return buttons.get()?.toString() ?: "NOT_TESTED"
+    }
+
+    /** Counts cover all recorded targets, including frame messages, so unintended duplicate clicks stay visible. */
+    private fun pointerSummary(target: String): String = evaluate(
+        "JSON.stringify((()=>{let e=window.i2Events;" +
+            "let count=t=>e.filter(v=>v.type===t).length;" +
+            "let types=t=>[...new Set(e.filter(v=>v.type===t).map(v=>v.pointerType||'unknown'))];" +
+            "let r=document.getElementById('$target').getBoundingClientRect();" +
+            "return {pointerdown:count('pointerdown'),pointerup:count('pointerup'),click:count('click')," +
+            "pointerType:{down:types('pointerdown'),up:types('pointerup'),click:types('click')," +
+            "hover:types('pointermove')},bounds:{x:r.x,y:r.y,width:r.width,height:r.height," +
+            "frame:window.i2FrameBounds},events:e.map(v=>[v.type,v.target,v.pointerType,v.x,v.y])," +
+            "hover:getComputedStyle(document.getElementById('hover-target')).display," +
+            "active:document.activeElement.id}})())",
+    )
 
     private fun awaitPointerEvent(eventType: String, expected: String): Boolean = runCatching {
         compose.waitUntil(SCROLL_TIMEOUT_MS) {
@@ -167,7 +204,7 @@ class I2ProbeTest {
                     }
                 }
                 val point = point("hover-menu")
-                main { probe.pointer(point.first, point.second, true, false) }
+                main { probe.hover(point.first, point.second) }
                 val synthetic = count.get()
                 val origin = AtomicReference<Pair<Int, Int>>()
                 main { origin.set(probe.screenOrigin()) }
@@ -188,7 +225,7 @@ class I2ProbeTest {
         }
     }
 
-    private fun reportTextInput(scenario: ActivityScenario<MainActivity>, mouse: Boolean) {
+    private fun reportTextInput(scenario: ActivityScenario<MainActivity>, candidate: Candidate, summary: String) {
         val shown = keyboardShown(scenario)
         if (shown) {
             robot.shell("input text i2test")
@@ -196,7 +233,7 @@ class I2ProbeTest {
             runCatching { compose.waitUntil(SCROLL_TIMEOUT_MS) { evaluate("String(i2Submitted)") == "true" } }
         }
         val value = evaluate("JSON.stringify({text:document.getElementById('text').value,submitted:i2Submitted})")
-        report("IME ${if (mouse) "mouse" else "touch"}", "shown=$shown $value")
+        report("IME ${candidate.label}", "shown=$shown $value $summary")
     }
 
     private fun keyboardShown(scenario: ActivityScenario<MainActivity>): Boolean {
@@ -257,6 +294,10 @@ class I2ProbeTest {
 
     private fun report(label: String, value: String) {
         instrumentation.sendStatus(0, Bundle().apply { putString("i2_result", "$label: $value") })
+    }
+
+    private enum class Candidate(val label: String) {
+        A_HOVER("A-hover"), A2("A2"), B("B"), C("C"),
     }
 
     private data class Trial(
