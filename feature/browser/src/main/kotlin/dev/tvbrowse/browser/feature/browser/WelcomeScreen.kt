@@ -52,7 +52,9 @@ fun WelcomeScreen(state: WelcomeState, saveFailed: Boolean, onAction: (WelcomeAc
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(TvLayout.Space4)) {
                     WelcomeDisclosure()
                     Text(
-                        stringResource(R.string.welcome_choose_engine), color = TvColors.TextPrimary, style = TvType.Title,
+                        stringResource(R.string.welcome_choose_engine),
+                        color = TvColors.TextPrimary,
+                        style = TvType.Title,
                     )
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(TvLayout.Space1)) {
@@ -60,7 +62,9 @@ fun WelcomeScreen(state: WelcomeState, saveFailed: Boolean, onAction: (WelcomeAc
                     SuggestionsChoice(state.suggestionsEnabled, onAction)
                     if (saveFailed) {
                         Text(
-                            stringResource(R.string.welcome_storage_error), color = TvColors.Warning, style = TvType.Body,
+                            stringResource(R.string.welcome_storage_error),
+                            color = TvColors.Warning,
+                            style = TvType.Body,
                         )
                     }
                     TvAction(
@@ -68,7 +72,9 @@ fun WelcomeScreen(state: WelcomeState, saveFailed: Boolean, onAction: (WelcomeAc
                         modifier = Modifier.heightIn(min = TvLayout.MinFocusable).testTag("welcome_continue"),
                     ) {
                         Text(
-                            stringResource(R.string.welcome_continue), color = TvColors.TextPrimary, style = TvType.Body,
+                            stringResource(R.string.welcome_continue),
+                            color = TvColors.TextPrimary,
+                            style = TvType.Body,
                         )
                     }
                 }
@@ -81,7 +87,9 @@ fun WelcomeScreen(state: WelcomeState, saveFailed: Boolean, onAction: (WelcomeAc
 @Composable
 private fun WelcomeDisclosure() {
     Text(
-        stringResource(R.string.welcome_title), color = TvColors.TextPrimary, style = TvType.Display,
+        stringResource(R.string.welcome_title),
+        color = TvColors.TextPrimary,
+        style = TvType.Display,
         modifier = Modifier.testTag("welcome_title"),
     )
     Text(stringResource(R.string.welcome_privacy), color = TvColors.TextSecondary, style = TvType.Caption)

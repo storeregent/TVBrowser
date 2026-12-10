@@ -104,14 +104,22 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             AppContent(
-                viewModel, startup, engineSurface, inputController, overlay,
-                SettingsHost(settings, settingsOpen, { settingsOpen = it }, { settingsBack = it }),
+                browser = BrowserHost(viewModel, engineSurface, inputController, overlay),
+                startup = startup,
+                settings = SettingsHost(settings, settingsOpen, { settingsOpen = it }, { settingsBack = it }),
             )
         }
     }
 }
 
-/** Route first-run and browser content without creating an engine view on Welcome. */
+/** Browser dependencies are grouped separately from the Settings destination. */
+private class BrowserHost(
+    val model: BrowserViewModel,
+    val surface: EngineSurface,
+    val input: InputController,
+    val overlay: DiagnosticsOverlay?,
+)
+
 private class SettingsHost(
     val model: SettingsViewModel,
     val open: Boolean,
@@ -119,27 +127,25 @@ private class SettingsHost(
     val registerBack: (() -> Unit) -> Unit,
 )
 
+/** Route first-run and browser content without creating an engine view on Welcome. */
 @Composable
 private fun AppContent(
-    viewModel: BrowserViewModel,
+    browser: BrowserHost,
     startup: StartupViewModel,
-    engineSurface: EngineSurface,
-    inputController: InputController,
-    overlay: DiagnosticsOverlay?,
     settings: SettingsHost,
 ) {
     val dispatcherOwner = LocalOnBackPressedDispatcherOwner.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(inputController, dispatcherOwner, lifecycleOwner) {
-        dispatcherOwner?.let { inputController.attach(it.onBackPressedDispatcher, lifecycleOwner) }
-        onDispose { inputController.detach() }
+    DisposableEffect(browser.input, dispatcherOwner, lifecycleOwner) {
+        dispatcherOwner?.let { browser.input.attach(it.onBackPressedDispatcher, lifecycleOwner) }
+        onDispose { browser.input.detach() }
     }
     TvBrowseTheme {
-        val keys = if (overlay == null) {
+        val keys = if (browser.overlay == null) {
             Modifier
         } else {
             Modifier.onPreviewKeyEvent { event ->
-                overlay.onKeyEvent(event.nativeKeyEvent)
+                browser.overlay.onKeyEvent(event.nativeKeyEvent)
                 false
             }
         }
@@ -147,9 +153,9 @@ private fun AppContent(
             val route by startup.route.collectAsStateWithLifecycle()
             SideEffect {
                 if (settings.open) {
-                    inputController.render(BackDecision.AppHandles)
+                    browser.input.render(BackDecision.AppHandles)
                 } else if (route != StartupRoute.Browser) {
-                    inputController.render(BackDecision.SystemFinishes)
+                    browser.input.render(BackDecision.SystemFinishes)
                 }
             }
             when (route) {
@@ -171,15 +177,15 @@ private fun AppContent(
                     )
                 } else {
                     BrowserScreen(
-                        viewModel = viewModel,
-                        engineSurface = engineSurface,
-                        inputController = inputController,
+                        viewModel = browser.model,
+                        engineSurface = browser.surface,
+                        inputController = browser.input,
                         onSettings = { settings.setOpen(true) },
                     )
                 }
                 else -> StartupMessage(route)
             }
-            overlay?.Strip(modifier = Modifier.fillMaxSize())
+            browser.overlay?.Strip(modifier = Modifier.fillMaxSize())
         }
     }
 }

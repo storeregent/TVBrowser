@@ -30,6 +30,21 @@ awk -v dir="$blocks_dir" '
 ' "$log"
 for block in $(find "$blocks_dir" -name 'block-*.txt' | sort -V | head -n 6); do
   emit "$title - what went wrong" "$(head -n 80 "$block")"
+  # Long detekt reports otherwise exceed the GitHub annotation limit; retain every finding in bounded chunks.
+  if grep -q 'detekt failed.*finding(s)' "$block"; then
+    part=0
+    while IFS= read -r -d '' chunk; do
+      part=$((part + 1))
+      [ "$part" -le 6 ] || break
+      emit "$title - detekt findings part $part" "$chunk"
+    done < <(awk '
+      /^  [[:alnum:]]+ - / {
+        if (size + length($0) > 2500 && size > 0) { printf "%c", 0; size = 0 }
+        print; size += length($0) + 1
+      }
+      END { if (size > 0) printf "%c", 0 }
+    ' "$block")
+  fi
 done
 rm -rf "$blocks_dir"
 

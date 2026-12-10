@@ -126,9 +126,8 @@ class SettingsIntegrationTest {
             compose.waitUntil(PAGE_TIMEOUT_MS) { !robot.exists("settings") }
             robot.waitForPageText("Settings video test")
             assertEquals("Settings must retain the same WebView", viewId, robot.liveWebViewId())
-            assertFalse("Settings must not reload the page", robot.navigationTrace().any {
-                it.kind == NavigationEventKind.Started
-            })
+            val reloaded = robot.navigationTrace().any { it.kind == NavigationEventKind.Started }
+            assertFalse("Settings must not reload the page", reloaded)
         }
     }
 
