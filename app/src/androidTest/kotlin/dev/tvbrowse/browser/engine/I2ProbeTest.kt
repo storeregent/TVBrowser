@@ -169,8 +169,7 @@ class I2ProbeTest {
     private fun focusProbe(request: Boolean = true): String {
         val focus = AtomicReference<Pair<Boolean, Boolean>>()
         main {
-            if (request) probe.requestFocus()
-            focus.set(probe.focusState())
+            focus.set(probe.focusState(request))
         }
         return "view:${focus.get().first},window:${focus.get().second}"
     }

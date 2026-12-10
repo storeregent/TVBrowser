@@ -66,9 +66,10 @@ class I2Probe @Inject constructor(
 
     fun size(): Pair<Int, Int> = checkNotNull(view).let { it.width to it.height }
 
-    fun requestFocus() = checkNotNull(view).requestFocus()
-
-    fun focusState(): Pair<Boolean, Boolean> = checkNotNull(view).let { it.hasFocus() to it.hasWindowFocus() }
+    fun focusState(request: Boolean): Pair<Boolean, Boolean> = checkNotNull(view).let {
+        if (request) it.requestFocus()
+        it.hasFocus() to it.hasWindowFocus()
+    }
 
     fun screenOrigin(): Pair<Int, Int> {
         val coords = IntArray(2)
