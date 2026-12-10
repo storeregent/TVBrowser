@@ -28,7 +28,7 @@ data class CursorState(
     val vy: Double = 0.0,
     val held: CursorDirection = CursorDirection(0, 0),
     val lastFrameNanos: Long? = null,
-    val pressNanos: Long? = null,
+    val heldNanos: Long = 0L,
     val pressX: Double = x,
     val pressY: Double = y,
 ) {
@@ -42,7 +42,8 @@ object CursorPhysics {
     const val MAX_SPEED_PX_PER_SECOND = 2600.0
     const val PRECISION_SECONDS = 0.15
     const val ACCELERATION_SECONDS = 0.35
-    const val FRICTION_PX_PER_SECOND_SQUARED = 4000.0
+    const val FRICTION_PX_PER_SECOND_SQUARED = 75_000.0
+    const val MAX_FRAME_NANOS = 50_000_000L
     private const val NANOS_PER_SECOND = 1_000_000_000.0
     private const val CUBIC_INTEGRAL_DIVISOR = 4.0
 
@@ -54,23 +55,31 @@ object CursorPhysics {
             return base.copy(
                 held = held,
                 lastFrameNanos = frameNanos,
-                pressNanos = if (held.isStill) null else frameNanos,
+                heldNanos = 0L,
                 pressX = base.x,
                 pressY = base.y,
                 vx = 0.0,
                 vy = 0.0,
             )
         }
-        val elapsed = (frameNanos - previous) / NANOS_PER_SECOND
-        val next = if (base.held.isStill) glide(base, elapsed) else moveHeld(base, held, frameNanos)
-        return clamp(next.copy(held = held, lastFrameNanos = frameNanos), bounds)
+        val elapsedNanos = (frameNanos - previous).coerceAtMost(MAX_FRAME_NANOS)
+        val elapsed = elapsedNanos / NANOS_PER_SECOND
+        val next = if (base.held.isStill) glide(base, elapsed) else moveHeld(base, held, elapsedNanos)
+        val bounded = clamp(next.copy(held = held, lastFrameNanos = frameNanos), bounds)
+        return if (reversed(base.held, held)) {
+            bounded.copy(vx = 0.0, vy = 0.0, heldNanos = 0L, pressX = bounded.x, pressY = bounded.y)
+        } else {
+            bounded
+        }
     }
 
-    private fun moveHeld(state: CursorState, held: CursorDirection, now: Long): CursorState {
-        val start = checkNotNull(state.pressNanos)
-        val previous = checkNotNull(state.lastFrameNanos)
-        val before = (previous - start) / NANOS_PER_SECOND
-        val after = (now - start) / NANOS_PER_SECOND
+    private fun reversed(previous: CursorDirection, current: CursorDirection): Boolean =
+        previous.x * current.x < 0 || previous.y * current.y < 0
+
+    private fun moveHeld(state: CursorState, held: CursorDirection, elapsedNanos: Long): CursorState {
+        val before = state.heldNanos / NANOS_PER_SECOND
+        val duration = state.heldNanos + elapsedNanos
+        val after = duration / NANOS_PER_SECOND
         val length = hypot(state.held.x.toDouble(), state.held.y.toDouble())
         val dx = state.held.x / length
         val dy = state.held.y / length
@@ -80,7 +89,7 @@ object CursorPhysics {
                 y = state.pressY + SHORT_STEP_PX * dy,
                 vx = 0.0,
                 vy = 0.0,
-                pressNanos = null,
+                heldNanos = 0L,
             )
         }
         val distance = positionAt(after) - positionAt(before)
@@ -90,7 +99,7 @@ object CursorPhysics {
             y = state.y + distance * dy,
             vx = speed * dx,
             vy = speed * dy,
-            pressNanos = if (held.isStill) null else start,
+            heldNanos = if (held.isStill) 0L else duration,
         )
     }
 

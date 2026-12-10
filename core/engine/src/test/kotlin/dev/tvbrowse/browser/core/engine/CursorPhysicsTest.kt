@@ -47,10 +47,10 @@ class CursorPhysicsTest {
         val held = frames(start, right, 10, 600)
         val released = CursorPhysics.step(held, still, 610 * NANOS_PER_MS, bounds)
         assertTrue(released.needsFrame)
-        val gliding = frames(released, still, 620, 700)
+        val gliding = frames(released, still, 620, 630)
         assertTrue(gliding.x > released.x)
         assertTrue(gliding.vx < released.vx)
-        val stopped = frames(gliding, still, 710, 2000)
+        val stopped = frames(gliding, still, 640, 670)
         assertEquals(0.0, stopped.vx, EPSILON)
         assertFalse(stopped.needsFrame)
     }
@@ -89,18 +89,26 @@ class CursorPhysicsTest {
 
     @Test
     fun timeBasedMotionDoesNotDependOnFrameFrequency() {
-        val first = CursorPhysics.step(at(), right, 0L, bounds)
-        val smooth = frames(first, right, 10, 1000)
-        val oneFrame = CursorPhysics.step(first, right, 1000 * NANOS_PER_MS, bounds)
-        assertEquals(smooth.x, oneFrame.x, EPSILON)
-        assertEquals(smooth.vx, oneFrame.vx, EPSILON)
+        fun sampled(interval: Int): CursorState {
+            var state = CursorPhysics.step(at(), right, 0L, bounds)
+            var ms = interval
+            while (ms < 990) {
+                state = CursorPhysics.step(state, right, ms * NANOS_PER_MS, bounds)
+                ms += interval
+            }
+            return CursorPhysics.step(state, right, 990 * NANOS_PER_MS, bounds)
+        }
+        val frequent = sampled(16)
+        val slower = sampled(33)
+        assertEquals(frequent.x, slower.x, EPSILON)
+        assertEquals(frequent.vx, slower.vx, EPSILON)
     }
 
     @Test
     fun acceptsDirectionChangesAndRejectsInvalidInput() {
         val first = CursorPhysics.step(at(x = 100.0, y = 100.0), right, 0L, bounds)
-        val turn = CursorPhysics.step(first, CursorDirection(0, 1), 300 * NANOS_PER_MS, bounds)
-        val moved = CursorPhysics.step(turn, CursorDirection(0, 1), 400 * NANOS_PER_MS, bounds)
+        val turn = CursorPhysics.step(first, CursorDirection(0, 1), 40 * NANOS_PER_MS, bounds)
+        val moved = CursorPhysics.step(turn, CursorDirection(0, 1), 80 * NANOS_PER_MS, bounds)
         assertTrue(moved.x > 100.0 && moved.y > 100.0)
         assertTrue(runCatching { CursorDirection(2, 0) }.isFailure)
         assertTrue(runCatching { CursorBounds(1.0, 0.0, 0.0, 1.0) }.isFailure)
