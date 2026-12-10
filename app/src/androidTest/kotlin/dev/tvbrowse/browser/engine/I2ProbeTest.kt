@@ -217,7 +217,9 @@ class I2ProbeTest {
     private fun open(scenario: ActivityScenario<MainActivity>, trial: Trial, name: String, id: String) {
         scenario.onActivity { activity ->
             probe.open(
-                activity, I2Probe.Settings(trial.density, trial.wide, trial.overview, trial.scale), robot.pageUrl(name),
+                activity,
+                I2Probe.Settings(trial.density, trial.wide, trial.overview, trial.scale),
+                robot.pageUrl(name),
             )
         }
         compose.waitUntil(PAGE_TIMEOUT_MS) {
