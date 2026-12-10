@@ -29,6 +29,9 @@ object TvLayout {
     val ProgressThickness = 3.dp
     val IconSize = 24.dp
 
+    /** The virtual page cursor, independent of the WebView layer. */
+    val CursorSize = 32.dp
+
     /** Vertical gap between a title and its text. */
     val Gap: Dp = 16.dp
 

@@ -2,6 +2,7 @@ package dev.tvbrowse.browser.feature.browser
 
 /** Compose test tags that the instrumented tests use to find the feature's nodes. */
 object BrowserTestTags {
+    const val CURSOR = "cursor"
     const val HUD = "hud"
     const val HUD_HINT = "hud_hint"
     const val HUD_BACK = "hud_back"
