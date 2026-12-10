@@ -50,22 +50,26 @@ class I2ProbeTest {
         )
         for (trial in trials) {
             for (page in listOf("meta", "no-meta")) {
-                ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-                    try {
-                        open(scenario, trial, "i2-viewport-$page.html", "measurements")
-                        compose.waitUntil(PAGE_TIMEOUT_MS) {
-                            evaluate("document.getElementById('measurements').textContent").startsWith("{")
-                        }
-                        val data = evaluate("document.getElementById('measurements').textContent")
-                        val point = point("text")
-                        main { probe.pointer(point.first, point.second, false, true) }
-                        val shown = keyboardShown(scenario)
-                        val focused = evaluate("String(document.activeElement.id==='text')")
-                        report("viewport ${trial.name} $page", "$data focused=$focused ime=$shown hud=NOT_TESTED")
-                    } finally {
-                        main { probe.close() }
-                    }
+                viewportTrial(trial, page)
+            }
+        }
+    }
+
+    private fun viewportTrial(trial: Trial, page: String) {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            try {
+                open(scenario, trial, "i2-viewport-$page.html", "measurements")
+                compose.waitUntil(PAGE_TIMEOUT_MS) {
+                    evaluate("document.getElementById('measurements').textContent").startsWith("{")
                 }
+                val data = evaluate("document.getElementById('measurements').textContent")
+                val point = point("text")
+                main { probe.pointer(point.first, point.second, false, true) }
+                val shown = keyboardShown(scenario)
+                val focused = evaluate("String(document.activeElement.id==='text')")
+                report("viewport ${trial.name} $page", "$data focused=$focused ime=$shown hud=NOT_TESTED")
+            } finally {
+                main { probe.close() }
             }
         }
     }
@@ -74,46 +78,7 @@ class I2ProbeTest {
     fun pointerAndScrollCandidates() {
         for (mouse in listOf(true, false)) {
             for (target in listOf("hover-menu", "select", "text", "link", "frame", "close")) {
-                ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-                    try {
-                        open(scenario, Trial.DEFAULT, "i2-pointer.html", "events")
-                        if (target == "frame") compose.waitUntil(PAGE_TIMEOUT_MS) {
-                            evaluate("String(!!window.i2FrameBounds)") == "true"
-                        }
-                        val point = point(target)
-                        main { probe.pointer(point.first, point.second, mouse, target != "hover-menu") }
-                        val eventType = if (target == "hover-menu") "pointermove" else "click"
-                        val expected = if (target == "frame") "frame-button" else target
-                        val received = runCatching {
-                            compose.waitUntil(SCROLL_TIMEOUT_MS) {
-                                evaluate("String(window.i2Events.some(e=>e.type==='$eventType' && " +
-                                    "e.target==='$expected'))") == "true"
-                            }
-                        }.isSuccess
-                        val selected = if (target == "select" && received) {
-                            robot.pressKey("DPAD_DOWN")
-                            robot.pressKey("DPAD_CENTER")
-                            evaluate("document.getElementById('select').value")
-                        } else {
-                            "NOT_TESTED"
-                        }
-                        val result = evaluate(
-                            "JSON.stringify({bounds:(()=>{let r=document.getElementById('$target')" +
-                                ".getBoundingClientRect();" +
-                                "return {x:r.x,y:r.y,width:r.width,height:r.height,frame:window.i2FrameBounds}})()," +
-                                "events:window.i2Events,hover:" +
-                                "getComputedStyle(document.getElementById('hover-target')).display," +
-                                "active:document.activeElement.id})",
-                        )
-                        report(
-                            "pointer ${if (mouse) "mouse" else "touch"} $target",
-                            "viewPoint=${point.first},${point.second} received=$received selection=$selected $result",
-                        )
-                        if (target == "text") reportTextInput(scenario, mouse)
-                    } finally {
-                        main { probe.close() }
-                    }
-                }
+                pointerTrial(mouse, target)
             }
         }
         for (target in listOf("inner", "outer-target")) {
@@ -136,6 +101,53 @@ class I2ProbeTest {
             }
         }
     }
+
+    private fun pointerTrial(mouse: Boolean, target: String) {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            try {
+                open(scenario, Trial.DEFAULT, "i2-pointer.html", "events")
+                if (target == "frame") {
+                    compose.waitUntil(PAGE_TIMEOUT_MS) { evaluate("String(!!window.i2FrameBounds)") == "true" }
+                }
+                val point = point(target)
+                main { probe.pointer(point.first, point.second, mouse, target != "hover-menu") }
+                val eventType = if (target == "hover-menu") "pointermove" else "click"
+                val expected = if (target == "frame") "frame-button" else target
+                val received = awaitPointerEvent(eventType, expected)
+                val selected = if (target == "select" && received) {
+                    robot.pressKey("DPAD_DOWN")
+                    robot.pressKey("DPAD_CENTER")
+                    evaluate("document.getElementById('select').value")
+                } else {
+                    "NOT_TESTED"
+                }
+                val result = evaluate(
+                    "JSON.stringify({bounds:(()=>{let r=document.getElementById('$target')" +
+                        ".getBoundingClientRect();" +
+                        "return {x:r.x,y:r.y,width:r.width,height:r.height,frame:window.i2FrameBounds}})()," +
+                        "events:window.i2Events,hover:" +
+                        "getComputedStyle(document.getElementById('hover-target')).display," +
+                        "active:document.activeElement.id})",
+                )
+                report(
+                    "pointer ${if (mouse) "mouse" else "touch"} $target",
+                    "viewPoint=${point.first},${point.second} received=$received selection=$selected $result",
+                )
+                if (target == "text") reportTextInput(scenario, mouse)
+            } finally {
+                main { probe.close() }
+            }
+        }
+    }
+
+    private fun awaitPointerEvent(eventType: String, expected: String): Boolean = runCatching {
+        compose.waitUntil(SCROLL_TIMEOUT_MS) {
+            evaluate(
+                "String(window.i2Events.some(e=>e.type==='$eventType' && " +
+                    "e.target==='$expected'))",
+            ) == "true"
+        }
+    }.isSuccess
 
     @Test
     fun mouseDispatchBoundary() {
@@ -166,7 +178,8 @@ class I2ProbeTest {
                     compose.waitUntil(SCROLL_TIMEOUT_MS) { count.get() > synthetic }
                 }.isSuccess
                 report(
-                    "mouse dispatch", "direct=$synthetic shellReceived=$received count=${count.get()} shell=$command",
+                    "mouse dispatch",
+                    "direct=$synthetic shellReceived=$received count=${count.get()} shell=$command",
                 )
             } finally {
                 scenario.onActivity { activity -> original?.let { activity.window.callback = it } }
@@ -203,7 +216,9 @@ class I2ProbeTest {
 
     private fun open(scenario: ActivityScenario<MainActivity>, trial: Trial, name: String, id: String) {
         scenario.onActivity { activity ->
-            probe.open(activity, trial.density, trial.wide, trial.overview, trial.scale, robot.pageUrl(name))
+            probe.open(
+                activity, I2Probe.Settings(trial.density, trial.wide, trial.overview, trial.scale), robot.pageUrl(name),
+            )
         }
         compose.waitUntil(PAGE_TIMEOUT_MS) {
             runCatching { evaluate("String(!!document.getElementById('$id'))") == "true" }.getOrDefault(false)

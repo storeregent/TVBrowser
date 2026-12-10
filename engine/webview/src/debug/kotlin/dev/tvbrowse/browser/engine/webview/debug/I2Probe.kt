@@ -6,6 +6,7 @@ import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.ViewGroup
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
@@ -20,19 +21,29 @@ class I2Probe @Inject constructor(
 ) {
     private var view: WebView? = null
 
+    data class Settings(val densityDpi: Int?, val wide: Boolean, val overview: Boolean, val scale: Int)
+
     /** Builds through the production factory; each trial destroys its predecessor. */
-    fun open(activity: Activity, densityDpi: Int?, wide: Boolean, overview: Boolean, scale: Int, url: String) {
+    fun open(activity: Activity, settings: Settings, url: String) {
         close()
         check(owner.liveWebView == null) { "I-2 must run before the app creates its WebView" }
-        val context = if (densityDpi == null) activity else {
+        val context = if (settings.densityDpi == null) {
+            activity
+        } else {
             val config = Configuration(activity.resources.configuration)
-            config.densityDpi = densityDpi
+            config.densityDpi = settings.densityDpi
             activity.createConfigurationContext(config)
         }
-        val web = checkNotNull(factory.create(context, WebViewClient()) { it === view })
-        web.settings.useWideViewPort = wide
-        web.settings.loadWithOverviewMode = overview
-        web.setInitialScale(scale)
+        val client = object : WebViewClient() {
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                close()
+                return true
+            }
+        }
+        val web = checkNotNull(factory.create(context, client) { it === view })
+        web.settings.useWideViewPort = settings.wide
+        web.settings.loadWithOverviewMode = settings.overview
+        web.setInitialScale(settings.scale)
         view = web
         activity.addContentView(web, FrameLayout.LayoutParams(-1, -1))
         web.requestFocus()
