@@ -149,7 +149,11 @@ The #4 zero-telemetry hypothesis is qualified by the actual crash-reporting and 
 
 > TVBrowse has no account and no app analytics. Search suggestions send what you type to your chosen search engine; you can turn suggestions off. Safe Browsing sends checks to Google when enabled; you can turn it off. On devices without Google services, Safe Browsing is unavailable.
 >
-> On Google Play builds, Google Play collects crash information through Android vitals. On non-Google builds, crash reports are optional and sent only if you opt in. On Google Play builds you can also choose to send detailed crash reports (NFR-05; TECH_SPEC §5.4).
+> On Google Play builds, Google Play collects crash information through Android vitals. *(`gms` builds)*
+>
+> TVBrowse does not send crash reports. *(`nogms` builds)*
+
+**W1.3 copy rule (Lead decision, PR #70 comment 7567363329):** the screen shows only the crash sentence for its flavor, and never document references. The optional crash-report controls (NFR-05, TECH_SPEC §5.4) are not built yet; when they ship, the copy adds them in the same PR ("On non-Google builds, crash reports are optional and sent only if you opt in"; "you can also choose to send detailed crash reports").
 
 In `gms`, Safe Browsing is ON by default and the user can turn it off; in `nogms` it is OFF and shown as “not available on this device type” (FD-6, U-2). Controls and copy must not imply that turning either feature off disables Play vitals. First launch makes **0 app-initiated network calls**, including no suggestion calls; report WebView/OS calls such as Safe Browsing separately (NFR-11, FD-16). Store Data safety disclosures must match actual behavior (U-2).
 
@@ -195,8 +199,8 @@ In `gms`, Safe Browsing is ON by default and the user can turn it off; in `nogms
 | Phase | Weeks | P0 load | Deliverable / gate |
 |---|---|---|---|
 | Core shell | W1–2 | 8 | **1 live WebView + in-memory tab model (X-2)** · FR-01/07/08/37/43/48/53-structure/56 · D-pad page load + renderer-crash survive. **FR-43 W1–2 acceptance = "the tab reloads its last URL after a renderer crash and the app stays alive"** (X-2) |
-| Input | W3–4 | 8 (7 + **FR-14b**) | FR-02/03/04/05/06/**14b**/41/46 · 60fps + double-cursor zero + **browser-owned fullscreen media keys (FR-14b, W-5)** · browser-managed visible focus fallback (W-6; FD-14 / U-1 Haier check) |
-| Tabs / data / compat | W5–7 | **10** | **Room / `TabState` / standby arrive here (X-2)** · FR-11…15, 29/30/33/49/50 · 10 tabs @ ≤250MB, 0 app-process exits/30min · low-RAM box test (F-05, AU-C06) |
+| Input | W3–4 | 8 (7 + **FR-14b**) | FR-02/03/04/05/06/**14b**/41/46 + **FR-33 defaults (FD-19)** · 60fps + double-cursor zero + **browser-owned fullscreen media keys (FR-14b, W-5)** · browser-managed visible focus fallback (W-6; FD-14 / U-1 Haier check) |
+| Tabs / data / compat | W5–7 | **10** | **Room / `TabState` / standby arrive here (X-2)** · FR-11…15, 29/30/33 (per-site profiles)/49/50 · 10 tabs @ ≤250MB, 0 app-process exits/30min · low-RAM box test (F-05, AU-C06) |
 | Ad-block | W8–9 | 5 | FR-17/21/44/45/55 · **Turtlecute ≥70% (W-1), target final by W8**, license NOTICE |
 | Media | W10–12 | 4 | FR-22/23/24/26 · HLS + subtitles on both flavors |
 | Downloads + policy copy | W13–14 | 1 + reviews | **FR-31 (files only, refuse `.m3u8`/`.mpd`/`blob:` — FD-3/P-C4)**, in-app progress, **store-copy pre-review vs banned-word list (P-C6)**, FGS declaration video (FR-31 `dataSync` only; FR-16 not in v1, FD-4) |
@@ -282,7 +286,7 @@ In `gms`, Safe Browsing is ON by default and the user can turn it off; in `nogms
 | AU-C15 | Standby meaning (blank prewarm vs MRU live page), F-26, A-16 | W5 | Tech |
 | AU-C16 / C-17 / C-38 | One memory metric (host + renderer by PID, PMF) and device qualifier. Align NFR-01 with Play TV-ME (≤280 MB on 1 GB). "0 kills" = "0 app-process exits" | W5 | Tech + QA |
 | AU-C25 | JS-bridge rule (own origin only) vs features that need page→app events (visible focus, gesture timing; FD-14) | W3 | Tech |
-| AU-C27 | FR-33 desktop-UA phase (TECH_SPEC W2 + W6 vs roadmap W5–7). Lead proposal: W5–7, with the FR-56 re-test (X-10) | NOW (v1.3 picks one) | Tech |
+| AU-C27 | FR-33 desktop-UA phase. **Decided by FD-19 (2026-12-09):** defaults in W3–4, per-site profiles in W5–7, with the FR-56 re-test (X-10) | Decided | Tech |
 | AU-C22 / A-30 | TV Bro facts outdated (minAPI, companion, DoH/PIN version, `onRenderProcessGone`) | **Resolved by A-30** (`docs/research/A30-teardown.md` §2) | Research |
 | Differentiation focus (A-30 §3) | Desk count: fewer than 3 differentiators verified as different on public evidence. Clearly different: #4 zero telemetry + minimal permissions in writing (vs TV Bro) and FR-39 LAN-only live remote (P1). Conditional / UNVERIFIED: #1 measured cursor, #2 measured RAM budget with tabs, #6 `nogms` on both stores. Already done by TV Bro / mrowser: #3 native HLS player, #5 per-site profiles + honest ad-block copy. Which differentiators should v1 focus on? Lead proposal: fullscreen video that works with the remote (FR-14b); fewer remote clicks and stable UI (FR-08 ≤3 interactions); long-session stability with a measured RAM budget (NFR-01/06); privacy and minimal permissions in writing (#4); LAN-only phone remote (FR-39, v1.1). Does not reopen D-1; not a W1–2 blocker. | W3 | Founder |
 | AU-C23 | "Play allows ad-block browsers" rests on a 2016 source. Replace with current official policy text or mark UNVERIFIED | W8 | Research |
@@ -390,3 +394,5 @@ In `gms`, Safe Browsing is ON by default and the user can turn it off; in `nogms
 **F. Open items** — Recorded in §12 (AU-C06, C-07, C-15, C-16/17/38, C-22/A-30, C-23, C-24, C-25, C-27, C-29, C-30, C-31/32, C-34/35/36/37/42, C-01/02/03/04/28/11). AU-C22 / A-30 is resolved by the teardown; differentiation focus is a founder item due W3. Other questions remain recorded with their status.
 
 **G. Explicitly unchanged** — D-01 System WebView for v1; D-02 engine abstraction; D-04 no backend/account/telemetry/IAP; D-06 no Pie Menu; D-07 policy limits; D-10 Media3 bundled. Roadmap phases W3–W16 unchanged except X-2 (data in W5–7), W-5 (media keys in W3–4), P-C11 (buffer).
+
+**Amendment 2026-12-09 (Lead, founder decision FD-19):** §8 Input row adds the FR-33 defaults and the Tabs row keeps FR-33 per-site profiles; §12 AU-C27 marked decided; §5.3 crash sentence made flavor-specific for W1.3 (no promise of controls that are not built yet).
