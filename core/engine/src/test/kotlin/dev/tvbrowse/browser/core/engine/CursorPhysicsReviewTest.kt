@@ -56,6 +56,18 @@ class CursorPhysicsReviewTest {
         assertTrue(firstStall.x <= CursorPhysics.PRECISION_SPEED_PX_PER_SECOND * 0.05 + EPSILON)
     }
 
+    @Test
+    fun reversingEitherAxisOfADiagonalStartsANewPress() {
+        val diagonal = CursorDirection(1, 1)
+        val first = CursorPhysics.step(at(x = 500.0, y = 500.0), diagonal, 0L, bounds)
+        val held = frames(first, diagonal, 10, 600)
+        for (direction in listOf(CursorDirection(-1, 1), CursorDirection(1, -1))) {
+            val reversed = CursorPhysics.step(held, direction, 610 * NANOS_PER_MS, bounds)
+            val next = CursorPhysics.step(reversed, direction, 650 * NANOS_PER_MS, bounds)
+            assertEquals(CursorPhysics.PRECISION_SPEED_PX_PER_SECOND, kotlin.math.hypot(next.vx, next.vy), EPSILON)
+        }
+    }
+
     private companion object {
         const val NANOS_PER_MS = 1_000_000L
         const val EPSILON = 0.001

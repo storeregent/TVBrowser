@@ -8,9 +8,12 @@ internal class ChoreographerCursorScheduler : CursorFrameScheduler {
 
     override fun post(callback: (Long) -> Unit) {
         check(registered == null) { "A cursor frame is already pending" }
-        val frame = Choreographer.FrameCallback { time ->
-            registered = null
-            callback(time)
+        lateinit var frame: Choreographer.FrameCallback
+        frame = Choreographer.FrameCallback { time ->
+            if (registered?.second === frame) {
+                registered = null
+                callback(time)
+            }
         }
         registered = callback to frame
         Choreographer.getInstance().postFrameCallback(frame)
