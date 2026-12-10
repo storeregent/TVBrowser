@@ -4,6 +4,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.tvbrowse.browser.MainActivity
+import dev.tvbrowse.browser.core.engine.SearchEngine
 import dev.tvbrowse.browser.debug.DebugHooks
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -31,7 +32,9 @@ class SearchIntegrationTest {
     fun selectedEngineSearchRequestsTheEncodedLocalTemplate() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val hooks = DebugHooks.from(instrumentation.targetContext)
-        val engine = checkNotNull(runBlocking { hooks.preferences().values.first().engine })
+        val engine = SearchEngine.Bing
+        runBlocking { hooks.preferences().setSearchEngine(engine) }
+        assertEquals(engine, runBlocking { hooks.preferences().values.first().engine })
         val base = robot.pageUrl("a.html").removeSuffix("/a.html")
         instrumentation.runOnMainSync { hooks.searchUrlOverride().testPageBase = base }
         try {

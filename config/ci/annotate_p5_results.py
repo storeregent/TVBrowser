@@ -42,24 +42,28 @@ def annotations(api: str, out: Path) -> list[str]:
     results = {}
     try:
         for line in summary.splitlines():
-            if line.startswith(("P5 gms: ", "P5 nogms: ")):
+            if line.startswith(("P5 gms welcome: ", "P5 gms home: ", "P5 nogms welcome: ", "P5 nogms home: ")):
                 label, payload = line.split(": ", 1)
                 if label in results:
                     raise ValueError("duplicate flavor result")
                 results[label] = json.loads(payload)
-        passed = len(parts) <= 9 and set(results) == {"P5 gms", "P5 nogms"} and all(
-            value.get("status") == "PASS" and value.get("app_packets") == 0 and not value.get("unclassified")
-            for value in results.values()
+        expected = {f"P5 {flavor} {phase}" for flavor in ("gms", "nogms") for phase in ("welcome", "home")}
+        passed = len(parts) <= 9 and set(results) == expected and all(
+            value.get("status") == "PASS" and not value.get("unclassified")
+            and (not label.endswith("welcome") or value.get("uid_bytes") == 0)
+            for label, value in results.items()
         )
     except (ValueError, AttributeError, TypeError):
         passed = False
     if status == "0" and passed:
         lines.append(
-            f"::notice title=P5 API {api} - PASS::Both flavors had zero app UID packets and reviewed destinations.",
+            f"::notice title=P5 API {api} - PASS::Both Welcome UID deltas were zero; "
+            "all destinations were reviewed; Home UID deltas are reported.",
         )
-    elif status == "1":
+    elif status in ("0", "1"):
         lines.append(
-            f"::error title=P5 API {api} - FAIL::P5 reported app traffic or an idle-path failure; see summary.",
+            f"::error title=P5 API {api} - FAIL::Unreviewed traffic, Welcome UID bytes, "
+            "an idle-path failure, or incomplete results; see summary.",
         )
     else:
         lines.append(

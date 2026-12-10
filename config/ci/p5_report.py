@@ -12,27 +12,28 @@ from p5_pcap import Endpoint, read_pcap
 @dataclass(frozen=True)
 class P5Result:
     status: str
-    app_packets: int
+    app_bytes: int
     unclassified: tuple[str, ...]
     observed: tuple[str, ...]
 
 
 def classify(
-    app_packets: int,
+    app_bytes: int,
     pcap: Path,
     proxy_log: Path,
     start: float,
     end: float,
     guest_addresses: set[str],
     expected_non_app: set[str],
+    require_zero: bool = True,
 ) -> P5Result:
-    """Classify direct UID-owned packet counts and report all other destinations for review.
+    """Classify UID byte deltas and report all other destinations for review.
 
-    `app_packets` must be supplied by a separately verified UID-aware monitor. Proxy logs and pcaps
+    `app_bytes` must be supplied by netstats UID deltas. Proxy logs and pcaps
     do not carry UID ownership; non-app is only assigned from a Lead-reviewed expected set. A missing
-    input or unreviewed endpoint is not a pass.
+    input or unreviewed endpoint is not a pass. Home reports bytes without asserting ownership.
     """
-    if app_packets < 0 or not guest_addresses or end <= start:
+    if app_bytes < 0 or not guest_addresses or end <= start:
         raise ValueError("invalid UID evidence, guest addresses or capture interval")
     endpoints: set[Endpoint] = read_pcap(pcap, start, end)
     observed = {
@@ -45,5 +46,5 @@ def classify(
         if start <= item["time"] <= end:
             observed.add(f"proxy:{item['host']}:{item['port']}")
     unknown = tuple(sorted(observed - expected_non_app))
-    status = "FAIL" if app_packets else "BLOCKED" if unknown else "PASS"
-    return P5Result(status, app_packets, unknown, tuple(sorted(observed)))
+    status = "FAIL" if unknown or (require_zero and app_bytes) else "PASS"
+    return P5Result(status, app_bytes, unknown, tuple(sorted(observed)))

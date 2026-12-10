@@ -1,5 +1,6 @@
 package dev.tvbrowse.browser.engine
 
+import android.os.ParcelFileDescriptor
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -33,6 +34,7 @@ class P5ProbeTest {
             instrumentation.runOnMainSync { count.set(hooks.constructionCount()) }
             assertEquals(0, count.get())
             idleForObservation()
+            snapshot("welcome")
             repeat(6) { robot.pressKey("DPAD_DOWN") }
             robot.waitUntilFocused("welcome_continue")
             robot.pressKey("DPAD_CENTER")
@@ -40,9 +42,26 @@ class P5ProbeTest {
             instrumentation.runOnMainSync { count.set(hooks.constructionCount()) }
             assertEquals(0, count.get())
             idleForObservation()
+            snapshot("home")
             instrumentation.runOnMainSync { count.set(hooks.constructionCount()) }
             assertEquals(0, count.get())
         }
+    }
+
+    /** Force a shell-owned netstats poll, then retain its full UID history for the host-side delta parser. */
+    private fun snapshot(phase: String) {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val automation = instrumentation.uiAutomation
+        fun command(value: String): String = ParcelFileDescriptor.AutoCloseInputStream(
+            automation.executeShellCommand(value),
+        ).use { it.readBytes().decodeToString() }
+        val poll = command("dumpsys netstats --poll")
+        check(poll.contains("Forced poll")) { "netstats did not acknowledge a forced poll: $poll" }
+        val output = command("dumpsys netstats --full --uid")
+        check(output.contains("UID stats:")) { "netstats UID history missing" }
+        val dir = instrumentation.targetContext.filesDir
+        dir.resolve("p5-$phase-netstats.txt").writeText(output)
+        dir.resolve("p5-$phase-time.txt").writeText((System.currentTimeMillis() / 1000.0).toString())
     }
 
     /** The P5 protocol explicitly observes each idle state for 60 seconds. */

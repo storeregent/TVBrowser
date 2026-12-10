@@ -10,14 +10,20 @@ import androidx.test.platform.app.InstrumentationRegistry
 import dev.tvbrowse.browser.MainActivity
 import dev.tvbrowse.browser.core.engine.SearchEngine
 import dev.tvbrowse.browser.debug.DebugHooks
+import dev.tvbrowse.browser.engine.webview.NavigationEventKind
 import dev.tvbrowse.browser.feature.browser.BrowserTestTags
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
 /** T-23: exercise Settings through the HUD, then read back live and newly created WebViews. */
@@ -92,6 +98,42 @@ class SettingsIntegrationTest {
             compose.waitUntil(PAGE_TIMEOUT_MS) { !robot.exists("settings") }
         }
     }
+
+    @Test
+    fun settingsBackKeepsPageAndPausesVideo() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            robot.typeAddress(robot.pageUrl("settings-video.html"))
+            robot.waitForPageText("Settings video test")
+            robot.focusPageElementWithDpad("play")
+            robot.pressKey("DPAD_CENTER")
+            compose.waitUntil(PAGE_TIMEOUT_MS) { videoTime() > 0.5 }
+            val viewId = robot.liveWebViewId()
+            assertNotNull(viewId)
+            robot.clearNavigationTrace()
+            robot.pressKey("MENU")
+            robot.waitUntilFocused(BrowserTestTags.HUD_HOME)
+            robot.pressKey("DPAD_DOWN")
+            robot.waitUntilFocused("hud_settings")
+            robot.pressKey("DPAD_CENTER")
+            robot.waitUntilFocused("settings_engine")
+            val before = videoTime()
+            // This is an observation interval to detect continuing playback, not synchronization.
+            CountDownLatch(1).await(2, TimeUnit.SECONDS)
+            val after = videoTime()
+            assertTrue("video time unavailable behind Settings", before >= 0 && after >= 0)
+            assertTrue("video advanced behind Settings: $before -> $after", after - before < 0.25)
+            robot.pressKey("BACK")
+            compose.waitUntil(PAGE_TIMEOUT_MS) { !robot.exists("settings") }
+            robot.waitForPageText("Settings video test")
+            assertEquals("Settings must retain the same WebView", viewId, robot.liveWebViewId())
+            assertFalse("Settings must not reload the page", robot.navigationTrace().any {
+                it.kind == NavigationEventKind.Started
+            })
+        }
+    }
+
+    private fun videoTime(): Double = robot.evaluate("document.getElementById('video').currentTime")
+        ?.toDoubleOrNull() ?: -1.0
 
     private fun safeBrowsingState(): ToggleableState? =
         compose.onNodeWithTag("settings_safe_browsing").fetchSemanticsNode().config

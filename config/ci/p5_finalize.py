@@ -6,9 +6,9 @@ import argparse
 import json
 from pathlib import Path
 
+from p5_netstats import deltas
 from p5_pcap import read_pcap
 from p5_report import classify
-from p5_uid import packets
 
 
 def finalize(out: Path, capture: Path, proxy: Path, expected: Path, probe_port: int) -> int:
@@ -20,8 +20,8 @@ def finalize(out: Path, capture: Path, proxy: Path, expected: Path, probe_port: 
                for items in allowlists.values()):
             raise ValueError("each flavor's expected destinations must be a list of strings")
     except (OSError, ValueError, KeyError, TypeError) as error:
-        print(f"BLOCKED (evidence) P5 destination review: {error}")
-        return 3
+        print(f"FAIL P5 destination review: {error}")
+        return 1
     try:
         first_start = min(float((out / f"{flavor}-start.txt").read_text()) for flavor in ("nogms", "gms"))
         guests = set().union(*(
@@ -46,24 +46,30 @@ def finalize(out: Path, capture: Path, proxy: Path, expected: Path, probe_port: 
     for flavor in ("nogms", "gms"):
         try:
             start = float((out / f"{flavor}-start.txt").read_text())
-            end = float((out / f"{flavor}-end.txt").read_text())
-            if end - start < 120:
-                raise ValueError("capture is shorter than both required 60-second idle periods")
+            middle = float((out / f"{flavor}-welcome-time.txt").read_text())
+            end = float((out / f"{flavor}-home-time.txt").read_text())
+            if middle - start < 60 or end - middle < 60:
+                raise ValueError("capture is shorter than the two required 60-second idle periods")
             uid = int((out / f"{flavor}-uid.txt").read_text())
             guest = set((out / f"{flavor}-addresses.txt").read_text().splitlines())
-            ipv4 = packets(uid, (out / f"{flavor}-iptables-rules.txt").read_text(),
-                           (out / f"{flavor}-iptables-counters.txt").read_text())
-            ipv6 = packets(uid, (out / f"{flavor}-ip6tables-rules.txt").read_text(),
-                           (out / f"{flavor}-ip6tables-counters.txt").read_text())
-            result = classify(ipv4 + ipv6, capture, proxy, start, end, guest, set(allowlists[flavor]))
-            entry = {"status": result.status, "app_packets": result.app_packets,
-                     "observed": result.observed, "unclassified": result.unclassified}
-            print(f"P5 {flavor}: {json.dumps(entry, sort_keys=True)}")
-            statuses.append(result.status)
+            welcome_bytes, home_bytes = deltas(
+                (out / f"{flavor}-before-netstats.txt").read_text(),
+                (out / f"{flavor}-welcome-netstats.txt").read_text(),
+                (out / f"{flavor}-home-netstats.txt").read_text(), uid,
+            )
+            for phase, start_at, end_at, count in (
+                ("welcome", start, middle, welcome_bytes), ("home", middle, end, home_bytes),
+            ):
+                result = classify(count, capture, proxy, start_at, end_at, guest, set(allowlists[flavor]),
+                                  require_zero=phase == "welcome")
+                entry = {"status": result.status, "uid_bytes": result.app_bytes,
+                         "observed": result.observed, "unclassified": result.unclassified}
+                print(f"P5 {flavor} {phase}: {json.dumps(entry, sort_keys=True)}")
+                statuses.append(result.status)
         except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError) as error:
-            print(f"BLOCKED (evidence) P5 {flavor}: {error}")
-            statuses.append("BLOCKED")
-    return 1 if "FAIL" in statuses else 3 if "BLOCKED" in statuses else 0
+            print(f"FAIL P5 {flavor} evidence: {error}")
+            statuses.append("FAIL")
+    return 1 if "FAIL" in statuses else 0
 
 
 def main() -> int:

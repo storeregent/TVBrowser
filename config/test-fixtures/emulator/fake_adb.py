@@ -45,6 +45,13 @@ def _device_gone() -> bool:
 
 def _instrument(args: list[str]) -> str:
     if "P5ProbeTest" in " ".join(args):
+        for phase, timestamp in (("welcome", "161"), ("home", "222")):
+            (STATE / f"p5-{phase}-time.txt").write_text(timestamp)
+            count = os.environ.get("FAKE_ADB_UID_BYTES", "0")
+            (STATE / f"p5-{phase}-netstats.txt").write_text(
+                f"UID stats:\n  Complete history:\n  ident=[wifi] uid=10123 set=DEFAULT tag=0x0\n"
+                f"    NetworkStatsHistory: bucketDuration=7200\n      st=100 rb={count} tb=0\n",
+            )
         return "INSTRUMENTATION_STATUS_CODE: 0\nOK (1 test)"
     base = args[args.index("testPageBase") + 1] if "testPageBase" in args else ""
     url = base.replace("10.0.2.2", "127.0.0.1") + "/a.html"
@@ -67,6 +74,10 @@ def _instrument(args: list[str]) -> str:
 
 def _window() -> str:
     """The uiautomator XML of the app window: the address field, and the refusal once keys + Enter arrived."""
+    if (STATE / "welcome-pending").exists():
+        return ('<?xml version="1.0"?><hierarchy rotation="0">'
+                '<node text="Welcome to TVBrowse" class="android.widget.TextView" />'
+                '<node text="Continue" class="android.widget.Button" /></hierarchy>')
     focused = "true" if os.environ.get("FAKE_ADB_FIELD_FOCUSED", "1") == "1" else "false"
     typed = (STATE / "typed").read_text() if (STATE / "typed").exists() else ""
     refusal = os.environ.get("FAKE_ADB_REFUSAL", "") if focused == "true" and (STATE / "entered").exists() else ""
@@ -75,7 +86,6 @@ def _window() -> str:
         '<?xml version="1.0" encoding="UTF-8"?><hierarchy rotation="0">'
         f'<node index="0" text="{field_text}" resource-id="" class="android.widget.EditText" '
         f'package="dev.tvbrowse.browser" focusable="true" focused="{focused}" />'
-        '<node index="2" text="Welcome to TVBrowse" class="android.widget.TextView" />'
         f'<node index="1" text="{refusal}" class="android.widget.TextView" package="dev.tvbrowse.browser" />'
         "</hierarchy>"
     )
@@ -116,18 +126,16 @@ def main(args: list[str]) -> int:
         print(os.environ.get("FAKE_ADB_SDK", "36"))
     elif "am instrument" in joined:
         print(_instrument(args[1:] if args[:1] == ["shell"] else args))
-    elif args[:3] == ["shell", "id", "-u"]:
-        print(os.environ.get("FAKE_ADB_ROOT_UID", "0"))
-    elif args[:2] in (["shell", "iptables"], ["shell", "ip6tables"]):
-        if " -S OUTPUT" in joined:
-            print("-A OUTPUT -m owner --uid-owner 10123 -j TVBROWSE_P5")
-        elif " -L TVBROWSE_P5" in joined:
-            count = os.environ.get("FAKE_ADB_UID_PACKETS", "0")
-            print("Chain TVBROWSE_P5 (1 references)\n pkts bytes target prot opt in out source destination")
-            print(f" {count} 0 RETURN all -- * * 0.0.0.0/0 0.0.0.0/0")
+    elif args[:4] == ["shell", "dumpsys", "netstats", "--poll"]:
+        print("Forced poll")
+    elif args[:4] == ["shell", "dumpsys", "netstats", "--full"]:
+        print("UID stats:\n  Complete history:\n  ident=[wifi] uid=10123 set=DEFAULT tag=0x0\n"
+              "    NetworkStatsHistory: bucketDuration=7200\n      st=100 rb=0 tb=0")
     elif args[:5] == ["shell", "ip", "-o", "addr", "show"]:
         print("2: eth0    inet 10.0.2.15/24 scope global eth0")
     elif "pm clear dev.tvbrowse.browser" in joined:
+        (STATE / "welcome-pending").touch()
+        (STATE / "welcome-down").unlink(missing_ok=True)
         print("Failed" if os.environ.get("FAKE_ADB_CLEAR_FAIL") == "1" else "Success")
     elif "settings put secure show_ime_with_hard_keyboard" in joined:
         if os.environ.get("FAKE_ADB_SHOW_IME_STICKS", "1") == "1":
@@ -141,12 +149,21 @@ def main(args: list[str]) -> int:
             print(imes)
     elif "dumpsys webviewupdate" in joined:
         print("Current WebView package (name, version): (com.google.android.webview, 138.0.7204.63)")
+    elif args[:1] == ["exec-out"] and "run-as" in joined and "files/p5-" in joined:
+        name = args[-1].rsplit("/", 1)[-1]
+        sys.stdout.write((STATE / name).read_text())
     elif args[:1] == ["exec-out"] and "run-as" in joined:
         jsonl = os.environ.get("FAKE_ADB_JSONL", "1")
         if jsonl == "1":
             print('{"event":"AppStart"}\n{"event":"PageFinished"}')
         elif jsonl != "0":
             print(Path(jsonl).read_text(), end="")
+    elif "input keyevent DPAD_DOWN" in joined and (STATE / "welcome-pending").exists():
+        _counter("welcome-down")
+    elif "input keyevent DPAD_CENTER" in joined and (STATE / "welcome-pending").exists():
+        presses = STATE / "welcome-down"
+        if presses.exists() and int(presses.read_text()) >= 6:
+            (STATE / "welcome-pending").unlink()
     elif "input text" in joined:
         (STATE / "typed").write_text(args[-1])
     elif "KEYCODE_ENTER" in joined:

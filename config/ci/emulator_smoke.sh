@@ -114,6 +114,15 @@ refusal_shown() { ui_dump | grep -qF "$refusal_text"; }
 # uiautomator writes the attributes in a fixed order: class before focused.
 address_field_focused() { ui_dump | grep -qE 'class="android.widget.EditText"[^>]*focused="true"'; }
 welcome_shown() { ui_dump | grep -qF "$(app_string welcome_title)"; }
+# Recheck Home before each releaseLike path; complete first run only with real remote keys.
+ensure_home() {
+  if address_field_focused; then return 0; fi
+  if ! wait_for "$wait_ceiling_s" welcome_shown; then return 1; fi
+  local _
+  for _ in 1 2 3 4 5 6; do adb shell input keyevent DPAD_DOWN; done
+  adb shell input keyevent DPAD_CENTER
+  wait_for "$wait_ceiling_s" address_field_focused
+}
 fully_drawn_ready() {
   adb logcat -d -s ActivityTaskManager:I ActivityManager:I '*:S' >"$draw_log" 2>/dev/null || true
   python3 -B "$script_dir/fully_drawn.py" "$draw_log" "$draw_component" >"$draw_time" 2>/dev/null
@@ -242,12 +251,16 @@ fi
 adb uninstall "$pkg.test" >"$out/uninstall-gms-test.txt" 2>&1 || true
 adb install -r "$nogms_apk" >"$out/install-nogms-debug.txt" 2>&1
 adb install -r "$nogms_test_apk" >"$out/install-nogms-test.txt" 2>&1
+adb shell pm clear "$pkg" >"$out/clear-nogms-privacy.txt" 2>&1
 adb shell am instrument -w -r -e class dev.tvbrowse.browser.PrivacyDisclosureTest \
   -e testPageBase "$test_page_base" "$pkg.test/androidx.test.runner.AndroidJUnitRunner" \
   >"$out/nogms-privacy-instrumentation.txt" 2>&1 || true
 if grep -q '^OK (1 test)' "$out/nogms-privacy-instrumentation.txt" \
   && ! grep -qE 'FAILURES!!!|^INSTRUMENTATION_STATUS_CODE: -4' "$out/nogms-privacy-instrumentation.txt"; then
   pass "nogms Compose privacy disclosure contains no Play wording"
+elif grep -q '^OK (1 test)' "$out/nogms-privacy-instrumentation.txt" \
+  && grep -q '^INSTRUMENTATION_STATUS_CODE: -4' "$out/nogms-privacy-instrumentation.txt"; then
+  note "- INFO nogms privacy skipped: API 26 WebView guard prevents Welcome"
 else
   fail "nogms Compose privacy disclosure; see nogms-privacy-instrumentation.txt"
 fi
@@ -381,9 +394,8 @@ if [ "$first_run_skipped" -eq 0 ]; then
   measure_cold_phase first
   # The last head sample is on Welcome; complete without an engine for the later-launch samples.
   if wait_for "$wait_ceiling_s" welcome_shown; then
-    for _ in 1 2 3 4 5 6; do adb shell input keyevent DPAD_DOWN; done
-    adb shell input keyevent DPAD_CENTER
-    if wait_for "$wait_ceiling_s" address_field_focused; then
+    adb exec-out screencap -p >"$out/welcome-api$sdk.png" || true
+    if ensure_home; then
       measure_cold_phase later
     else
       fail "cold start A/B later: could not complete Welcome and focus Home"
@@ -402,7 +414,7 @@ if [ "$first_run_skipped" -ne 0 ]; then
   note "- INFO T-8 skipped: WebView guard prevents Home on this image"
 else
 if wait_for "$wait_ceiling_s" app_resumed; then
-  if wait_for "$wait_ceiling_s" address_field_focused; then
+  if ensure_home; then
     ui_dump >"$out/t8-before.xml"
     adb shell input text "chrome://crash"
     adb shell input keyevent KEYCODE_ENTER
@@ -427,7 +439,7 @@ begin_step "Home screenshot and Back exits"
 if [ "$first_run_skipped" -ne 0 ]; then
   note "- INFO Home screenshot and Back check skipped: WebView guard prevents Home on this image"
 else
-if wait_for "$wait_ceiling_s" app_resumed; then
+if wait_for "$wait_ceiling_s" app_resumed && ensure_home; then
   adb exec-out screencap -p >"$out/home-api$sdk.png" || true
   resumed_before="$(resumed_activity)"
   adb shell input keyevent KEYCODE_BACK

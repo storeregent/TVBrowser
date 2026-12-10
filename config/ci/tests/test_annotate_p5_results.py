@@ -17,18 +17,20 @@ class P5AnnotationsTest(unittest.TestCase):
             (out / "p5-exit.txt").write_text("1")
             self.assertIn("FAIL", annotations("36", out)[-1])
             (out / "p5-exit.txt").write_text("0")
-            self.assertIn("BLOCKED", annotations("36", out)[-1])
+            self.assertIn("FAIL", annotations("36", out)[-1])
 
-    def test_only_both_zero_packet_results_can_pass(self) -> None:
+    def test_all_phases_and_zero_welcome_bytes_are_required(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             out = Path(directory)
             (out / "p5-exit.txt").write_text("0")
             (out / "p5-summary.txt").write_text(
-                'P5 gms: {"app_packets": 0, "status": "PASS"}\n'
-                'P5 nogms: {"app_packets": 0, "status": "PASS"}\n',
+                'P5 gms welcome: {"uid_bytes": 0, "status": "PASS"}\n'
+                'P5 gms home: {"uid_bytes": 22, "status": "PASS"}\n'
+                'P5 nogms welcome: {"uid_bytes": 0, "status": "PASS"}\n'
+                'P5 nogms home: {"uid_bytes": 10, "status": "PASS"}\n',
             )
             self.assertIn("PASS", annotations("36", out)[-1])
             (out / "p5-summary.txt").write_text((out / "p5-summary.txt").read_text() + "percent%test\n")
             self.assertIn("%25", annotations("36", out)[0])
             (out / "p5-summary.txt").write_text((out / "p5-summary.txt").read_text().replace('"PASS"', '"BLOCKED"'))
-            self.assertIn("BLOCKED", annotations("36", out)[-1])
+            self.assertIn("FAIL", annotations("36", out)[-1])

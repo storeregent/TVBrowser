@@ -360,7 +360,12 @@ jobs:
       - name: Stop P5 recording proxy
         if: always()
         run: |
-          if [ -s emulator-out/p5-proxy.pid ]; then kill "$(cat emulator-out/p5-proxy.pid)" || true; fi
+          if [ -s emulator-out/p5-proxy.pid ] && kill -0 "$(cat emulator-out/p5-proxy.pid)" 2>/dev/null; then
+            echo alive > emulator-out/p5-proxy-state.txt
+            kill "$(cat emulator-out/p5-proxy.pid)" || true
+          else
+            echo dead > emulator-out/p5-proxy-state.txt
+          fi
 
       - name: Assess P5 after the packet capture is closed
         if: always() && matrix.api-level == 36
@@ -368,6 +373,11 @@ jobs:
           out="emulator-out/api-${{ matrix.api-level }}"
           if [ ! -s "$out/p5-exit.txt" ]; then
             echo 'P5 collection did not finish' >> "$out/p5-summary.txt"
+            exit 3
+          fi
+          if [ "$(cat emulator-out/p5-proxy-state.txt 2>/dev/null || true)" != alive ]; then
+            echo 'BLOCKED (infra) P5 recording proxy did not stay alive' >> "$out/p5-summary.txt"
+            echo 3 > "$out/p5-exit.txt"
             exit 3
           fi
           collection=$(cat "$out/p5-exit.txt")

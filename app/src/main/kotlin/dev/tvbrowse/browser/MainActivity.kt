@@ -104,27 +104,29 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             AppContent(
-                viewModel, startup, settings, engineSurface, inputController, overlay, settingsOpen,
-                setSettingsOpen = { settingsOpen = it },
-                registerSettingsBack = { settingsBack = it },
+                viewModel, startup, engineSurface, inputController, overlay,
+                SettingsHost(settings, settingsOpen, { settingsOpen = it }, { settingsBack = it }),
             )
         }
     }
 }
 
 /** Route first-run and browser content without creating an engine view on Welcome. */
+private class SettingsHost(
+    val model: SettingsViewModel,
+    val open: Boolean,
+    val setOpen: (Boolean) -> Unit,
+    val registerBack: (() -> Unit) -> Unit,
+)
+
 @Composable
-@Suppress("LongParameterList")
 private fun AppContent(
     viewModel: BrowserViewModel,
     startup: StartupViewModel,
-    settings: SettingsViewModel,
     engineSurface: EngineSurface,
     inputController: InputController,
     overlay: DiagnosticsOverlay?,
-    settingsOpen: Boolean,
-    setSettingsOpen: (Boolean) -> Unit,
-    registerSettingsBack: (() -> Unit) -> Unit,
+    settings: SettingsHost,
 ) {
     val dispatcherOwner = LocalOnBackPressedDispatcherOwner.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -144,7 +146,7 @@ private fun AppContent(
         Box(modifier = Modifier.fillMaxSize().then(keys)) {
             val route by startup.route.collectAsStateWithLifecycle()
             SideEffect {
-                if (settingsOpen) {
+                if (settings.open) {
                     inputController.render(BackDecision.AppHandles)
                 } else if (route != StartupRoute.Browser) {
                     inputController.render(BackDecision.SystemFinishes)
@@ -157,22 +159,22 @@ private fun AppContent(
                     val saveFailed by startup.saveFailed.collectAsStateWithLifecycle()
                     WelcomeScreen(welcome, saveFailed, startup::onWelcomeAction)
                 }
-                StartupRoute.Browser -> if (settingsOpen) {
+                StartupRoute.Browser -> if (settings.open) {
                     SettingsScreen(
-                        model = settings,
+                        model = settings.model,
                         appVersion = BuildConfig.VERSION_NAME,
                         webViewVersion = (startup.webViewStatus as? WebViewStatus.Supported)?.versionName,
                         privacy = stringResource(BrowserR.string.welcome_privacy),
                         crashes = stringResource(BrowserR.string.welcome_privacy_crashes),
-                        onClose = { setSettingsOpen(false) },
-                        registerBack = registerSettingsBack,
+                        onClose = { settings.setOpen(false) },
+                        registerBack = settings.registerBack,
                     )
                 } else {
                     BrowserScreen(
                         viewModel = viewModel,
                         engineSurface = engineSurface,
                         inputController = inputController,
-                        onSettings = { setSettingsOpen(true) },
+                        onSettings = { settings.setOpen(true) },
                     )
                 }
                 else -> StartupMessage(route)

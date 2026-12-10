@@ -3,6 +3,7 @@ package dev.tvbrowse.browser.engine
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.core.app.ActivityScenario
@@ -38,6 +39,9 @@ class WelcomeFirstRunTest {
         val constructions = AtomicInteger(-1)
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.waitUntil(PAGE_TIMEOUT_MS) { robot.exists("welcome") }
+            compose.onNodeWithTag("welcome_title").assertIsDisplayed()
+            compose.onNodeWithTag("welcome_suggestions").assertIsDisplayed()
+            compose.onNodeWithTag("welcome_continue").assertIsDisplayed()
             instrumentation.runOnMainSync { constructions.set(hooks.constructionCount()) }
             assertEquals("no WebView constructed on Welcome", 0, constructions.get())
             assertNull(robot.liveWebViewId())

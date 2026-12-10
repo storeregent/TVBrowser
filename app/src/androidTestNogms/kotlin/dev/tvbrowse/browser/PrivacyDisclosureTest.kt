@@ -1,12 +1,13 @@
 package dev.tvbrowse.browser
 
+import android.os.Build
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import dev.tvbrowse.browser.core.ui.theme.TvBrowseTheme
-import dev.tvbrowse.browser.feature.browser.WelcomeScreen
-import dev.tvbrowse.browser.feature.browser.WelcomeState
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -15,12 +16,20 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class PrivacyDisclosureTest {
     @get:Rule
-    val compose = createComposeRule()
+    val compose = createEmptyComposeRule()
 
     @Test
     fun welcomeShowsNogmsDisclosureWithoutPlayWording() {
-        compose.setContent { TvBrowseTheme { WelcomeScreen(WelcomeState(), false) {} } }
-        compose.onNodeWithText("TVBrowse does not send crash reports.").assertIsDisplayed()
-        compose.onNodeWithText("Play", substring = true, ignoreCase = true).assertDoesNotExist()
+        assumeTrue(
+            "API 26 TV image has an unsupported WebView; Welcome is behind the version guard",
+            Build.VERSION.SDK_INT >= 36,
+        )
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.waitUntil(30_000) {
+                compose.onAllNodesWithText("TVBrowse does not send crash reports.").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithText("TVBrowse does not send crash reports.").assertIsDisplayed()
+            compose.onNodeWithText("Play", substring = true, ignoreCase = true).assertDoesNotExist()
+        }
     }
 }

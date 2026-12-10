@@ -35,7 +35,17 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
     def do_GET(self) -> None:
         path = urlsplit(self.path).path
         redirects = {"/i1-redirect-1": "/i1-redirect-2", "/i1-redirect-2": "/i1-final.html"}
-        if path == "/w13-google-redirect":
+        if path == "/settings-video.mp4":
+            # Reuse the existing W0 test pattern as fixture data; never packaged in the app.
+            video = (Path(__file__).resolve().parents[2]
+                     / "prototype/w0-harness/harness/src/main/assets/m27/test-pattern.mp4")
+            with video.open("rb") as source:
+                self.send_response(200)
+                self.send_header("Content-Type", "video/mp4")
+                self.send_header("Content-Length", str(video.stat().st_size))
+                self.end_headers()
+                self.copyfile(source, self.wfile)
+        elif path == "/w13-google-redirect":
             self.send_response(302)
             self.send_header("Location", "https://accounts.google.com/")
             self.end_headers()

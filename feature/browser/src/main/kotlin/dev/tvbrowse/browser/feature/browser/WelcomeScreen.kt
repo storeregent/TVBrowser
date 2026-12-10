@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -41,21 +42,35 @@ fun WelcomeScreen(state: WelcomeState, saveFailed: Boolean, onAction: (WelcomeAc
     val firstChoice = remember { FocusRequester() }
     Box(Modifier.fillMaxSize().background(TvColors.BgBase).testTag("welcome")) {
         TvSafeArea {
-            Column(
-                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(TvLayout.Space2),
+            val fallback = LocalDensity.current.fontScale > 1.3f
+            Row(
+                modifier = Modifier.fillMaxSize().then(
+                    if (fallback) Modifier.verticalScroll(rememberScrollState()) else Modifier,
+                ),
+                horizontalArrangement = Arrangement.spacedBy(TvLayout.Space8),
             ) {
-                WelcomeDisclosure()
-                EngineChoices(state.engine, firstChoice, onAction)
-                SuggestionsChoice(state.suggestionsEnabled, onAction)
-                if (saveFailed) {
-                    Text(stringResource(R.string.welcome_storage_error), color = TvColors.Warning, style = TvType.Body)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(TvLayout.Space4)) {
+                    WelcomeDisclosure()
+                    Text(
+                        stringResource(R.string.welcome_choose_engine), color = TvColors.TextPrimary, style = TvType.Title,
+                    )
                 }
-                TvAction(
-                    onClick = { onAction(WelcomeAction.Continue) },
-                    modifier = Modifier.heightIn(min = TvLayout.MinFocusable).testTag("welcome_continue"),
-                ) {
-                    Text(stringResource(R.string.welcome_continue), color = TvColors.TextPrimary, style = TvType.Body)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(TvLayout.Space1)) {
+                    EngineChoices(state.engine, firstChoice, onAction)
+                    SuggestionsChoice(state.suggestionsEnabled, onAction)
+                    if (saveFailed) {
+                        Text(
+                            stringResource(R.string.welcome_storage_error), color = TvColors.Warning, style = TvType.Body,
+                        )
+                    }
+                    TvAction(
+                        onClick = { onAction(WelcomeAction.Continue) },
+                        modifier = Modifier.heightIn(min = TvLayout.MinFocusable).testTag("welcome_continue"),
+                    ) {
+                        Text(
+                            stringResource(R.string.welcome_continue), color = TvColors.TextPrimary, style = TvType.Body,
+                        )
+                    }
                 }
             }
         }
@@ -65,10 +80,12 @@ fun WelcomeScreen(state: WelcomeState, saveFailed: Boolean, onAction: (WelcomeAc
 
 @Composable
 private fun WelcomeDisclosure() {
-    Text(stringResource(R.string.welcome_title), color = TvColors.TextPrimary, style = TvType.Display)
+    Text(
+        stringResource(R.string.welcome_title), color = TvColors.TextPrimary, style = TvType.Display,
+        modifier = Modifier.testTag("welcome_title"),
+    )
     Text(stringResource(R.string.welcome_privacy), color = TvColors.TextSecondary, style = TvType.Caption)
     Text(stringResource(R.string.welcome_privacy_crashes), color = TvColors.TextSecondary, style = TvType.Caption)
-    Text(stringResource(R.string.welcome_choose_engine), color = TvColors.TextPrimary, style = TvType.Title)
 }
 
 @Composable

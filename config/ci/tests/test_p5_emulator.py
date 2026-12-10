@@ -35,7 +35,7 @@ class P5EmulatorTest(unittest.TestCase):
             'if [ "$1" = "-c" ] && [ "$2" = "import time; print(time.time())" ]; then\n'
             '  n=0; [ ! -f "$FAKE_ADB_DIR/clock" ] || n=$(cat "$FAKE_ADB_DIR/clock")\n'
             '  n=$((n+1)); echo "$n" > "$FAKE_ADB_DIR/clock"\n'
-            '  if [ $((n % 2)) -eq 1 ]; then echo 100; else echo 221; fi\n'
+            '  echo 100\n'
             'else\n'
             f'  exec "{sys.executable}" "$@"\n'
             'fi\n',
@@ -115,14 +115,15 @@ class P5EmulatorTest(unittest.TestCase):
         p5_run = next(i for i, call in enumerate(calls) if "P5ProbeTest" in call)
         self.assertLess(first, p5_run)
 
-    def test_two_flavors_and_uid_counters_are_required(self) -> None:
+    def test_two_flavors_and_netstats_are_required(self) -> None:
         result = self.run_p5()
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
-        self.assertIn('P5 gms: {"app_packets": 0', result.stdout)
-        self.assertIn('P5 nogms: {"app_packets": 0', result.stdout)
+        self.assertIn('P5 gms welcome:', result.stdout)
+        self.assertIn('P5 nogms home:', result.stdout)
         calls = (self.state / "calls.txt").read_text()
         self.assertEqual(2, calls.count("P5ProbeTest"))
-        self.assertGreaterEqual(calls.count("--uid-owner 10123 -j TVBROWSE_P5"), 4)
+        self.assertEqual(2, calls.count("shell dumpsys netstats --poll"))
+        self.assertNotIn("adb root", calls)
 
     def test_missing_proxy_or_pcap_control_cannot_pass(self) -> None:
         self.proxy.write_text("")
@@ -134,24 +135,18 @@ class P5EmulatorTest(unittest.TestCase):
         self.capture.write_bytes(self.control + pcap()[24:])
         self.expected.write_text('{"gms": ["ip:8.8.8.8:17:53"], "nogms": []}')
         result = self.run_p5()
-        self.assertEqual(3, result.returncode, result.stdout + result.stderr)
-        self.assertIn('P5 gms: {"app_packets": 0, "observed": ["ip:8.8.8.8:17:53"], "status": "PASS"', result.stdout)
-        self.assertIn(
-            'P5 nogms: {"app_packets": 0, "observed": ["ip:8.8.8.8:17:53"], "status": "BLOCKED"',
-            result.stdout,
-        )
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        self.assertIn('P5 gms welcome: {"observed": ["ip:8.8.8.8:17:53"], "status": "PASS"', result.stdout)
+        self.assertIn('P5 nogms welcome: {"observed": ["ip:8.8.8.8:17:53"], "status": "FAIL"', result.stdout)
 
-    def test_nonzero_uid_packets_fail(self) -> None:
-        result = self.run_p5(FAKE_ADB_UID_PACKETS="1")
+    def test_nonzero_welcome_uid_bytes_fail(self) -> None:
+        result = self.run_p5(FAKE_ADB_UID_BYTES="1")
         self.assertEqual(1, result.returncode, result.stdout + result.stderr)
         self.assertIn('"status": "FAIL"', result.stdout)
 
-    def test_unclassified_packet_or_missing_root_blocks(self) -> None:
+    def test_unclassified_packet_fails(self) -> None:
         self.capture.write_bytes(self.control + pcap()[24:])
         result = self.run_p5()
-        self.assertEqual(3, result.returncode, result.stdout + result.stderr)
-        self.assertIn('"status": "BLOCKED"', result.stdout)
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        self.assertIn('"status": "FAIL"', result.stdout)
         self.assertIn("ip:8.8.8.8:17:53", result.stdout)
-        no_root = self.run_p5(FAKE_ADB_ROOT_UID="2000")
-        self.assertEqual(3, no_root.returncode, no_root.stdout + no_root.stderr)
-        self.assertIn("requires a rooted emulator", no_root.stdout)
