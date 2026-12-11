@@ -66,7 +66,11 @@ class MainActivity : ComponentActivity() {
     private val inputController by lazy {
         InputController(
             onBack = {
-                if (settingsOpen) settingsBack?.invoke() else viewModel.onIntent(BrowserIntent.Back)
+                when {
+                    settingsOpen -> settingsBack?.invoke()
+                    fullscreenBackAllowed() -> engineSurface.exitFullscreen()
+                    else -> viewModel.onIntent(BrowserIntent.Back)
+                }
             },
             onInput = viewModel::onUserInput,
             onMenu = { viewModel.onIntent(BrowserIntent.OpenHudMenu) },
@@ -112,6 +116,13 @@ class MainActivity : ComponentActivity() {
                 settings = SettingsHost(settings, settingsOpen, { settingsOpen = it }, { settingsBack = it }),
             )
         }
+    }
+
+    private fun fullscreenBackAllowed(): Boolean {
+        val state = viewModel.state.value
+        val modal = state.signInDialog || state.externalTarget != null || state.recoveryLimitShown ||
+            state.pendingSearch != null || state.pageError != null
+        return engineSurface.isFullscreen() && !state.hudFocused && !modal
     }
 
     private fun cursorInputAllowed(): Boolean {

@@ -3,9 +3,11 @@ package dev.tvbrowse.browser.engine.webview.debug
 import android.content.Context
 import android.graphics.Rect
 import android.net.Uri
+import android.view.View
 import android.webkit.CookieManager
 import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -105,6 +107,26 @@ class WebViewTestHooks @Inject constructor(
         view.getLocationOnScreen(origin)
         Rect(origin[0], origin[1], origin[0] + view.width, origin[1] + view.height)
     }
+
+    private var testFullscreenHiddenCount = 0
+
+    /** Debug-only custom-view exercise; the production browser still owns the display and Back path. */
+    fun showTestFullscreenView() {
+        val view = checkNotNull(owner.liveWebView)
+        val chrome = checkNotNull(view.webChromeClient)
+        chrome.onShowCustomView(
+            View(view.context),
+            object : WebChromeClient.CustomViewCallback {
+                override fun onCustomViewHidden() {
+                    testFullscreenHiddenCount += 1
+                }
+            },
+        )
+    }
+
+    fun testFullscreenActive(): Boolean = owner.isFullscreen
+
+    fun testFullscreenHiddenCallbacks(): Int = testFullscreenHiddenCount
 
     /** The live view's actual Safe Browsing setting, or null if no WebView exists. */
     fun liveSafeBrowsingEnabled(): Boolean? = owner.liveWebView?.settings?.safeBrowsingEnabled

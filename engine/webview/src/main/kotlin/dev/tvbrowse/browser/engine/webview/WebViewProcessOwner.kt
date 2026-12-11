@@ -65,6 +65,10 @@ class WebViewProcessOwner @Inject constructor(
 
     /** The live WebView, or null when there is none. */
     val liveWebView: WebView? get() = host.webView
+    val isFullscreen: Boolean get() = host.isFullscreen
+    val pageHasFocus: Boolean get() = host.pageHasFocus
+
+    fun exitFullscreen() = host.hideFullscreen()
 
     override fun setEnabled(enabled: Boolean) = factory.setSafeBrowsing(enabled, liveWebView)
 
@@ -109,12 +113,13 @@ class WebViewProcessOwner @Inject constructor(
 
     /** Return input focus to the live page when focused browser chrome closes. */
     fun focusPage() {
-        host.webView?.let(host::focus)
+        if (!host.focusFullscreen()) host.webView?.let(host::focus)
     }
 
     /** Home covers the page: pause its media and rendering (the WebView itself stays alive). */
     fun onSurfaceHidden() {
         surfaceShown = false
+        host.hideFullscreen(restoreFocus = false)
         host.webView?.onPause()
     }
 

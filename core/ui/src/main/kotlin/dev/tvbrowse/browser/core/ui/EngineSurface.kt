@@ -8,7 +8,11 @@ import androidx.compose.ui.Modifier
 data class PageScreenBounds(val left: Int, val top: Int, val right: Int, val bottom: Int)
 
 /** Layout and focus are observed independently of page loads and Compose recompositions. */
-data class PageSurfaceState(val bounds: PageScreenBounds? = null, val focused: Boolean = false)
+data class PageSurfaceState(
+    val bounds: PageScreenBounds? = null,
+    val focused: Boolean = false,
+    val fullscreen: Boolean = false,
+)
 
 /**
  * How a feature shows the engine's content without knowing the engine (TECH_SPEC §3.3 rule 2).
@@ -33,7 +37,11 @@ interface EngineSurface {
     /** Whether the outer WebView can scroll in the requested direction (-1 or +1). */
     fun canScroll(horizontal: Boolean, direction: Int): Boolean
 
-    /** True only while the live page, rather than browser chrome, owns focus. */
+    /** Fullscreen custom views belong to the page and are dismissed before page navigation. */
+    fun isFullscreen(): Boolean
+    fun exitFullscreen()
+
+    /** True only while the live page or its fullscreen view, rather than browser chrome, owns focus. */
     fun hasPageFocus(): Boolean
 
     /** Block page focus while a browser-owned error panel is visible. */

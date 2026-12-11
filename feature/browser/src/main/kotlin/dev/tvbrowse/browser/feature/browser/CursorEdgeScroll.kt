@@ -4,9 +4,9 @@ import dev.tvbrowse.browser.core.engine.CursorBounds
 import dev.tvbrowse.browser.core.engine.CursorDirection
 
 /** Scroll axes follow Android MotionEvent: positive is up/left, negative is down/right. */
-internal data class EdgeScroll(val horizontal: Int, val vertical: Int)
+internal data class CursorEdgeScroll(val horizontal: Int, val vertical: Int)
 
-internal fun edgeScroll(x: Double, y: Double, bounds: CursorBounds, held: CursorDirection): EdgeScroll {
+internal fun edgeScroll(x: Double, y: Double, bounds: CursorBounds, held: CursorDirection): CursorEdgeScroll {
     val horizontal = when {
         x <= bounds.left && held.x < 0 -> 1
         x >= bounds.right && held.x > 0 -> -1
@@ -17,5 +17,5 @@ internal fun edgeScroll(x: Double, y: Double, bounds: CursorBounds, held: Cursor
         y >= bounds.bottom && held.y > 0 -> -1
         else -> 0
     }
-    return EdgeScroll(horizontal, vertical)
+    return CursorEdgeScroll(horizontal, vertical)
 }

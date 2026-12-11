@@ -32,6 +32,7 @@ class WebViewFactory @Inject constructor(
     private val defaults: SecurityDefaults,
     private val logger: Logger,
     private val bus: EngineEventBus,
+    private val host: WebViewHost,
     observer: Optional<WebViewConstructionObserver>,
 ) {
     private val constructionObserver = observer.orElse(null)
@@ -94,7 +95,7 @@ class WebViewFactory @Inject constructor(
         applySafeBrowsing(view)
         CookieManager.getInstance().setAcceptThirdPartyCookies(view, defaults.acceptThirdPartyCookies)
         view.webViewClient = client
-        view.webChromeClient = EngineWebChromeClient(bus) { isLive(view) }
+        view.webChromeClient = EngineWebChromeClient(bus, host) { isLive(view) }
     }
 
     // §5.1 sets both to false explicitly; the setters are deprecated since API 30 but still apply on API 26-29.

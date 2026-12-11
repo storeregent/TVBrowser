@@ -9,7 +9,7 @@ WebView version guard. An engine can be selected explicitly or left unselected; 
 picker. Home and the HUD lead to Settings. Search suggestions are stored but do not make requests in this milestone.
 The five search templates remain **UNVERIFIED** until the founder opens each results page on the Haier. Cursor,
 scroll mode and desktop-layout work and missing emulator / physical-device evidence are tracked in PR #73. Inline
-playing-video detection is out of scope; the fullscreen-custom-view idle timeout is not yet wired. "TVBrowse" and
+playing-video detection is out of scope; the fullscreen-custom-view timeout needs emulator validation. "TVBrowse" and
 the package name `dev.tvbrowse.browser` remain placeholders until FD-9.
 
 ## Module map

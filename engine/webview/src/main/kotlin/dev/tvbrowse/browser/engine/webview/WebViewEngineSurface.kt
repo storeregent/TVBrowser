@@ -18,6 +18,8 @@ import javax.inject.Inject
  * Shows the live WebView through `AndroidView` (TECH_SPEC §3.3 rule 2). The factory returns the WebView's
  * container, so recompositions and configuration changes never recreate or reparent the WebView (P-4).
  */
+// Bridges the page's focus, layout, fullscreen and event dispatch across the module boundary.
+@Suppress("TooManyFunctions")
 class WebViewEngineSurface @Inject constructor(private val owner: WebViewProcessOwner) : EngineSurface {
     private val mutablePageState = mutableStateOf(PageSurfaceState())
     override val pageState: State<PageSurfaceState> get() = mutablePageState
@@ -54,7 +56,11 @@ class WebViewEngineSurface @Inject constructor(private val owner: WebViewProcess
         return if (horizontal) view.canScrollHorizontally(direction) else view.canScrollVertically(direction)
     }
 
-    override fun hasPageFocus(): Boolean = owner.liveWebView?.hasFocus() == true
+    override fun isFullscreen(): Boolean = owner.isFullscreen
+
+    override fun exitFullscreen() = owner.exitFullscreen()
+
+    override fun hasPageFocus(): Boolean = owner.pageHasFocus
 
     override fun setPageFocusable(focusable: Boolean) = owner.setPageFocusable(focusable)
 
@@ -74,7 +80,9 @@ class WebViewEngineSurface @Inject constructor(private val owner: WebViewProcess
         }
         DisposableEffect(container) {
             val observer = container?.let { view ->
-                SurfaceObserver(view) { mutablePageState.value = PageSurfaceState(pageScreenBounds(), hasPageFocus()) }
+                SurfaceObserver(view) {
+                    mutablePageState.value = PageSurfaceState(pageScreenBounds(), hasPageFocus(), owner.isFullscreen)
+                }
             }
             observer?.start()
             onDispose {

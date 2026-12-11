@@ -13,7 +13,6 @@ import dev.tvbrowse.browser.engine.BrowserRobot.Companion.PAGE_A_TEXT
 import dev.tvbrowse.browser.engine.webview.debug.DesktopSettingsReadback
 import dev.tvbrowse.browser.engine.webview.debug.SecurityReadback
 import dev.tvbrowse.browser.feature.browser.BrowserTestTags
-import java.util.concurrent.atomic.AtomicReference
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -21,6 +20,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * T-6 (brief §4.4, M-2): every TECH_SPEC §5.1 value that has a getter, read back from a real WebView that

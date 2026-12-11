@@ -16,6 +16,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.tvbrowse.browser.MainActivity
+import dev.tvbrowse.browser.debug.DebugHooks
 import dev.tvbrowse.browser.engine.BrowserRobot.Companion.PAGE_A_TEXT
 import dev.tvbrowse.browser.feature.browser.BrowserTestTags
 import org.junit.Assert.assertEquals
@@ -122,6 +123,34 @@ class CursorPageTest {
             assertEquals(before.center.x, after.center.x, 0.5f)
             assertEquals(before.center.y, after.center.y, 0.5f)
             assertEquals("0", robot.evaluate("window.cursorEvents.filter(e => e.type === 'keydown').length"))
+        }
+    }
+
+    @Test
+    fun fullscreenCustomViewUsesShortIdleTimeoutAndBackExits() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            robot.typeAddress(robot.pageUrl("cursor-controls.html"))
+            robot.waitForPageText("Cursor controls test")
+            compose.waitUntil(PAGE_TIMEOUT_MS) { robot.exists(BrowserTestTags.CURSOR) }
+            robot.pressKey("DPAD_UP")
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            val hooks = DebugHooks.from(instrumentation.targetContext).webViewTestHooks()
+            var priorCallbacks = 0
+            instrumentation.runOnMainSync {
+                priorCallbacks = hooks.testFullscreenHiddenCallbacks()
+                hooks.showTestFullscreenView()
+            }
+            compose.waitUntil(PAGE_TIMEOUT_MS) { robot.exists(BrowserTestTags.CURSOR) }
+            compose.waitUntil(FULLSCREEN_TIMEOUT_MS) { !robot.exists(BrowserTestTags.CURSOR) }
+            robot.pressKey("DPAD_RIGHT")
+            compose.waitUntil(PAGE_TIMEOUT_MS) { robot.exists(BrowserTestTags.CURSOR) }
+            robot.pressKey("BACK")
+            compose.waitUntil(PAGE_TIMEOUT_MS) {
+                var active = true
+                scenario.onActivity { active = hooks.testFullscreenActive() }
+                !active
+            }
+            instrumentation.runOnMainSync { assertEquals(priorCallbacks + 1, hooks.testFullscreenHiddenCallbacks()) }
         }
     }
 
@@ -254,6 +283,7 @@ class CursorPageTest {
     private companion object {
         const val CENTER_TOLERANCE_PX = 128f
         const val SCROLL_TIMEOUT_MS = 20_000L
+        const val FULLSCREEN_TIMEOUT_MS = 3_000L
         const val FRAME_MEASUREMENT_MS = 3_000L
         const val FRAME_WAIT_SECONDS = 10L
         val JANKY_FRAMES = Regex("""Janky frames: [0-9]+ \([0-9.]+%\)""")

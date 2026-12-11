@@ -113,7 +113,7 @@ private fun ConfigureCursorPage(
             state.pageError != null || state.pendingSearch != null
         val active = !state.loading && !state.hudFocused && !modalVisible &&
             surfaceState.focused && !imeVisible
-        inputController.updateCursorPage(engineSurface, geometry, active, state.pageInputMode)
+        inputController.updateCursorPage(engineSurface, geometry, active, state.pageInputMode, surfaceState.fullscreen)
     }
     DisposableEffect(inputController) {
         onDispose { inputController.endCursorPage() }

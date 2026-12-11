@@ -13,7 +13,7 @@ import dev.tvbrowse.browser.core.engine.CursorState
 internal class CursorMotionSession(
     scheduler: CursorFrameScheduler,
     private val onMove: (Float, Float) -> Unit = { _, _ -> },
-    private val onEdge: (Float, Float, EdgeScroll) -> Unit = { _, _, _ -> },
+    private val onEdge: (Float, Float, CursorEdgeScroll) -> Unit = { _, _, _ -> },
     private val nowNanos: () -> Long = System::nanoTime,
 ) {
     var position by mutableStateOf(CursorState(0.0, 0.0))
@@ -141,7 +141,7 @@ internal class CursorMotionSession(
     private fun scrollAtEdge(nanos: Long) {
         val current = geometry ?: return
         val edge = edgeScroll(position.x, position.y, current.safeBounds(), keys.direction)
-        if (edge == EdgeScroll(0, 0)) {
+        if (edge == CursorEdgeScroll(0, 0)) {
             lastEdgeNanos = null
             return
         }

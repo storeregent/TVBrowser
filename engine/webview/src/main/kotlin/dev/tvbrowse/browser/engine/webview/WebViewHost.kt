@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.view.View
 import android.view.ViewGroup
+import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.widget.FrameLayout
 import javax.inject.Inject
@@ -18,6 +19,11 @@ import javax.inject.Singleton
 class WebViewHost @Inject constructor() {
     private var activity: Activity? = null
     private var container: FrameLayout? = null
+    private var fullscreenView: View? = null
+    private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
+
+    val isFullscreen: Boolean get() = fullscreenView != null
+    val pageHasFocus: Boolean get() = fullscreenView?.hasFocus() ?: (webView?.hasFocus() == true)
 
     /** The live WebView, or null before the first navigation, after a teardown or after the recovery limit. */
     var webView: WebView? = null
@@ -35,6 +41,7 @@ class WebViewHost @Inject constructor() {
 
     /** The Activity is gone: the WebView never outlives it (brief §4.1). */
     fun detach() {
+        hideFullscreen(restoreFocus = false)
         webView?.let(::discard)
         container = null
         activity = null
@@ -55,10 +62,46 @@ class WebViewHost @Inject constructor() {
 
     /** Teardown in the documented order: remove the view, stop loading, then destroy. */
     fun discard(view: WebView) {
-        if (view === webView) webView = null
+        if (view === webView) {
+            hideFullscreen(restoreFocus = false)
+            webView = null
+        }
         (view.parent as? ViewGroup)?.removeView(view)
         view.stopLoading()
         view.destroy()
+    }
+
+    /** The fullscreen view belongs to the same surface and remains below the browser's Compose layers. */
+    fun showFullscreen(view: View, callback: WebChromeClient.CustomViewCallback) {
+        val parent = container
+        if (parent == null) {
+            callback.onCustomViewHidden()
+            return
+        }
+        hideFullscreen(restoreFocus = false)
+        (view.parent as? ViewGroup)?.removeView(view)
+        fullscreenView = view
+        fullscreenCallback = callback
+        val fill = ViewGroup.LayoutParams.MATCH_PARENT
+        parent.addView(view, FrameLayout.LayoutParams(fill, fill))
+        view.isFocusableInTouchMode = true
+        view.requestFocus()
+    }
+
+    fun hideFullscreen(restoreFocus: Boolean = true) {
+        val view = fullscreenView ?: return
+        val callback = fullscreenCallback
+        fullscreenView = null
+        fullscreenCallback = null
+        (view.parent as? ViewGroup)?.removeView(view)
+        callback?.onCustomViewHidden()
+        if (restoreFocus) webView?.let(::focus)
+    }
+
+    fun focusFullscreen(): Boolean {
+        val view = fullscreenView ?: return false
+        view.requestFocus()
+        return true
     }
 
     /** D-pad focus goes to the page once the container is laid out (posted, never a sleep). */

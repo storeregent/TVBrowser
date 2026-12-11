@@ -40,6 +40,7 @@ class InputController(
     private val wakeKeys = mutableSetOf<Int>()
     private val scrollKeys = mutableSetOf<Int>()
     private var pageMode = PageInputMode.Cursor
+    private var fullscreen = false
     private val idlePolicy = CursorIdlePolicy()
     private val hideCursor = Runnable {
         if (idlePolicy.isExpired(SystemClock.uptimeMillis()) && cursor.hasHeldKeys) {
@@ -75,7 +76,13 @@ class InputController(
         geometry: CursorPageGeometry?,
         active: Boolean,
         mode: PageInputMode,
+        fullscreen: Boolean,
     ) {
+        if (this.fullscreen != fullscreen) {
+            this.fullscreen = fullscreen
+            idlePolicy.setFullscreen(fullscreen, SystemClock.uptimeMillis())
+            if (cursor.visible) scheduleCursorHide()
+        }
         pageMode = mode
         val wasVisible = cursor.visible
         cursorSurface = surface
@@ -88,6 +95,8 @@ class InputController(
     internal fun endCursorPage() {
         cursor.endPage()
         cancelIdleTimer()
+        fullscreen = false
+        idlePolicy.setFullscreen(false, SystemClock.uptimeMillis())
         cursorSurface = null
     }
 
@@ -101,7 +110,7 @@ class InputController(
         return true
     }
 
-    private fun scrollAtEdge(x: Float, y: Float, edge: EdgeScroll) {
+    private fun scrollAtEdge(x: Float, y: Float, edge: CursorEdgeScroll) {
         val page = cursorSurface ?: return
         if (edge.vertical > 0 && !page.canScroll(horizontal = false, direction = -1)) {
             onFocusHud()

@@ -85,7 +85,7 @@ class CursorMotionSessionTest {
     fun heldEdgeEmitsLocalWheelTicksOnlyWhileMoving() {
         var clock = 0L
         val scheduler = SessionScheduler()
-        val edges = mutableListOf<Triple<Float, Float, EdgeScroll>>()
+        val edges = mutableListOf<Triple<Float, Float, CursorEdgeScroll>>()
         val cursor = CursorMotionSession(scheduler, onEdge = { x, y, edge -> edges.add(Triple(x, y, edge)) }) { clock }
         cursor.layout(CursorPageGeometry(CursorScreenRect(50.0, 60.0, 250.0, 260.0), 0.05, 48.0, CursorPoint(0.0, 0.0)))
         cursor.setActive(true)
@@ -95,10 +95,13 @@ class CursorMotionSessionTest {
             scheduler.frame(clock)
         }
         assertTrue(edges.isNotEmpty())
-        assertTrue(edges.all { it.second == 152f && it.third == EdgeScroll(0, -1) })
+        assertTrue(edges.all { it.second == 152f && it.third == CursorEdgeScroll(0, -1) })
         val before = edges.size
         cursor.key(CursorKey.Down, down = false, repeat = false, allowed = true)
-        scheduler.pending?.let { clock += 50_000_000L; scheduler.frame(clock) }
+        scheduler.pending?.let {
+            clock += 50_000_000L
+            scheduler.frame(clock)
+        }
         assertTrue(edges.size == before)
     }
 
