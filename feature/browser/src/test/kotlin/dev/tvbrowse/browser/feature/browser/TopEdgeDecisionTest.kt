@@ -15,7 +15,9 @@ class TopEdgeDecisionTest {
     fun pageResultAndRootScrollDetermineHudVisibility() {
         for (result in TopEdgeDecision.entries) {
             assertEquals(
-                "$result with root scroll", false, shouldRevealHud(result, rootCanScrollUp = true, fresh = true),
+                "$result with root scroll",
+                false,
+                shouldRevealHud(result, rootCanScrollUp = true, fresh = true),
             )
             assertEquals(false, shouldRevealHud(result, rootCanScrollUp = false, fresh = false))
             assertEquals(

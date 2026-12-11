@@ -96,9 +96,7 @@ class MainActivity : ComponentActivity() {
         val overlay = diagnostics.orElse(null)
         window.callback = ObservingWindowCallback(
             window.callback, inputController, ::cursorInputAllowed,
-            hudExitAllowed = {
-                !settingsOpen && viewModel.state.value.hudFocused && !viewModel.state.value.hudMenuOpen
-            },
+            hudExitAllowed = ::hudExitAllowed,
             exitHud = { viewModel.onIntent(BrowserIntent.HudFocusLost) },
         ) {
             val state = viewModel.state.value
@@ -129,6 +127,16 @@ class MainActivity : ComponentActivity() {
         val modal = state.signInDialog || state.externalTarget != null || state.recoveryLimitShown ||
             state.pendingSearch != null || state.pageError != null
         return engineSurface.isFullscreen() && !state.hudFocused && !modal
+    }
+
+    private fun hudExitAllowed(): Boolean {
+        val state = viewModel.state.value
+        val modal = state.signInDialog || state.externalTarget != null || state.recoveryLimitShown ||
+            state.pendingSearch != null || state.pageError != null
+        val keyboard = ViewCompat.getRootWindowInsets(window.decorView)
+            ?.isVisible(WindowInsetsCompat.Type.ime()) == true
+        return !settingsOpen && state.screen == Screen.Page && state.hudFocused && !state.hudMenuOpen &&
+            !modal && !keyboard
     }
 
     private fun cursorInputAllowed(): Boolean {

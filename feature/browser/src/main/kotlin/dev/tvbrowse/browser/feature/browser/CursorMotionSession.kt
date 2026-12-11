@@ -109,9 +109,13 @@ internal class CursorMotionSession(
         if (!visible || geometry == null) return false
         if (repeat) return true
         captured.add(key)
-        if (key == CursorKey.Up && atTopWall()) localPosition()?.let { onFreshTop(it.first, it.second) }
+        notifyFreshTop(key)
         if (keys.down(key, repeat = false)) advance(nowNanos())
         return true
+    }
+
+    private fun notifyFreshTop(key: CursorKey) {
+        if (key == CursorKey.Up && atTopWall()) localPosition()?.let { onFreshTop(it.first, it.second) }
     }
 
     @Suppress("ReturnCount") // Inactive, hidden, or unlaid-out surfaces cannot be injection targets.

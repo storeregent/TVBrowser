@@ -29,6 +29,7 @@ import javax.inject.Inject
  * returns, if any, runs right after the state update. Main thread only.
  */
 @HiltViewModel
+@Suppress("TooManyFunctions") // The browser view model owns intents, preferences and the transient input mode.
 class BrowserViewModel @Inject constructor(
     tabManager: TabManager,
     private val engine: BrowserEngine,
