@@ -65,11 +65,16 @@ internal fun Hud(
     onToggleInputMode: () -> Unit,
 ) {
     val backFocus = remember { FocusRequester() }
+    var hadFocus by remember { mutableStateOf(false) }
     val homeFocus = remember { FocusRequester() }
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .testTag(BrowserTestTags.HUD)
+            .onFocusChanged { focus ->
+                if (hadFocus && !focus.hasFocus) onIntent(BrowserIntent.HudFocusLost)
+                hadFocus = focus.hasFocus
+            }
             .background(TvColors.SurfaceElevated, RoundedCornerShape(TvLayout.RadiusTile))
             .padding(TvLayout.Space2),
     ) {

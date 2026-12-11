@@ -4,6 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
 
+/** Result of a bounded hit-tested page scroll query. */
+enum class PageScrollUp { Yes, No, Unknown }
+
 /** Live WebView bounds in physical screen pixels. */
 data class PageScreenBounds(val left: Int, val top: Int, val right: Int, val bottom: Int)
 
@@ -32,6 +35,9 @@ interface EngineSurface {
 
     /** Wheel axes are Android scroll units; coordinates are WebView-local pixels. */
     fun cursorScroll(x: Float, y: Float, horizontal: Float, vertical: Float)
+
+    /** Hit-test in WebView-local physical pixels; callback is delivered on the main thread. */
+    fun canScrollUpAt(x: Float, y: Float, callback: (PageScrollUp) -> Unit)
 
     /** Scroll the outer page by approximately four fifths of its viewport. */
     fun scrollPage(horizontal: Boolean, direction: Int)

@@ -49,13 +49,15 @@ class BrowserViewModelTest {
     }
 
     @Test
-    fun inputModeTracksStoredChoiceAndTogglePersistsIt() = runTest(dispatcher) {
-        preferences.setPageInputMode(PageInputMode.Scroll)
+    fun scrollModeIsTemporaryAndOkReturnsToCursor() = runTest(dispatcher) {
         val viewModel = viewModel()
-        assertEquals(PageInputMode.Scroll, viewModel.state.value.pageInputMode)
         viewModel.togglePageInputMode()
-        advanceUntilIdle()
+        assertEquals(PageInputMode.Scroll, viewModel.state.value.pageInputMode)
         assertEquals(PageInputMode.Cursor, preferences.values.value.pageInputMode)
+        viewModel.exitScrollMode()
+        assertEquals(PageInputMode.Cursor, viewModel.state.value.pageInputMode)
+        viewModel.togglePageInputMode()
+        viewModel.onIntent(BrowserIntent.Engine(EngineEvent.PageStarted("https://example.com/", 1)))
         assertEquals(PageInputMode.Cursor, viewModel.state.value.pageInputMode)
     }
 

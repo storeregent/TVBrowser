@@ -49,7 +49,9 @@ class BrowserViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 preferences.values.collect { values ->
-                    mutableState.value = mutableState.value.copy(pageInputMode = values.pageInputMode)
+                    if (mutableState.value.pageInputMode != PageInputMode.Scroll) {
+                        mutableState.value = mutableState.value.copy(pageInputMode = values.pageInputMode)
+                    }
                 }
             } catch (_: IOException) {
                 mutableState.value = mutableState.value.copy(message = UserMessage.PreferenceStorageError)
@@ -57,15 +59,16 @@ class BrowserViewModel @Inject constructor(
         }
     }
 
-    /** Apply only a successfully persisted mode, so restart and the visible menu agree. */
+    /** Scroll is a temporary reading mode; it is never written to preferences. */
     fun togglePageInputMode() {
         val mode = if (state.value.pageInputMode == PageInputMode.Cursor) PageInputMode.Scroll else PageInputMode.Cursor
-        viewModelScope.launch {
-            try {
-                preferences.setPageInputMode(mode)
-            } catch (_: IOException) {
-                mutableState.value = mutableState.value.copy(message = UserMessage.PreferenceStorageError)
-            }
+        mutableState.value = mutableState.value.copy(pageInputMode = mode)
+        onIntent(BrowserIntent.HudFocusLost)
+    }
+
+    fun exitScrollMode() {
+        if (state.value.pageInputMode == PageInputMode.Scroll) {
+            mutableState.value = mutableState.value.copy(pageInputMode = PageInputMode.Cursor)
         }
     }
 
@@ -122,6 +125,7 @@ class BrowserViewModel @Inject constructor(
 
     fun onIntent(intent: BrowserIntent) {
         if (intent == BrowserIntent.Back || intent == BrowserIntent.GoHome) submissionGeneration += 1
+        if (intent is BrowserIntent.Engine && intent.event is EngineEvent.PageStarted) exitScrollMode()
         val before = mutableState.value
         val reduction = BrowserReducer.reduce(before, intent)
         val after = if (!before.hudVisible && reduction.state.hudVisible) {

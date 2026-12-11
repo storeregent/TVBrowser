@@ -73,14 +73,18 @@ class DataStoreBrowserPreferencesTest {
     }
 
     @Test
-    fun pageModeDefaultsToCursorAndSurvivesReopen() = runBlocking {
+    fun legacyScrollModeMigratesToCursorAndIsNotPersisted() = runBlocking {
         val file = File(temp.root, "mode.preferences_pb")
         val firstJob = SupervisorJob()
         try {
             val store = PreferenceDataStoreFactory.create(scope = CoroutineScope(firstJob + Dispatchers.IO)) { file }
             val prefs = DataStoreBrowserPreferences(store, Distribution.Gms)
             assertEquals(PageInputMode.Cursor, prefs.values.first().pageInputMode)
+            store.edit { it[stringPreferencesKey("page_input_mode")] = "Scroll" }
+            assertEquals(PageInputMode.Cursor, prefs.values.first().pageInputMode)
+            assertEquals("Cursor", store.data.first()[stringPreferencesKey("page_input_mode")])
             prefs.setPageInputMode(PageInputMode.Scroll)
+            assertEquals("Cursor", store.data.first()[stringPreferencesKey("page_input_mode")])
         } finally {
             firstJob.cancelAndJoin()
         }
@@ -88,7 +92,7 @@ class DataStoreBrowserPreferencesTest {
         try {
             val store = PreferenceDataStoreFactory.create(scope = CoroutineScope(secondJob + Dispatchers.IO)) { file }
             val prefs = DataStoreBrowserPreferences(store, Distribution.Gms)
-            assertEquals(PageInputMode.Scroll, prefs.values.first().pageInputMode)
+            assertEquals(PageInputMode.Cursor, prefs.values.first().pageInputMode)
             prefs.setPageInputMode(PageInputMode.Cursor)
             assertEquals(PageInputMode.Cursor, prefs.values.first().pageInputMode)
         } finally {

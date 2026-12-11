@@ -125,6 +125,8 @@ sealed interface BrowserIntent {
 
     data object FocusHud : BrowserIntent
 
+    data object HudFocusLost : BrowserIntent
+
     data object OpenHudMenu : BrowserIntent
 
     data object HidePassiveHud : BrowserIntent

@@ -17,6 +17,7 @@ import androidx.lifecycle.LifecycleOwner
 import dev.tvbrowse.browser.core.engine.CursorState
 import dev.tvbrowse.browser.core.engine.PageInputMode
 import dev.tvbrowse.browser.core.ui.EngineSurface
+import dev.tvbrowse.browser.core.ui.PageScrollUp
 
 /**
  * Owns the Back callback stack on the OnBackPressedDispatcher (TECH_SPEC §3.4, §3.5, FD-7).
@@ -30,6 +31,7 @@ class InputController(
     private val onInput: () -> Unit = {},
     private val onMenu: () -> Unit = {},
     private val onFocusHud: () -> Unit = {},
+    private val onExitScroll: () -> Unit = {},
 ) {
     private val handler by lazy { Handler(Looper.getMainLooper()) }
     private val longPressMillis by lazy { ViewConfiguration.getLongPressTimeout().toLong() }
@@ -53,17 +55,25 @@ class InputController(
         }
     }
     private var cursorSurface: EngineSurface? = null
+    private var topQueryGeneration = 0L
+    private var topLastQuery = Long.MIN_VALUE
+    private var topStopped = false
+    private var freshTopPending = false
     var imeVisible by mutableStateOf(false)
         private set
 
     fun updateImeVisibility(visible: Boolean) {
         imeVisible = visible
     }
-    private val cursor by lazy {
+    private val cursor: CursorMotionSession by lazy {
         CursorMotionSession(
             ChoreographerCursorScheduler(),
-            onMove = { x, y -> cursorSurface?.cursorHover(x, y) },
+            onMove = { x, y ->
+                if (!cursor.atTopWall()) resetTopQuery()
+                cursorSurface?.cursorHover(x, y)
+            },
             onEdge = ::scrollAtEdge,
+            onFreshTop = { x, y -> queryTop(x, y, fresh = true) },
         )
     }
 
@@ -94,6 +104,7 @@ class InputController(
 
     internal fun endCursorPage() {
         cursor.endPage()
+        resetTopQuery()
         cancelIdleTimer()
         fullscreen = false
         idlePolicy.setFullscreen(false, SystemClock.uptimeMillis())
@@ -112,14 +123,49 @@ class InputController(
 
     private fun scrollAtEdge(x: Float, y: Float, edge: CursorEdgeScroll) {
         val page = cursorSurface ?: return
-        if (edge.vertical > 0 && !page.canScroll(horizontal = false, direction = -1)) {
-            onFocusHud()
-            return
+        if (edge.vertical > 0) {
+            if (!topStopped) page.cursorScroll(x, y, 0f, edge.vertical.toFloat())
+            val queryDue = topQueryDue(topLastQuery, SystemClock.uptimeMillis())
+            if (!freshTopPending && queryDue) queryTop(x, y, fresh = false)
         }
         val horizontal = if (edge.horizontal != 0 && page.canScroll(true, -edge.horizontal)) edge.horizontal else 0
-        if (horizontal != 0 || edge.vertical != 0) {
-            page.cursorScroll(x, y, horizontal.toFloat(), edge.vertical.toFloat())
+        if (horizontal != 0 || edge.vertical < 0) {
+            page.cursorScroll(x, y, horizontal.toFloat(), minOf(edge.vertical, 0).toFloat())
         }
+    }
+
+    private fun queryTop(x: Float, y: Float, fresh: Boolean) {
+        val page = cursorSurface ?: return
+        val generation = ++topQueryGeneration
+        topLastQuery = SystemClock.uptimeMillis()
+        freshTopPending = fresh
+        val timeout = Runnable { finishTopQuery(page, generation, TopEdgeDecision.Timeout, fresh) }
+        handler.postDelayed(timeout, TOP_QUERY_TIMEOUT_MS)
+        page.canScrollUpAt(x, y) { answer ->
+            handler.removeCallbacks(timeout)
+            val decision = when (answer) {
+                PageScrollUp.Yes -> TopEdgeDecision.CanScroll
+                PageScrollUp.No -> TopEdgeDecision.AtTop
+                PageScrollUp.Unknown -> TopEdgeDecision.Unknown
+            }
+            finishTopQuery(page, generation, decision, fresh)
+        }
+    }
+
+    private fun finishTopQuery(page: EngineSurface, generation: Long, result: TopEdgeDecision, fresh: Boolean) {
+        if (generation != topQueryGeneration || page !== cursorSurface || !cursor.atTopWall()) return
+        topQueryGeneration += 1 // Ignore a late callback after the timeout.
+        freshTopPending = false
+        val rootCanScroll = page.canScroll(horizontal = false, direction = -1)
+        topStopped = shouldStopWheel(result, rootCanScroll)
+        if (shouldRevealHud(result, rootCanScroll, fresh)) onFocusHud()
+    }
+
+    private fun resetTopQuery() {
+        topQueryGeneration += 1
+        topLastQuery = Long.MIN_VALUE
+        topStopped = false
+        freshTopPending = false
     }
 
     /** Waking consumes both halves of the first D-pad key, without moving or clicking. */
@@ -188,7 +234,7 @@ class InputController(
             KeyEvent.KEYCODE_DPAD_RIGHT -> CursorKey.Right
             else -> return false
         }
-        return when (event.action) {
+        val handled = when (event.action) {
             KeyEvent.ACTION_DOWN -> cursor.key(
                 key,
                 down = true,
@@ -198,6 +244,7 @@ class InputController(
             KeyEvent.ACTION_UP -> cursor.key(key, down = false, repeat = false, allowed = allowed)
             else -> false
         }
+        return handled || (allowed && pageMode == PageInputMode.Cursor)
     }
 
     /**
@@ -266,7 +313,7 @@ class InputController(
         if (result == OkPressResult.OpenMenu && captureAllowed()) onMenu()
         if (result == OkPressResult.Replay && captureAllowed()) {
             if (cursorAllowed()) {
-                if (pageMode == PageInputMode.Cursor) clickCursor()
+                if (pageMode == PageInputMode.Cursor) clickCursor() else onExitScroll()
             } else {
                 initialDown?.let(replay)
                 replay(KeyEvent(event))
@@ -325,6 +372,7 @@ class InputController(
     }
 
     private companion object {
+        const val TOP_QUERY_TIMEOUT_MS = 150L
         val DIRECTION_KEYS = setOf(
             KeyEvent.KEYCODE_DPAD_UP,
             KeyEvent.KEYCODE_DPAD_DOWN,

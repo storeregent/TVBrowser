@@ -26,11 +26,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
 import androidx.tv.material3.Text
+import dev.tvbrowse.browser.core.engine.PageInputMode
 import dev.tvbrowse.browser.core.ui.EngineSurface
 import dev.tvbrowse.browser.core.ui.TvSafeArea
 import dev.tvbrowse.browser.core.ui.theme.TvColors
 import dev.tvbrowse.browser.core.ui.theme.TvLayout
+import dev.tvbrowse.browser.core.ui.theme.TvMotion
 import dev.tvbrowse.browser.core.ui.theme.TvType
+import kotlinx.coroutines.delay
 
 /** The WebView remains mounted; an opaque loading panel prevents stale pixels from being mistaken for a new page. */
 @Composable
@@ -46,6 +49,14 @@ internal fun PageContent(
     modifier: Modifier = Modifier,
 ) {
     var overlayOrigin by remember { mutableStateOf(Offset.Unspecified) }
+    var showScrollLabel by remember { mutableStateOf(false) }
+    LaunchedEffect(state.pageInputMode) {
+        showScrollLabel = state.pageInputMode == PageInputMode.Scroll
+        if (showScrollLabel) {
+            delay(TvMotion.ScrollModeLabelMillis)
+            showScrollLabel = false
+        }
+    }
     ConfigureCursorPage(state, engineSurface, inputController, overlayOrigin)
     Box(
         modifier = modifier.fillMaxSize().background(TvColors.BgBase)
@@ -67,6 +78,9 @@ internal fun PageContent(
         TvSafeArea {
             Column(modifier = Modifier.align(Alignment.TopCenter)) {
                 if (state.hudVisible) Hud(state, onIntent, onSubmit, onSettings, onToggleInputMode)
+                if (showScrollLabel) {
+                    PageLabel(stringResource(R.string.scroll_mode_label), BrowserTestTags.SCROLL_MODE_LABEL)
+                }
                 state.message?.let { message ->
                     Spacer(modifier = Modifier.height(TvLayout.Gap))
                     PageLabel(text = stringResource(message.textRes()), tag = BrowserTestTags.MESSAGE)

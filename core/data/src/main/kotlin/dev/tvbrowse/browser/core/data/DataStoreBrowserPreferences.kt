@@ -17,6 +17,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import java.io.File
 
 /** DataStore serializes writes and performs file I/O in its injected, application-owned IO scope. */
@@ -24,7 +25,11 @@ class DataStoreBrowserPreferences(
     private val store: DataStore<Preferences>,
     private val distribution: Distribution,
 ) : BrowserPreferences {
-    override val values: Flow<BrowserPreferenceValues> = store.data.map { stored ->
+    override val values: Flow<BrowserPreferenceValues> = store.data.onStart {
+        store.edit {
+            if (it[PAGE_INPUT_MODE] == PageInputMode.Scroll.name) it[PAGE_INPUT_MODE] = PageInputMode.Cursor.name
+        }
+    }.map { stored ->
         val defaults = BrowserPreferenceValues.defaults(distribution)
         BrowserPreferenceValues(
             firstRunComplete = stored[FIRST_RUN_COMPLETE] ?: defaults.firstRunComplete,
@@ -58,7 +63,7 @@ class DataStoreBrowserPreferences(
     }
 
     override suspend fun setPageInputMode(mode: PageInputMode) {
-        store.edit { it[PAGE_INPUT_MODE] = mode.name }
+        store.edit { it[PAGE_INPUT_MODE] = if (mode == PageInputMode.Scroll) PageInputMode.Cursor.name else mode.name }
     }
 
     companion object {

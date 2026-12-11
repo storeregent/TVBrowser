@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import dev.tvbrowse.browser.core.ui.EngineSurface
 import dev.tvbrowse.browser.core.ui.PageScreenBounds
+import dev.tvbrowse.browser.core.ui.PageScrollUp
 import dev.tvbrowse.browser.core.ui.PageSurfaceState
 import javax.inject.Inject
 
@@ -43,6 +44,24 @@ class WebViewEngineSurface @Inject constructor(private val owner: WebViewProcess
 
     override fun cursorScroll(x: Float, y: Float, horizontal: Float, vertical: Float) {
         owner.liveWebView?.let { WebViewCursorInput.scroll(it, x, y, horizontal, vertical) }
+    }
+
+    @Suppress("DEPRECATION") // WebView scale converts physical view pixels to CSS pixels for elementFromPoint.
+    override fun canScrollUpAt(x: Float, y: Float, callback: (PageScrollUp) -> Unit) {
+        val view = owner.liveWebView
+        if (view == null || view.scale <= 0f) {
+            callback(PageScrollUp.Unknown)
+            return
+        }
+        PageScript(view).canScrollUpAt(x / view.scale, y / view.scale) { result ->
+            callback(
+                when (result) {
+                    ScrollUpResult.Yes -> PageScrollUp.Yes
+                    ScrollUpResult.No -> PageScrollUp.No
+                    else -> PageScrollUp.Unknown
+                },
+            )
+        }
     }
 
     override fun scrollPage(horizontal: Boolean, direction: Int) {

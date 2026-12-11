@@ -7,9 +7,11 @@ import android.os.SystemClock
 import android.view.InputDevice
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
@@ -25,6 +27,8 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
@@ -210,13 +214,65 @@ class CursorPageTest {
     }
 
     @Test
-    fun t32HoldingUpAtTopShowsHudAndFocusesBack() {
+    fun t32FreshUpAtTopShowsHudAndDownOrBackRestoresCursorWithoutDomFocus() {
+        for (exitKey in listOf("DPAD_DOWN", "BACK")) {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                robot.typeAddress(robot.pageUrl("a.html"))
+                robot.waitForPageText(PAGE_A_TEXT)
+                compose.waitUntil(PAGE_TIMEOUT_MS) { robot.exists(BrowserTestTags.CURSOR) }
+                pushToTopWall(scenario)
+                val before = compose.onNodeWithTag(BrowserTestTags.CURSOR).fetchSemanticsNode().boundsInRoot
+                robot.pressKey("DPAD_UP")
+                robot.waitUntilFocused(BrowserTestTags.HUD_BACK)
+                compose.onNodeWithTag(BrowserTestTags.HUD_BACK).assertIsFocused()
+                robot.pressKey(exitKey)
+                compose.waitUntil(PAGE_TIMEOUT_MS) { robot.exists(BrowserTestTags.CURSOR) }
+                assertTrue("HUD is hidden", !robot.exists(BrowserTestTags.HUD))
+                val after = compose.onNodeWithTag(BrowserTestTags.CURSOR).fetchSemanticsNode().boundsInRoot
+                assertEquals(before.center.x, after.center.x, 0.5f)
+                assertEquals(before.center.y, after.center.y, 0.5f)
+                assertEquals("true", robot.evaluate("document.activeElement === document.body"))
+            }
+        }
+    }
+
+    @Test
+    fun dpadDuringLoadingDoesNotFocusPageLinks() {
         ActivityScenario.launch(MainActivity::class.java).use {
-            robot.typeAddress(robot.pageUrl("a.html"))
-            robot.waitForPageText(PAGE_A_TEXT)
-            compose.waitUntil(PAGE_TIMEOUT_MS) { robot.exists(BrowserTestTags.CURSOR) }
-            withHeldKey(KeyEvent.KEYCODE_DPAD_UP) { robot.waitUntilFocused(BrowserTestTags.HUD_BACK) }
-            compose.onNodeWithTag(BrowserTestTags.HUD_BACK).assertIsFocused()
+            serverGet("i1-reset")
+            try {
+                robot.typeAddress(robot.pageUrl("i1-pending"))
+                compose.waitUntil(PAGE_TIMEOUT_MS) { serverGet("i1-pending-state") == "pending" }
+                compose.waitUntil(PAGE_TIMEOUT_MS) { robot.exists(BrowserTestTags.LOADING_PANEL) }
+                robot.pressKey("DPAD_DOWN")
+                robot.pressKey("DPAD_RIGHT")
+                assertEquals("true", robot.evaluate("document.activeElement === document.body"))
+            } finally {
+                serverGet("i1-release")
+            }
+        }
+    }
+
+    private fun pushToTopWall(scenario: ActivityScenario<MainActivity>) {
+        var density = 0f
+        scenario.onActivity { density = it.resources.displayMetrics.density }
+        val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        withHeldKey(KeyEvent.KEYCODE_DPAD_UP) {
+            compose.waitUntil(CURSOR_EDGE_TIMEOUT_MS) {
+                val bounds = compose.onNodeWithTag(BrowserTestTags.CURSOR).fetchSemanticsNode().boundsInRoot
+                bounds.top + bounds.height * 3.8f / 24f <= root.top + 8f * density + 1f
+            }
+        }
+    }
+
+    private fun serverGet(path: String): String {
+        val connection = URL(robot.pageUrl(path)).openConnection() as HttpURLConnection
+        connection.connectTimeout = 2_000
+        connection.readTimeout = 2_000
+        return try {
+            connection.inputStream.bufferedReader().use { it.readText() }
+        } finally {
+            connection.disconnect()
         }
     }
 
@@ -238,6 +294,28 @@ class CursorPageTest {
                 }
             }
             withHeldKey(KeyEvent.KEYCODE_DPAD_UP) { robot.waitUntilFocused(BrowserTestTags.HUD_BACK) }
+        }
+    }
+
+    @Test
+    fun scrollModeShowsLabelAndOkRestoresCursorAtLastPosition() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            robot.typeAddress(robot.pageUrl("cursor-controls.html"))
+            robot.waitForPageText("Cursor controls test")
+            compose.waitUntil(PAGE_TIMEOUT_MS) { robot.exists(BrowserTestTags.CURSOR) }
+            val before = compose.onNodeWithTag(BrowserTestTags.CURSOR).fetchSemanticsNode().boundsInRoot
+            robot.pressKey("MENU")
+            robot.waitUntilFocused(BrowserTestTags.HUD_HOME)
+            compose.onNodeWithTag("hud_input_mode").performSemanticsAction(SemanticsActions.RequestFocus)
+            robot.pressKey("DPAD_CENTER")
+            compose.waitUntil(PAGE_TIMEOUT_MS) { robot.exists(BrowserTestTags.SCROLL_MODE_LABEL) }
+            assertTrue("Scroll mode hides cursor", !robot.exists(BrowserTestTags.CURSOR))
+            robot.pressKey("DPAD_CENTER")
+            compose.waitUntil(PAGE_TIMEOUT_MS) { robot.exists(BrowserTestTags.CURSOR) }
+            val after = compose.onNodeWithTag(BrowserTestTags.CURSOR).fetchSemanticsNode().boundsInRoot
+            assertEquals(before.center.x, after.center.x, 0.5f)
+            assertEquals(before.center.y, after.center.y, 0.5f)
+            assertEquals("0", robot.evaluate("window.cursorEvents.filter(e => e.type === 'click').length"))
         }
     }
 

@@ -14,6 +14,7 @@ internal class CursorMotionSession(
     scheduler: CursorFrameScheduler,
     private val onMove: (Float, Float) -> Unit = { _, _ -> },
     private val onEdge: (Float, Float, CursorEdgeScroll) -> Unit = { _, _, _ -> },
+    private val onFreshTop: (Float, Float) -> Unit = { _, _ -> },
     private val nowNanos: () -> Long = System::nanoTime,
 ) {
     var position by mutableStateOf(CursorState(0.0, 0.0))
@@ -108,6 +109,7 @@ internal class CursorMotionSession(
         if (!visible || geometry == null) return false
         if (repeat) return true
         captured.add(key)
+        if (key == CursorKey.Up && atTopWall()) localPosition()?.let { onFreshTop(it.first, it.second) }
         if (keys.down(key, repeat = false)) advance(nowNanos())
         return true
     }
@@ -118,6 +120,8 @@ internal class CursorMotionSession(
         val page = geometry ?: return null
         return page.localX(position.x).toFloat() to page.localY(position.y).toFloat()
     }
+
+    fun atTopWall(): Boolean = active && visible && geometry?.let { position.y <= it.safeBounds().top } == true
 
     fun overlayPosition(): CursorState {
         val screen = position
