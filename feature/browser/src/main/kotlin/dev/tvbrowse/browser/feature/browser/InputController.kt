@@ -43,8 +43,6 @@ class InputController(
     private val scrollKeys = mutableSetOf<Int>()
     private var pageMode = PageInputMode.Cursor
     private var fullscreen = false
-    private var hudHasFocus = false
-    private var hudHadFocus = false
     private val idlePolicy = CursorIdlePolicy()
     private val hideCursor = Runnable {
         if (idlePolicy.isExpired(SystemClock.uptimeMillis()) && cursor.hasHeldKeys) {
@@ -78,36 +76,6 @@ class InputController(
             onFreshTop = { x, y -> queryTop(x, y, fresh = true) },
         )
     }
-
-    fun setHudFocusPresence(focused: Boolean) {
-        hudHasFocus = focused
-        if (focused) hudHadFocus = true
-    }
-
-    fun resetHudFocusPresence() {
-        hudHasFocus = false
-        hudHadFocus = false
-    }
-
-    val hudFocusWasLost: Boolean get() = hudHadFocus && !hudHasFocus
-
-    /** A page that already owns focus must not remain inactive after stale HUD state is cleared. */
-    fun resumeCursorAfterHudLoss() {
-        if (pageMode == PageInputMode.Cursor) {
-            cursor.setActive(true)
-            if (cursor.visible) restartIdleTimer()
-        }
-    }
-
-    @VisibleForTesting
-    fun cursorDiagnostics(): CursorDiagnostics = CursorDiagnostics(
-        x = cursor.position.x,
-        y = cursor.position.y,
-        active = cursor.active,
-        visible = cursor.visible,
-        pageMode = pageMode.name,
-        held = cursor.hasHeldKeys,
-    )
 
     internal val cursorVisible: Boolean get() = cursor.visible
 
@@ -415,13 +383,3 @@ class InputController(
         val DPAD_KEYS = DIRECTION_KEYS + KeyEvent.KEYCODE_DPAD_CENTER
     }
 }
-
-/** Main-thread snapshot for instrumented failure diagnostics, never derived from webpage data. */
-data class CursorDiagnostics(
-    val x: Double,
-    val y: Double,
-    val active: Boolean,
-    val visible: Boolean,
-    val pageMode: String,
-    val held: Boolean,
-)

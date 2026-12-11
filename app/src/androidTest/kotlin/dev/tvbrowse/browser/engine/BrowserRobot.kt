@@ -14,10 +14,11 @@ import androidx.core.net.toUri
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
-import dev.tvbrowse.browser.BrowserInputDiagnostics
 import dev.tvbrowse.browser.MainActivity
 import dev.tvbrowse.browser.core.engine.WebViewStatus
 import dev.tvbrowse.browser.core.engine.WebViewVersionPolicy
+import dev.tvbrowse.browser.debug.BrowserInputDiagnostics
+import dev.tvbrowse.browser.debug.BrowserInputTestHooks
 import dev.tvbrowse.browser.debug.DebugHooks
 import dev.tvbrowse.browser.engine.webview.debug.NavigationTraceEvent
 import dev.tvbrowse.browser.engine.webview.debug.TestHistorySnapshot
@@ -43,6 +44,8 @@ private const val CURSOR_STEP_TOLERANCE_PX = 6.5f
 internal class BrowserRobot(private val compose: ComposeTestRule) {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     val hooks: DebugHooks = DebugHooks.from(instrumentation.targetContext)
+    private var inputHooks: BrowserInputTestHooks? = null
+    private var inputHooksActivity: MainActivity? = null
 
     val webViewVersion: String? get() = hooks.processOwner().currentWebViewVersion()
 
@@ -125,7 +128,19 @@ internal class BrowserRobot(private val compose: ComposeTestRule) {
 
     /** A real key event through the input pipeline, as from the remote ("BACK", "DPAD_CENTER", ...). */
     fun pressKey(name: String) {
+        instrumentation.runOnMainSync { ensureInputHooks() }
         shell("input keyevent $name")
+    }
+
+    private fun ensureInputHooks() {
+        val activities = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
+        val activity = activities.filterIsInstance<MainActivity>().firstOrNull() ?: return
+        if (activity !== inputHooksActivity) {
+            inputHooks = BrowserInputTestHooks(activity) { key, consumed ->
+                CursorInputInspector.snapshot(activity, key, consumed)
+            }
+            inputHooksActivity = activity
+        }
     }
 
     /** UiAutomation executes whitespace-split arguments directly, not a shell: no quoting or expansion. */
@@ -180,8 +195,8 @@ internal class BrowserRobot(private val compose: ComposeTestRule) {
     fun cursorDiagnostics(): BrowserInputDiagnostics {
         val snapshot = AtomicReference<BrowserInputDiagnostics?>()
         instrumentation.runOnMainSync {
-            val activities = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
-            snapshot.set(activities.filterIsInstance<MainActivity>().firstOrNull()?.cursorDiagnostics())
+            ensureInputHooks()
+            snapshot.set(inputHooks?.snapshot())
         }
         return checkNotNull(snapshot.get()) { "No resumed MainActivity for cursor diagnostics" }
     }

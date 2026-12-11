@@ -335,6 +335,8 @@ class CursorPageTest {
             assertTrue("page should not have focused HUD: $before", !before.hudFocused)
             robot.pressKey("DPAD_DOWN")
             val after = robot.cursorDiagnostics()
+            assertEquals("KEYCODE_DPAD_DOWN:1", after.key.lastKey)
+            assertTrue("DOWN release should be consumed: $after", after.key.consumed)
             assertTrue(
                 "DOWN should move the page cursor: before=$before after=$after",
                 after.cursor.y > before.cursor.y,
