@@ -1,6 +1,7 @@
 package dev.tvbrowse.browser.engine.webview.debug
 
 import android.content.Context
+import android.graphics.Rect
 import android.net.Uri
 import android.webkit.CookieManager
 import android.webkit.PermissionRequest
@@ -34,6 +35,15 @@ data class SecurityReadback(
     val mediaPlaybackRequiresUserGesture: Boolean,
     val safeBrowsingEnabled: Boolean,
     val acceptThirdPartyCookies: Boolean,
+)
+
+/** Layout settings read from a factory-created WebView (not a viewport override). */
+data class DesktopSettingsReadback(
+    val defaultUserAgent: String,
+    val appliedUserAgent: String,
+    val wideViewport: Boolean,
+    val overviewMode: Boolean,
+    val textZoom: Int,
 )
 
 /** Snapshot for I-1 observations. This is diagnostic only and never drives production navigation. */
@@ -87,6 +97,14 @@ class WebViewTestHooks @Inject constructor(
 
     /** The identity of the live WebView (T-7: the same instance after a configuration change), or null. */
     fun liveWebViewId(): Int? = owner.liveWebView?.let(System::identityHashCode)
+
+    /** Screen coordinates of the live page, for cursor-driven instrumented regression tests. */
+    fun livePageBounds(): Rect? = owner.liveWebView?.let { view ->
+        if (!view.isAttachedToWindow || view.width <= 0 || view.height <= 0) return@let null
+        val origin = IntArray(2)
+        view.getLocationOnScreen(origin)
+        Rect(origin[0], origin[1], origin[0] + view.width, origin[1] + view.height)
+    }
 
     /** The live view's actual Safe Browsing setting, or null if no WebView exists. */
     fun liveSafeBrowsingEnabled(): Boolean? = owner.liveWebView?.settings?.safeBrowsingEnabled
@@ -145,6 +163,21 @@ class WebViewTestHooks @Inject constructor(
                 seen.count { it == EngineEvent.MediaPermissionUnsupported },
             ),
         )
+    }
+
+    /** Read the layout defaults without using the owned WebView. */
+    fun readDesktopSettings(context: Context): DesktopSettingsReadback {
+        val view = checkNotNull(factory.create(context, ReadbackClient()) { it === owner.liveWebView })
+        val settings = view.settings
+        val result = DesktopSettingsReadback(
+            defaultUserAgent = WebSettings.getDefaultUserAgent(context),
+            appliedUserAgent = settings.userAgentString,
+            wideViewport = settings.useWideViewPort,
+            overviewMode = settings.loadWithOverviewMode,
+            textZoom = settings.textZoom,
+        )
+        view.destroy()
+        return result
     }
 
     /**

@@ -16,6 +16,7 @@ import dev.tvbrowse.browser.core.engine.Logger
 import dev.tvbrowse.browser.core.engine.MixedContentMode
 import dev.tvbrowse.browser.core.engine.SafeBrowsingPolicy
 import dev.tvbrowse.browser.core.engine.SecurityDefaults
+import dev.tvbrowse.browser.core.engine.desktopUserAgent
 import java.util.Optional
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -77,6 +78,7 @@ class WebViewFactory @Inject constructor(
     private fun apply(view: WebView, client: WebViewClient, isLive: (WebView) -> Boolean) {
         WebView.setWebContentsDebuggingEnabled(defaults.webContentsDebuggingEnabled)
         view.settings.apply {
+            userAgentString = desktopUserAgent(userAgentString)
             javaScriptEnabled = defaults.javaScriptEnabled
             allowFileAccess = defaults.allowFileAccess
             allowContentAccess = defaults.allowContentAccess
