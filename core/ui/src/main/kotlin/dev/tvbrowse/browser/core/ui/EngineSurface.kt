@@ -18,6 +18,8 @@ data class PageSurfaceState(
  * How a feature shows the engine's content without knowing the engine (TECH_SPEC §3.3 rule 2).
  * `:engine:webview` provides the implementation in W1.2.
  */
+// One boundary owns the page surface, its focus/fullscreen lifecycle, and direct input dispatch.
+@Suppress("TooManyFunctions")
 interface EngineSurface {
     /** Updates when the live WebView is laid out, moved, attached, detached, or changes focus. */
     val pageState: State<PageSurfaceState>
