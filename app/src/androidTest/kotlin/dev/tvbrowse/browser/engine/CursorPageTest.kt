@@ -52,16 +52,18 @@ class CursorPageTest {
             val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
             assertTrue("cursor begins near the page centre", abs(cursor.center.x - root.center.x) < CENTER_TOLERANCE_PX)
             assertTrue("cursor begins near the page centre", abs(cursor.center.y - root.center.y) < CENTER_TOLERANCE_PX)
-            robot.shell("input keyevent --longpress DPAD_RIGHT")
-            compose.waitUntil(PAGE_TIMEOUT_MS) {
-                val x = compose.onNodeWithTag(BrowserTestTags.CURSOR).fetchSemanticsNode().boundsInRoot.center.x
-                x > cursor.center.x
-            }
-            val moved = compose.onNodeWithTag(BrowserTestTags.CURSOR).fetchSemanticsNode().boundsInRoot
             var density = 0f
             scenario.onActivity { density = it.resources.displayMetrics.density }
             val safeX = maxOf(root.width * 0.05f, 48f * density)
             val safeY = maxOf(root.height * 0.05f, 48f * density)
+            withHeldKey(KeyEvent.KEYCODE_DPAD_RIGHT) {
+                compose.waitUntil(CURSOR_EDGE_TIMEOUT_MS) {
+                    val bounds = compose.onNodeWithTag(BrowserTestTags.CURSOR).fetchSemanticsNode().boundsInRoot
+                    bounds.left + bounds.width * 5.5f / 24f >= root.right - safeX - 1f
+                }
+            }
+            val moved = compose.onNodeWithTag(BrowserTestTags.CURSOR).fetchSemanticsNode().boundsInRoot
+            assertTrue("holding right moves the cursor", moved.center.x > cursor.center.x)
             val hotX = moved.left + moved.width * 5.5f / 24f
             val hotY = moved.top + moved.height * 3.8f / 24f
             assertTrue("hot spot remains inside horizontal safe area", hotX in root.left + safeX..root.right - safeX)
@@ -75,7 +77,7 @@ class CursorPageTest {
             robot.typeAddress(robot.pageUrl("cursor-controls.html"))
             robot.waitForPageText("Cursor controls test")
             compose.waitUntil(PAGE_TIMEOUT_MS) { robot.exists(BrowserTestTags.CURSOR) }
-            robot.pressKey("DPAD_RIGHT")
+            robot.moveCursorToElementWithDpad("close")
             robot.pressKey("DPAD_CENTER")
             compose.waitUntil(PAGE_TIMEOUT_MS) {
                 val clicks = robot.evaluate(
@@ -115,8 +117,12 @@ class CursorPageTest {
             robot.typeAddress(robot.pageUrl("cursor-controls.html"))
             robot.waitForPageText("Cursor controls test")
             compose.waitUntil(PAGE_TIMEOUT_MS) { robot.exists(BrowserTestTags.CURSOR) }
+            robot.pressKey("DPAD_UP") // Reset the idle deadline before measuring it.
             val before = compose.onNodeWithTag(BrowserTestTags.CURSOR).fetchSemanticsNode().boundsInRoot
-            compose.waitUntil(PAGE_TIMEOUT_MS) { !robot.exists(BrowserTestTags.CURSOR) }
+            val start = SystemClock.uptimeMillis()
+            compose.waitUntil(IDLE_TEST_TIMEOUT_MS) { !robot.exists(BrowserTestTags.CURSOR) }
+            val elapsed = SystemClock.uptimeMillis() - start
+            assertTrue("cursor hid prematurely after $elapsed ms", elapsed >= IDLE_EARLIEST_MS)
             robot.pressKey("DPAD_RIGHT")
             compose.waitUntil(PAGE_TIMEOUT_MS) { robot.exists(BrowserTestTags.CURSOR) }
             val after = compose.onNodeWithTag(BrowserTestTags.CURSOR).fetchSemanticsNode().boundsInRoot
@@ -283,6 +289,9 @@ class CursorPageTest {
     private companion object {
         const val CENTER_TOLERANCE_PX = 128f
         const val SCROLL_TIMEOUT_MS = 20_000L
+        const val CURSOR_EDGE_TIMEOUT_MS = 10_000L
+        const val IDLE_TEST_TIMEOUT_MS = 7_000L
+        const val IDLE_EARLIEST_MS = 2_500L
         const val FULLSCREEN_TIMEOUT_MS = 3_000L
         const val FRAME_MEASUREMENT_MS = 3_000L
         const val FRAME_WAIT_SECONDS = 10L
