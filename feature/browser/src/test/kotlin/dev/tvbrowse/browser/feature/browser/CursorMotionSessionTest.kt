@@ -128,6 +128,34 @@ class CursorMotionSessionTest {
     }
 
     @Test
+    fun releaseStopsAtWallAndGlideEndsWithoutAnyPendingFrames() {
+        for (wall in listOf(false, true)) {
+            var clock = 0L
+            val scheduler = SessionScheduler()
+            val cursor = CursorMotionSession(scheduler) { clock }
+            val extent = if (wall) 200.0 else 20_000.0
+            cursor.layout(
+                CursorPageGeometry(CursorScreenRect(0.0, 0.0, extent, extent), 0.0, 16.0, CursorPoint(0.0, 0.0)),
+            )
+            cursor.setActive(true)
+            cursor.key(CursorKey.Right, down = true, repeat = false, allowed = true)
+            repeat(20) {
+                clock += 50_000_000L
+                scheduler.frame(clock)
+            }
+            cursor.key(CursorKey.Right, down = false, repeat = false, allowed = true)
+            repeat(4) {
+                if (scheduler.pending != null) {
+                    clock += 50_000_000L
+                    scheduler.frame(clock)
+                }
+            }
+            assertFalse("release must end held motion", cursor.position.needsFrame)
+            assertTrue("release and glide must leave no scheduled frame", scheduler.pending == null)
+        }
+    }
+
+    @Test
     fun pageCloseAndReopenResetsToTheNewCenter() {
         val cursor = CursorMotionSession(SessionScheduler()) { 0L }
         cursor.layout(geometry)

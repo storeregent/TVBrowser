@@ -50,3 +50,36 @@ W5–7, and default text zoom awaits the founder's sofa check. Retest a 213 dpi 
 Build Part 1 in brief order on C. Retest pointer-page focus/IME, inner scrolling and real mouse; add the 213 dpi
 trial. Run T-26…T-35 with the rest of the milestone only after fast CI is green. HUD integration, desktop-UA
 site behavior, physical-device measurements and final acceptance remain **NOT TESTED**. Do not merge this draft.
+
+## Part 1 emulator run 2
+
+[Run 48874495461](https://github.com/storeregent/TVBrowser/actions/runs/48874495461) at `85abbb7`, API 36:
+inner wheel 0 → 192 and outer 0 → 191.5 in three ticks; record-only inner drag 0 → 42. **Keep wheel** per
+Lead; no drag switch. Candidate C and hover passed the probe, including the 24 px corner and cross-origin frame.
+IME after B/C taps and Enter submission passed, as did the real mouse tap and T-28–T-31, T-33–T-35. The 213 dpi
+meta viewport measured 1442 CSS px at DPR 1.331; no-meta measured 979. UA Client Hints were not in annotations:
+**NOT TESTED**, not a finding of agreement. P5 passed; T-35 jank 46.9% is record-only software-emulator evidence.
+API 26 had 69 WebView guard skips of 72 tests. API 36 instrumented suite **FAIL: 32 failures**. Physical-device
+acceptance remains NOT TESTED.
+
+### Failure analysis before run 3
+
+- **F-1 / F-2:** run 2's error reports no coordinates or routing state, so a device-level root cause is
+  **UNVERIFIED**. The robot compared WebView-local coordinates to a Compose node's root-space bounds, and its
+  test tag preceded the cursor graphics transform; the F-2 assertion likewise measured that node rather than the
+  hot spot. These are concrete coordinate/measurement defects in the test path. InputController is created per
+  Activity and `endCursorPage` resets its session; the logs do not establish an Activity leak. Run 3 logs actual
+  cursor screen coordinates, target, active/visible, HUD, mode and key consumption before drawing conclusions.
+- **F-3:** the failures show `AppNotIdleException` while an UP key remains held. The test waited on a Compose
+  semantics node before releasing the same key, while the held cursor intentionally posts frame callbacks;
+  thus the release was behind the idle wait. Tests now inspect main-thread input state without a Compose semantics
+  idle wait during a hold. Separate JVM tests exercise release at a wall and glide-to-rest, including no pending
+  frame. This explains the wait cycle; it does not prove a post-release production frame leak occurred in run 2.
+- **F-4:** the Settings test used one DOWN after Home, but the newly inserted Scroll-mode item is between Home
+  and Settings; the old test sequence now targets the wrong row. The `hud_url` focus timeout lacks focus-transition
+  diagnostics, so its root cause is UNVERIFIED. HUD focus-loss handling now defers a transient loss by one frame;
+  run 3 must verify it. DOWN exit handling is now within the actually focused HUD, not the window dispatcher.
+- **F-5:** the Scroll-label and fullscreen tests timed out, but the recorded stacks omit the particular wait or
+  fullscreen state. Their root causes are **UNVERIFIED**; run 3 prints named waits and input snapshots. The HUD
+  focus handoff could affect the Scroll test; the 3-second fullscreen hide wait needs a fresh observation rather
+  than assuming a timer or focus defect.

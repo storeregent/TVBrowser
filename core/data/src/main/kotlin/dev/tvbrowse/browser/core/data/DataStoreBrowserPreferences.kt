@@ -1,5 +1,6 @@
 package dev.tvbrowse.browser.core.data
 
+import androidx.datastore.core.DataMigration
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
@@ -17,7 +18,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onStart
 import java.io.File
 
 /** DataStore serializes writes and performs file I/O in its injected, application-owned IO scope. */
@@ -25,11 +25,7 @@ class DataStoreBrowserPreferences(
     private val store: DataStore<Preferences>,
     private val distribution: Distribution,
 ) : BrowserPreferences {
-    override val values: Flow<BrowserPreferenceValues> = store.data.onStart {
-        store.edit {
-            if (it[PAGE_INPUT_MODE] == PageInputMode.Scroll.name) it[PAGE_INPUT_MODE] = PageInputMode.Cursor.name
-        }
-    }.map { stored ->
+    override val values: Flow<BrowserPreferenceValues> = store.data.map { stored ->
         val defaults = BrowserPreferenceValues.defaults(distribution)
         BrowserPreferenceValues(
             firstRunComplete = stored[FIRST_RUN_COMPLETE] ?: defaults.firstRunComplete,
@@ -37,8 +33,9 @@ class DataStoreBrowserPreferences(
             suggestionsEnabled = stored[SUGGESTIONS] ?: defaults.suggestionsEnabled,
             safeBrowsingEnabled = distribution == Distribution.Gms &&
                 (stored[SAFE_BROWSING] ?: defaults.safeBrowsingEnabled),
-            pageInputMode = PageInputMode.entries.firstOrNull { it.name == stored[PAGE_INPUT_MODE] }
-                ?: PageInputMode.Cursor,
+            pageInputMode = PageInputMode.entries.firstOrNull {
+                it.name == stored[PAGE_INPUT_MODE] && it != PageInputMode.Scroll
+            } ?: PageInputMode.Cursor,
         )
     }.distinctUntilChanged()
 
@@ -75,6 +72,7 @@ class DataStoreBrowserPreferences(
         ): DataStoreBrowserPreferences {
             val store = PreferenceDataStoreFactory.create(
                 corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+                migrations = listOf(ScrollModeMigration),
                 scope = scope,
                 produceFile = produceFile,
             )
@@ -87,4 +85,18 @@ class DataStoreBrowserPreferences(
         private val SAFE_BROWSING = booleanPreferencesKey("safe_browsing_enabled")
         private val PAGE_INPUT_MODE = stringPreferencesKey("page_input_mode")
     }
+}
+
+/** One-time migration of the obsolete persisted reading mode, before any preferences are emitted. */
+internal object ScrollModeMigration : DataMigration<Preferences> {
+    private val key = stringPreferencesKey("page_input_mode")
+
+    override suspend fun shouldMigrate(currentData: Preferences): Boolean =
+        currentData[key] == PageInputMode.Scroll.name
+
+    override suspend fun migrate(currentData: Preferences): Preferences = currentData.toMutablePreferences().apply {
+        this[key] = PageInputMode.Cursor.name
+    }
+
+    override suspend fun cleanUp() = Unit
 }

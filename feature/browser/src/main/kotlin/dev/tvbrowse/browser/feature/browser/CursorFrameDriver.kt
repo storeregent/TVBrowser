@@ -28,6 +28,7 @@ internal class CursorFrameDriver(
     }
 
     private fun schedule() {
+        if (!running || pending != null) return
         lateinit var callback: (Long) -> Unit
         callback = { time ->
             if (running && pending === callback) {

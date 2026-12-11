@@ -22,14 +22,15 @@ internal class CursorMotionSession(
     var visible by mutableStateOf(false)
         private set
     private var geometry: CursorPageGeometry? = null
-    private var active = false
+    var active = false
+        private set
     private var initialized = false
     private var userHidden = false
     private var lastEdgeNanos: Long? = null
     private val keys = CursorHeldKeys()
     private val captured = mutableSetOf<CursorKey>()
     private val frames = CursorFrameDriver(scheduler) { nanos ->
-        if (!active || geometry == null) {
+        if (!active || geometry == null || !position.needsFrame) {
             false
         } else {
             update(nanos)

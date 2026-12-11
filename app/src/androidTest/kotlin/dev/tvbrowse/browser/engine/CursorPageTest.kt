@@ -8,6 +8,7 @@ import android.view.InputDevice
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
@@ -52,26 +53,41 @@ class CursorPageTest {
             robot.typeAddress(robot.pageUrl("a.html"))
             robot.waitForPageText(PAGE_A_TEXT)
             compose.waitUntil(PAGE_TIMEOUT_MS) { robot.exists(BrowserTestTags.CURSOR) }
-            val cursor = compose.onNodeWithTag(BrowserTestTags.CURSOR).fetchSemanticsNode().boundsInRoot
-            val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
-            assertTrue("cursor begins near the page centre", abs(cursor.center.x - root.center.x) < CENTER_TOLERANCE_PX)
-            assertTrue("cursor begins near the page centre", abs(cursor.center.y - root.center.y) < CENTER_TOLERANCE_PX)
+            val initial = robot.cursorDiagnostics().cursor
+            val page = java.util.concurrent.atomic.AtomicReference<android.graphics.Rect?>()
+            scenario.onActivity { page.set(robot.hooks.webViewTestHooks().livePageBounds()) }
+            val bounds = checkNotNull(page.get())
+            assertTrue(
+                "cursor starts at the page centre: $initial page=$bounds",
+                abs(initial.x - bounds.exactCenterX()) < 1,
+            )
+            assertTrue(
+                "cursor starts at the page centre: $initial page=$bounds",
+                abs(initial.y - bounds.exactCenterY()) < 1,
+            )
+            val glyph = compose.onNodeWithTag(BrowserTestTags.CURSOR).fetchSemanticsNode().boundsInRoot
+            val origin = IntArray(2)
+            scenario.onActivity { it.window.decorView.getLocationOnScreen(origin) }
+            assertEquals(initial.x - origin[0], (glyph.left + glyph.width * 5.5f / 24f).toDouble(), 2.0)
+            assertEquals(initial.y - origin[1], (glyph.top + glyph.height * 3.8f / 24f).toDouble(), 2.0)
             var density = 0f
             scenario.onActivity { density = it.resources.displayMetrics.density }
-            val safeX = 8f * density
-            val safeY = 8f * density
+            val inset = 8f * density
             withHeldKey(KeyEvent.KEYCODE_DPAD_RIGHT) {
                 compose.waitUntil(CURSOR_EDGE_TIMEOUT_MS) {
-                    val bounds = compose.onNodeWithTag(BrowserTestTags.CURSOR).fetchSemanticsNode().boundsInRoot
-                    bounds.left + bounds.width * 5.5f / 24f >= root.right - safeX - 1f
+                    robot.cursorDiagnostics().cursor.x >= bounds.right - inset - 1
                 }
             }
-            val moved = compose.onNodeWithTag(BrowserTestTags.CURSOR).fetchSemanticsNode().boundsInRoot
-            assertTrue("holding right moves the cursor", moved.center.x > cursor.center.x)
-            val hotX = moved.left + moved.width * 5.5f / 24f
-            val hotY = moved.top + moved.height * 3.8f / 24f
-            assertTrue("hot spot remains inside horizontal cursor wall", hotX in root.left + safeX..root.right - safeX)
-            assertTrue("hot spot remains inside vertical cursor wall", hotY in root.top + safeY..root.bottom - safeY)
+            val moved = robot.cursorDiagnostics().cursor
+            assertTrue("holding right moves the cursor", moved.x > initial.x)
+            assertTrue(
+                "hot spot remains inside horizontal cursor wall",
+                moved.x >= bounds.left + inset && moved.x <= bounds.right - inset,
+            )
+            assertTrue(
+                "hot spot remains inside vertical cursor wall",
+                moved.y >= bounds.top + inset && moved.y <= bounds.bottom - inset,
+            )
         }
     }
 
@@ -166,7 +182,9 @@ class CursorPageTest {
                 hooks.showTestFullscreenView()
             }
             compose.waitUntil(PAGE_TIMEOUT_MS) { robot.exists(BrowserTestTags.CURSOR) }
-            compose.waitUntil(FULLSCREEN_TIMEOUT_MS) { !robot.exists(BrowserTestTags.CURSOR) }
+            waitForCursorCondition("fullscreen cursor idle hide", FULLSCREEN_TIMEOUT_MS) {
+                !robot.exists(BrowserTestTags.CURSOR)
+            }
             robot.pressKey("DPAD_RIGHT")
             compose.waitUntil(PAGE_TIMEOUT_MS) { robot.exists(BrowserTestTags.CURSOR) }
             robot.pressKey("BACK")
@@ -255,13 +273,23 @@ class CursorPageTest {
 
     private fun pushToTopWall(scenario: ActivityScenario<MainActivity>) {
         var density = 0f
-        scenario.onActivity { density = it.resources.displayMetrics.density }
-        val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        var top = 0
+        scenario.onActivity {
+            density = it.resources.displayMetrics.density
+            top = checkNotNull(robot.hooks.webViewTestHooks().livePageBounds()).top
+        }
         withHeldKey(KeyEvent.KEYCODE_DPAD_UP) {
             compose.waitUntil(CURSOR_EDGE_TIMEOUT_MS) {
-                val bounds = compose.onNodeWithTag(BrowserTestTags.CURSOR).fetchSemanticsNode().boundsInRoot
-                bounds.top + bounds.height * 3.8f / 24f <= root.top + 8f * density + 1f
+                robot.cursorDiagnostics().cursor.y <= top + 8f * density + 1f
             }
+        }
+    }
+
+    private fun waitForCursorCondition(label: String, timeout: Long, predicate: () -> Boolean) {
+        try {
+            compose.waitUntil(timeout, predicate)
+        } catch (error: ComposeTimeoutException) {
+            throw AssertionError("Timed out waiting for $label: ${robot.cursorDiagnostics()}", error)
         }
     }
 
@@ -288,12 +316,29 @@ class CursorPageTest {
                 compose.waitUntil(SCROLL_TIMEOUT_MS) {
                     val inner = robot.evaluate("document.getElementById('inner').scrollTop")
                     if (inner != "0") {
-                        assertTrue("HUD must not steal an inner scroll", robot.exists(BrowserTestTags.CURSOR))
+                        assertTrue("HUD must not steal an inner scroll", robot.cursorDiagnostics().cursor.visible)
                     }
                     inner == "0"
                 }
             }
             withHeldKey(KeyEvent.KEYCODE_DPAD_UP) { robot.waitUntilFocused(BrowserTestTags.HUD_BACK) }
+        }
+    }
+
+    @Test
+    fun downOnPageWithPassiveHudMovesCursorRatherThanBeingCaptured() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            robot.typeAddress(robot.pageUrl("a.html"))
+            robot.waitForPageText(PAGE_A_TEXT)
+            compose.waitUntil(PAGE_TIMEOUT_MS) { robot.exists(BrowserTestTags.CURSOR) }
+            val before = robot.cursorDiagnostics()
+            assertTrue("page should not have focused HUD: $before", !before.hudFocused)
+            robot.pressKey("DPAD_DOWN")
+            val after = robot.cursorDiagnostics()
+            assertTrue(
+                "DOWN should move the page cursor: before=$before after=$after",
+                after.cursor.y > before.cursor.y,
+            )
         }
     }
 
@@ -308,10 +353,14 @@ class CursorPageTest {
             robot.waitUntilFocused(BrowserTestTags.HUD_HOME)
             compose.onNodeWithTag("hud_input_mode").performSemanticsAction(SemanticsActions.RequestFocus)
             robot.pressKey("DPAD_CENTER")
-            compose.waitUntil(PAGE_TIMEOUT_MS) { robot.exists(BrowserTestTags.SCROLL_MODE_LABEL) }
+            waitForCursorCondition("Scroll mode label", PAGE_TIMEOUT_MS) {
+                robot.exists(BrowserTestTags.SCROLL_MODE_LABEL)
+            }
             assertTrue("Scroll mode hides cursor", !robot.exists(BrowserTestTags.CURSOR))
             robot.pressKey("DPAD_CENTER")
-            compose.waitUntil(PAGE_TIMEOUT_MS) { robot.exists(BrowserTestTags.CURSOR) }
+            waitForCursorCondition("cursor after leaving Scroll mode", PAGE_TIMEOUT_MS) {
+                robot.exists(BrowserTestTags.CURSOR)
+            }
             val after = compose.onNodeWithTag(BrowserTestTags.CURSOR).fetchSemanticsNode().boundsInRoot
             assertEquals(before.center.x, after.center.x, 0.5f)
             assertEquals(before.center.y, after.center.y, 0.5f)
@@ -333,16 +382,23 @@ class CursorPageTest {
                 report("T-33 $kind $measurement")
             }
         }
+    }
+
+    @Test
+    fun recordSecureOriginUserAgentClientHints() {
         ActivityScenario.launch(MainActivity::class.java).use {
             robot.typeAddress(robot.pageUrl("cursor-echo-ua").replace("10.0.2.2", "127.0.0.1"))
             compose.waitUntil(PAGE_TIMEOUT_MS) { robot.evaluate("!!document.getElementById('ua')") == "true" }
-            assertEquals("true", robot.evaluate("document.getElementById('ua').textContent === navigator.userAgent"))
-            assertEquals("true", robot.evaluate("navigator.userAgent.includes('X11; Linux x86_64')"))
-            assertEquals("true", robot.evaluate("isSecureContext"))
             val mobile = robot.evaluate("document.getElementById('ch-mobile').textContent")
             val platform = robot.evaluate("document.getElementById('ch-platform').textContent")
             val jsHints = robot.evaluate("document.getElementById('js-ch').textContent")
-            report("T-33 UA-CH mobile=$mobile platform=$platform js=$jsHints")
+            InstrumentationRegistry.getInstrumentation().sendStatus(
+                0,
+                Bundle().apply { putString("ua_ch_result", "mobile=$mobile platform=$platform js=$jsHints") },
+            )
+            assertEquals("true", robot.evaluate("isSecureContext"))
+            assertEquals("true", robot.evaluate("document.getElementById('ua').textContent === navigator.userAgent"))
+            assertEquals("true", robot.evaluate("navigator.userAgent.includes('X11; Linux x86_64')"))
         }
     }
 
@@ -406,7 +462,6 @@ class CursorPageTest {
     }
 
     private companion object {
-        const val CENTER_TOLERANCE_PX = 128f
         const val SCROLL_TIMEOUT_MS = 20_000L
         const val CURSOR_EDGE_TIMEOUT_MS = 10_000L
         const val IDLE_TEST_TIMEOUT_MS = 7_000L

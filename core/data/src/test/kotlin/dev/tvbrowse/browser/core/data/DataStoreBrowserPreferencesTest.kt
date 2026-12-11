@@ -78,25 +78,29 @@ class DataStoreBrowserPreferencesTest {
         val firstJob = SupervisorJob()
         try {
             val store = PreferenceDataStoreFactory.create(scope = CoroutineScope(firstJob + Dispatchers.IO)) { file }
-            val prefs = DataStoreBrowserPreferences(store, Distribution.Gms)
-            assertEquals(PageInputMode.Cursor, prefs.values.first().pageInputMode)
             store.edit { it[stringPreferencesKey("page_input_mode")] = "Scroll" }
-            assertEquals(PageInputMode.Cursor, prefs.values.first().pageInputMode)
-            assertEquals("Cursor", store.data.first()[stringPreferencesKey("page_input_mode")])
-            prefs.setPageInputMode(PageInputMode.Scroll)
-            assertEquals("Cursor", store.data.first()[stringPreferencesKey("page_input_mode")])
         } finally {
             firstJob.cancelAndJoin()
         }
         val secondJob = SupervisorJob()
         try {
-            val store = PreferenceDataStoreFactory.create(scope = CoroutineScope(secondJob + Dispatchers.IO)) { file }
-            val prefs = DataStoreBrowserPreferences(store, Distribution.Gms)
+            val prefs = DataStoreBrowserPreferences.create(
+                { file },
+                CoroutineScope(secondJob + Dispatchers.IO),
+                Distribution.Gms,
+            )
             assertEquals(PageInputMode.Cursor, prefs.values.first().pageInputMode)
-            prefs.setPageInputMode(PageInputMode.Cursor)
+            prefs.setPageInputMode(PageInputMode.Scroll)
             assertEquals(PageInputMode.Cursor, prefs.values.first().pageInputMode)
         } finally {
             secondJob.cancelAndJoin()
+        }
+        val thirdJob = SupervisorJob()
+        try {
+            val store = PreferenceDataStoreFactory.create(scope = CoroutineScope(thirdJob + Dispatchers.IO)) { file }
+            assertEquals("Cursor", store.data.first()[stringPreferencesKey("page_input_mode")])
+        } finally {
+            thirdJob.cancelAndJoin()
         }
     }
 

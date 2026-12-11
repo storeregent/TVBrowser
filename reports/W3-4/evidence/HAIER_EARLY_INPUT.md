@@ -1,6 +1,6 @@
 # Early Haier input observations (not acceptance)
 
-Source: [Lead review on PR #73](https://github.com/storeregent/TVBrowser/issues/7632146444).
+Source: [Lead review on PR #73](https://github.com/storeregent/TVBrowser/pull/73#issuecomment-7632146444).
 
 | Item | Evidence class | Status / observation |
 |---|---|---|

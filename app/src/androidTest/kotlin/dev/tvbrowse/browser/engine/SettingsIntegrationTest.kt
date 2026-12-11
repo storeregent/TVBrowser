@@ -50,7 +50,7 @@ class SettingsIntegrationTest {
             compose.waitUntil(PAGE_TIMEOUT_MS) { !robot.exists(BrowserTestTags.LOADING_PANEL) }
             robot.pressKey("MENU")
             robot.waitUntilFocused(BrowserTestTags.HUD_HOME)
-            robot.pressKey("DPAD_DOWN")
+            repeat(2) { robot.pressKey("DPAD_DOWN") }
             robot.waitUntilFocused("hud_settings")
             robot.pressKey("DPAD_CENTER")
             robot.waitUntilFocused("settings_engine")
@@ -112,7 +112,7 @@ class SettingsIntegrationTest {
             robot.clearNavigationTrace()
             robot.pressKey("MENU")
             robot.waitUntilFocused(BrowserTestTags.HUD_HOME)
-            robot.pressKey("DPAD_DOWN")
+            repeat(2) { robot.pressKey("DPAD_DOWN") }
             robot.waitUntilFocused("hud_settings")
             robot.pressKey("DPAD_CENTER")
             robot.waitUntilFocused("settings_engine")

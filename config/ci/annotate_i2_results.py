@@ -8,6 +8,7 @@ from pathlib import Path
 MAX_LENGTH = 2800
 PREFIX = "INSTRUMENTATION_STATUS: i2_result="
 CURSOR_PREFIX = "INSTRUMENTATION_STATUS: cursor_result="
+UA_CH_PREFIX = "INSTRUMENTATION_STATUS: ua_ch_result="
 
 
 def annotations(api: str, out: Path) -> list[str]:
@@ -19,6 +20,10 @@ def annotations(api: str, out: Path) -> list[str]:
         return ["::error title=I-2 - BLOCKED::No instrumentation output; no decisions can be made."]
     observations = [line[len(PREFIX):] for line in text.splitlines() if line.startswith(PREFIX)]
     cursor = [line[len(CURSOR_PREFIX):] for line in text.splitlines() if line.startswith(CURSOR_PREFIX)]
+    hints = [line[len(UA_CH_PREFIX):] for line in text.splitlines() if line.startswith(UA_CH_PREFIX)]
+    hint_lines = ["::warning title=UA-CH - NOT TESTED::No Client Hints observation was reported."]
+    if hints:
+        hint_lines = ["::notice title=UA-CH::" + hints[-1][:MAX_LENGTH].replace("%", "%25").replace("\r", "")]
     cursor_lines = [
         "::notice title=Cursor measurement::" + row[:MAX_LENGTH].replace("%", "%25").replace("\r", "")
         for row in cursor[:10]
@@ -26,7 +31,11 @@ def annotations(api: str, out: Path) -> list[str]:
     if len(cursor) > 10 or any(len(row) > MAX_LENGTH for row in cursor):
         cursor_lines.append("::error title=Cursor measurements - BLOCKED::Observation output exceeds its limit.")
     if not observations:
-        return ["::error title=I-2 - BLOCKED::No I-2 observations; no decisions can be made.", *cursor_lines]
+        return [
+            "::error title=I-2 - BLOCKED::No I-2 observations; no decisions can be made.",
+            *cursor_lines,
+            *hint_lines,
+        ]
     parts: list[str] = []
     current = ""
     oversized = False
@@ -65,7 +74,7 @@ def annotations(api: str, out: Path) -> list[str]:
         lines.append(
             "::error title=I-2 - BLOCKED::Observations exceed annotation capacity; see job log and fix output.",
         )
-    return lines + cursor_lines
+    return lines + cursor_lines + hint_lines
 
 
 def main() -> int:

@@ -1,5 +1,6 @@
 package dev.tvbrowse.browser.feature.browser
 
+import android.view.KeyEvent
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -23,11 +24,13 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -57,23 +60,41 @@ import dev.tvbrowse.browser.core.ui.R as UiR
 
 /** Passive until explicitly focused; opening the menu moves focus to Home. */
 @Composable
+@Suppress("LongParameterList")
 internal fun Hud(
     state: UiState,
     onIntent: (BrowserIntent) -> Unit,
     onSubmit: (String) -> Unit,
     onSettings: () -> Unit,
     onToggleInputMode: () -> Unit,
+    inputController: InputController,
 ) {
+    DisposableEffect(inputController) {
+        onDispose { inputController.resetHudFocusPresence() }
+    }
     val backFocus = remember { FocusRequester() }
     var hadFocus by remember { mutableStateOf(false) }
+    var wasFocused by remember { mutableStateOf(false) }
     val homeFocus = remember { FocusRequester() }
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .testTag(BrowserTestTags.HUD)
+            .onPreviewKeyEvent { event ->
+                val native = event.nativeKeyEvent
+                if (native.keyCode == KeyEvent.KEYCODE_DPAD_DOWN && !state.hudMenuOpen && state.hudFocused) {
+                    if (native.action == KeyEvent.ACTION_DOWN && native.repeatCount == 0) {
+                        onIntent(BrowserIntent.HudFocusLost)
+                    }
+                    true
+                } else {
+                    false
+                }
+            }
             .onFocusChanged { focus ->
-                if (hadFocus && !focus.hasFocus) onIntent(BrowserIntent.HudFocusLost)
                 hadFocus = focus.hasFocus
+                inputController.setHudFocusPresence(focus.hasFocus)
+                if (focus.hasFocus) wasFocused = true
             }
             .background(TvColors.SurfaceElevated, RoundedCornerShape(TvLayout.RadiusTile))
             .padding(TvLayout.Space2),
@@ -114,6 +135,12 @@ internal fun Hud(
             TvAction(onSettings, Modifier.testTag("hud_settings")) {
                 Text(stringResource(R.string.hud_settings), color = TvColors.TextPrimary, style = TvType.Body)
             }
+        }
+    }
+    LaunchedEffect(hadFocus, state.hudFocused) {
+        if (wasFocused && !hadFocus && state.hudFocused) {
+            withFrameNanos { _ -> Unit }
+            if (!hadFocus) onIntent(BrowserIntent.HudFocusLost)
         }
     }
     LaunchedEffect(state.hudFocused, state.hudMenuOpen) {

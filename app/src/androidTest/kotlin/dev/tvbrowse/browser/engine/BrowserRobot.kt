@@ -12,6 +12,10 @@ import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.core.net.toUri
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
+import dev.tvbrowse.browser.BrowserInputDiagnostics
+import dev.tvbrowse.browser.MainActivity
 import dev.tvbrowse.browser.core.engine.WebViewStatus
 import dev.tvbrowse.browser.core.engine.WebViewVersionPolicy
 import dev.tvbrowse.browser.debug.DebugHooks
@@ -156,8 +160,8 @@ internal class BrowserRobot(private val compose: ComposeTestRule) {
             await("visible cursor") { exists(BrowserTestTags.CURSOR) }
         }
         val target = cursorTarget(id)
-        moveCursorAxis(target.first, horizontal = true)
-        moveCursorAxis(target.second, horizontal = false)
+        moveCursorAxis(target, horizontal = true)
+        moveCursorAxis(target, horizontal = false)
     }
 
     private fun cursorTarget(id: String): Pair<Float, Float> {
@@ -168,28 +172,39 @@ internal class BrowserRobot(private val compose: ComposeTestRule) {
         val bounds = AtomicReference<Rect?>()
         instrumentation.runOnMainSync { bounds.set(hooks.webViewTestHooks().livePageBounds()) }
         val page = checkNotNull(bounds.get()) { "Target #$id has no laid-out WebView" }
-        return (target.getDouble("x") * page.width() / target.getDouble("w")).toFloat() to
-            (target.getDouble("y") * page.height() / target.getDouble("h")).toFloat()
+        return (page.left + target.getDouble("x") * page.width() / target.getDouble("w")).toFloat() to
+            (page.top + target.getDouble("y") * page.height() / target.getDouble("h")).toFloat()
     }
 
-    private fun moveCursorAxis(target: Float, horizontal: Boolean) {
+    /** Physical screen coordinates come from the input owner, not a layout node's untransformed bounds. */
+    fun cursorDiagnostics(): BrowserInputDiagnostics {
+        val snapshot = AtomicReference<BrowserInputDiagnostics?>()
+        instrumentation.runOnMainSync {
+            val activities = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
+            snapshot.set(activities.filterIsInstance<MainActivity>().firstOrNull()?.cursorDiagnostics())
+        }
+        return checkNotNull(snapshot.get()) { "No resumed MainActivity for cursor diagnostics" }
+    }
+
+    private fun moveCursorAxis(target: Pair<Float, Float>, horizontal: Boolean) {
+        val coordinate = if (horizontal) target.first else target.second
+        var lastKey = "none"
         repeat(MAX_CURSOR_STEPS) {
-            val bounds = compose.onNodeWithTag(BrowserTestTags.CURSOR).fetchSemanticsNode().boundsInRoot
-            val current = if (horizontal) {
-                bounds.left + bounds.width * 5.5f / 24f
-            } else {
-                bounds.top + bounds.height * 3.8f / 24f
-            }
-            val delta = target - current
+            val snapshot = cursorDiagnostics()
+            val current = if (horizontal) snapshot.cursor.x.toFloat() else snapshot.cursor.y.toFloat()
+            val delta = coordinate - current
             if (abs(delta) <= CURSOR_STEP_TOLERANCE_PX) return
-            val direction = if (horizontal) {
+            lastKey = if (horizontal) {
                 if (delta > 0) "DPAD_RIGHT" else "DPAD_LEFT"
             } else {
                 if (delta > 0) "DPAD_DOWN" else "DPAD_UP"
             }
-            pressKey(direction)
+            pressKey(lastKey)
         }
-        error("Cursor could not reach the requested page target after $MAX_CURSOR_STEPS short presses")
+        error(
+            "Cursor could not reach target after $MAX_CURSOR_STEPS short presses: " +
+                "target=$target axis=${if (horizontal) "x" else "y"} lastAttempt=$lastKey ${cursorDiagnostics()}",
+        )
     }
 
     /** The live WebView's `canGoBack()`: what the app's Back decides on (null without a live WebView). */

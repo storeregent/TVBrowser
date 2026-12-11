@@ -9,6 +9,7 @@ import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,6 +37,7 @@ import dev.tvbrowse.browser.feature.browser.BackDecision
 import dev.tvbrowse.browser.feature.browser.BrowserIntent
 import dev.tvbrowse.browser.feature.browser.BrowserScreen
 import dev.tvbrowse.browser.feature.browser.BrowserViewModel
+import dev.tvbrowse.browser.feature.browser.CursorDiagnostics
 import dev.tvbrowse.browser.feature.browser.InputController
 import dev.tvbrowse.browser.feature.browser.Screen
 import dev.tvbrowse.browser.feature.browser.StartupMessage
@@ -62,6 +64,8 @@ class MainActivity : ComponentActivity() {
     private val settings: SettingsViewModel by viewModels()
     private var settingsOpen by mutableStateOf(false)
     private var settingsBack: (() -> Unit)? = null
+    private var lastDpad = "none"
+    private var lastDpadConsumed = false
 
     private val inputController by lazy {
         InputController(
@@ -95,9 +99,13 @@ class MainActivity : ComponentActivity() {
         processOwner.attachHost(this, lifecycle)
         val overlay = diagnostics.orElse(null)
         window.callback = ObservingWindowCallback(
-            window.callback, inputController, ::cursorInputAllowed,
-            hudExitAllowed = ::hudExitAllowed,
-            exitHud = { viewModel.onIntent(BrowserIntent.HudFocusLost) },
+            window.callback,
+            inputController,
+            ::cursorInputAllowed,
+            recordKey = { key, consumed ->
+                lastDpad = key
+                lastDpadConsumed = consumed
+            },
         ) {
             val state = viewModel.state.value
             val dialogVisible = state.signInDialog || state.externalTarget != null ||
@@ -122,22 +130,27 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    @VisibleForTesting
+    fun cursorDiagnostics(): BrowserInputDiagnostics {
+        val state = viewModel.state.value
+        return BrowserInputDiagnostics(
+            inputController.cursorDiagnostics(),
+            state.hudFocused,
+            state.hudVisible,
+            state.hudMenuOpen,
+            state.loading,
+            engineSurface.hasPageFocus(),
+            engineSurface.isFullscreen(),
+            lastDpad,
+            lastDpadConsumed,
+        )
+    }
+
     private fun fullscreenBackAllowed(): Boolean {
         val state = viewModel.state.value
         val modal = state.signInDialog || state.externalTarget != null || state.recoveryLimitShown ||
             state.pendingSearch != null || state.pageError != null
         return engineSurface.isFullscreen() && !state.hudFocused && !modal
-    }
-
-    private fun hudExitAllowed(): Boolean {
-        val state = viewModel.state.value
-        val modal = state.signInDialog || state.externalTarget != null || state.recoveryLimitShown ||
-            state.pendingSearch != null || state.pageError != null
-        val keyboard = ViewCompat.getRootWindowInsets(window.decorView)
-            ?.isVisible(WindowInsetsCompat.Type.ime()) == true
-        val browserPage = !settingsOpen && state.screen == Screen.Page
-        val focusedHud = state.hudFocused && !state.hudMenuOpen
-        return browserPage && focusedHud && !modal && !keyboard
     }
 
     private fun cursorInputAllowed(): Boolean {
@@ -147,11 +160,30 @@ class MainActivity : ComponentActivity() {
         val keyboard = ViewCompat.getRootWindowInsets(window.decorView)
             ?.isVisible(WindowInsetsCompat.Type.ime()) == true
         val browserPage = !settingsOpen && state.screen == Screen.Page
-        val pageFocused = !state.hudFocused
         val unobstructed = !modal && !keyboard
-        return browserPage && pageFocused && unobstructed
+        val hudOnPage = state.hudFocused && inputController.hudFocusWasLost && engineSurface.hasPageFocus()
+        val staleHud = hudOnPage && browserPage && unobstructed && !state.loading
+        if (staleHud) {
+            viewModel.onIntent(BrowserIntent.HudFocusLost)
+            inputController.resumeCursorAfterHudLoss()
+        }
+        return browserPage && (!state.hudFocused || staleHud) && unobstructed
     }
 }
+
+/** Main-thread input snapshot, used only by instrumentation diagnostics. */
+@Suppress("LongParameterList")
+data class BrowserInputDiagnostics(
+    val cursor: CursorDiagnostics,
+    val hudFocused: Boolean,
+    val hudVisible: Boolean,
+    val hudMenuOpen: Boolean,
+    val loading: Boolean,
+    val pageFocused: Boolean,
+    val fullscreen: Boolean,
+    val lastKey: String,
+    val consumed: Boolean,
+)
 
 /** Browser dependencies are grouped separately from the Settings destination. */
 private class BrowserHost(
@@ -236,26 +268,20 @@ private class ObservingWindowCallback(
     private val original: Window.Callback,
     private val input: InputController,
     private val cursorFocused: () -> Boolean,
-    private val hudExitAllowed: () -> Boolean,
-    private val exitHud: () -> Unit,
+    private val recordKey: (String, Boolean) -> Unit,
     private val pageFocused: () -> Boolean,
 ) : Window.Callback by original {
-    private var hudDownCaptured = false
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val consumed = dispatchObserved(event)
+        if (event.keyCode in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_CENTER) {
+            recordKey("${KeyEvent.keyCodeToString(event.keyCode)}:${event.action}", consumed)
+        }
+        return consumed
+    }
 
     @Suppress("ReturnCount") // Each input owner consumes independently before the original dispatcher.
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+    private fun dispatchObserved(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN) input.onUserInput()
-        if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
-            if (event.action == KeyEvent.ACTION_DOWN && (hudDownCaptured || hudExitAllowed())) {
-                if (!hudDownCaptured && event.repeatCount == 0) exitHud()
-                hudDownCaptured = true
-                return true
-            }
-            if (event.action == KeyEvent.ACTION_UP && hudDownCaptured) {
-                hudDownCaptured = false
-                return true
-            }
-        }
         val page = cursorFocused()
         if (input.handleScrollKey(event, page)) return true
         if (input.handleCursorWake(event, page)) return true

@@ -108,5 +108,18 @@ class I2AnnotationsTest(unittest.TestCase):
             self.assertIn("T-33 meta innerWidth=960", text)
             self.assertIn("T-35 Janky frames: 2 (1.0%25)", text)
 
+    def test_ua_client_hints_get_their_own_annotation_and_missing_is_explicit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "instrumentation.txt"
+            path.write_text("INSTRUMENTATION_STATUS: i2_result=viewport baseline meta: x\n")
+            self.assertIn("UA-CH - NOT TESTED", "\n".join(annotations("36", Path(directory))))
+            path.write_text(
+                "INSTRUMENTATION_STATUS: i2_result=viewport baseline meta: x\n"
+                'INSTRUMENTATION_STATUS: ua_ch_result=mobile=?0 platform=Linux js={"mobile":false}\n'
+            )
+            text = "\n".join(annotations("36", Path(directory)))
+            self.assertIn("::notice title=UA-CH::mobile=?0 platform=Linux", text)
+            self.assertNotIn("UA-CH - NOT TESTED", text)
+
     def test_api_26_is_not_mislabeled_missing(self):
         self.assertIn("API 36", "\n".join(annotations("26", Path("."))))

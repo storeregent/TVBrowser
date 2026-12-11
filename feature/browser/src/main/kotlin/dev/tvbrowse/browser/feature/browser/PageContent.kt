@@ -77,7 +77,7 @@ internal fun PageContent(
         }
         TvSafeArea {
             Column(modifier = Modifier.align(Alignment.TopCenter)) {
-                if (state.hudVisible) Hud(state, onIntent, onSubmit, onSettings, onToggleInputMode)
+                if (state.hudVisible) Hud(state, onIntent, onSubmit, onSettings, onToggleInputMode, inputController)
                 if (showScrollLabel) {
                     PageLabel(stringResource(R.string.scroll_mode_label), BrowserTestTags.SCROLL_MODE_LABEL)
                 }

@@ -20,13 +20,13 @@ internal fun CursorOverlay(position: () -> CursorState, modifier: Modifier = Mod
         painter = painterResource(UiR.drawable.ic_cursor),
         contentDescription = null,
         modifier = modifier
-            .testTag(BrowserTestTags.CURSOR)
-            .size(TvLayout.CursorSize)
             .graphicsLayer {
                 val state = position()
                 translationX = state.x.toFloat() - sizePx * TIP_X_FRACTION
                 translationY = state.y.toFloat() - sizePx * TIP_Y_FRACTION
-            },
+            }
+            .testTag(BrowserTestTags.CURSOR)
+            .size(TvLayout.CursorSize),
     )
 }
 
