@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.LifecycleOwner
 import dev.tvbrowse.browser.core.engine.CursorState
+import dev.tvbrowse.browser.core.engine.PageInputMode
 import dev.tvbrowse.browser.core.ui.EngineSurface
 
 /**
@@ -28,6 +29,7 @@ class InputController(
     private val onBack: () -> Unit,
     private val onInput: () -> Unit = {},
     private val onMenu: () -> Unit = {},
+    private val onFocusHud: () -> Unit = {},
 ) {
     private val handler by lazy { Handler(Looper.getMainLooper()) }
     private val longPressMillis by lazy { ViewConfiguration.getLongPressTimeout().toLong() }
@@ -36,6 +38,8 @@ class InputController(
     private var deadline: Runnable? = null
     private var menuCaptured = false
     private val wakeKeys = mutableSetOf<Int>()
+    private val scrollKeys = mutableSetOf<Int>()
+    private var pageMode = PageInputMode.Cursor
     private val idlePolicy = CursorIdlePolicy()
     private val hideCursor = Runnable {
         if (idlePolicy.isExpired(SystemClock.uptimeMillis()) && cursor.hasHeldKeys) {
@@ -51,22 +55,32 @@ class InputController(
     var imeVisible by mutableStateOf(false)
         private set
 
-    fun setImeVisible(visible: Boolean) {
+    fun updateImeVisibility(visible: Boolean) {
         imeVisible = visible
     }
     private val cursor by lazy {
-        CursorMotionSession(ChoreographerCursorScheduler(), onMove = { x, y -> cursorSurface?.cursorHover(x, y) })
+        CursorMotionSession(
+            ChoreographerCursorScheduler(),
+            onMove = { x, y -> cursorSurface?.cursorHover(x, y) },
+            onEdge = ::scrollAtEdge,
+        )
     }
 
     internal val cursorVisible: Boolean get() = cursor.visible
 
     internal fun cursorOverlayPosition(): CursorState = cursor.overlayPosition()
 
-    internal fun updateCursorPage(surface: EngineSurface, geometry: CursorPageGeometry?, active: Boolean) {
+    internal fun updateCursorPage(
+        surface: EngineSurface,
+        geometry: CursorPageGeometry?,
+        active: Boolean,
+        mode: PageInputMode,
+    ) {
+        pageMode = mode
         val wasVisible = cursor.visible
         cursorSurface = surface
         cursor.layout(geometry)
-        cursor.setActive(active)
+        cursor.setActive(active && mode == PageInputMode.Cursor)
         if (!wasVisible && cursor.visible) restartIdleTimer()
         if (!cursor.visible && wasVisible) cancelIdleTimer()
     }
@@ -77,6 +91,7 @@ class InputController(
         cursorSurface = null
     }
 
+    @Suppress("ReturnCount") // Each unavailable input prerequisite fails closed.
     private fun clickCursor(): Boolean {
         val page = cursorSurface ?: return false
         if (!page.hasPageFocus()) return false
@@ -86,12 +101,26 @@ class InputController(
         return true
     }
 
+    private fun scrollAtEdge(x: Float, y: Float, edge: EdgeScroll) {
+        val page = cursorSurface ?: return
+        if (edge.vertical > 0 && !page.canScroll(horizontal = false, direction = -1)) {
+            onFocusHud()
+            return
+        }
+        val horizontal = if (edge.horizontal != 0 && page.canScroll(true, -edge.horizontal)) edge.horizontal else 0
+        if (horizontal != 0 || edge.vertical != 0) {
+            page.cursorScroll(x, y, horizontal.toFloat(), edge.vertical.toFloat())
+        }
+    }
+
     /** Waking consumes both halves of the first D-pad key, without moving or clicking. */
+    @Suppress("ReturnCount") // Captured releases and the first waking down must be handled independently.
     fun handleCursorWake(event: KeyEvent, allowed: Boolean): Boolean {
         if (event.action == KeyEvent.ACTION_UP && wakeKeys.remove(event.keyCode)) return true
         if (event.action != KeyEvent.ACTION_DOWN) return false
         if (event.keyCode in wakeKeys) return true
-        if (!allowed || event.repeatCount != 0 || event.keyCode !in DPAD_KEYS) return false
+        if (!allowed || pageMode != PageInputMode.Cursor) return false
+        if (event.repeatCount != 0 || event.keyCode !in DPAD_KEYS) return false
         if (!cursor.wake()) return false
         wakeKeys.add(event.keyCode)
         restartIdleTimer()
@@ -122,6 +151,25 @@ class InputController(
         handler.removeCallbacks(hideCursor)
     }
 
+    /** Scroll mode uses one viewport-relative step per fresh key press; repeat events never duplicate it. */
+    @Suppress("ReturnCount") // Key-up and repeat paths must never produce an additional page scroll.
+    fun handleScrollKey(event: KeyEvent, allowed: Boolean): Boolean {
+        if (event.action == KeyEvent.ACTION_UP && scrollKeys.remove(event.keyCode)) return true
+        if (event.action != KeyEvent.ACTION_DOWN) return false
+        if (event.keyCode in scrollKeys) return true
+        if (!allowed || pageMode != PageInputMode.Scroll || event.keyCode !in DIRECTION_KEYS) return false
+        if (event.repeatCount != 0) return true
+        val horizontal = event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT
+        val direction = if (event.keyCode == KeyEvent.KEYCODE_DPAD_UP || event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
+            -1
+        } else {
+            1
+        }
+        scrollKeys.add(event.keyCode)
+        cursorSurface?.scrollPage(horizontal, direction)
+        return true
+    }
+
     /** Page-only directions are consumed; OS repeats do not alter the held-key set. */
     fun handleCursorKey(event: KeyEvent, allowed: Boolean): Boolean {
         val key = when (event.keyCode) {
@@ -132,7 +180,12 @@ class InputController(
             else -> return false
         }
         return when (event.action) {
-            KeyEvent.ACTION_DOWN -> cursor.key(key, down = true, repeat = event.repeatCount > 0, allowed = allowed)
+            KeyEvent.ACTION_DOWN -> cursor.key(
+                key,
+                down = true,
+                repeat = event.repeatCount > 0,
+                allowed = allowed && pageMode == PageInputMode.Cursor,
+            )
             KeyEvent.ACTION_UP -> cursor.key(key, down = false, repeat = false, allowed = allowed)
             else -> false
         }
@@ -204,7 +257,7 @@ class InputController(
         if (result == OkPressResult.OpenMenu && captureAllowed()) onMenu()
         if (result == OkPressResult.Replay && captureAllowed()) {
             if (cursorAllowed()) {
-                clickCursor()
+                if (pageMode == PageInputMode.Cursor) clickCursor()
             } else {
                 initialDown?.let(replay)
                 replay(KeyEvent(event))
@@ -254,17 +307,21 @@ class InputController(
         if (initialDown != null) clearPress()
         menuCaptured = false
         wakeKeys.clear()
+        scrollKeys.clear()
         backCallback.remove()
     }
 
     fun render(decision: BackDecision) {
         backCallback.isEnabled = decision == BackDecision.AppHandles
     }
-    private companion object {
-        val DPAD_KEYS = setOf(
-            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT,
-            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER,
-        )
-    }
 
+    private companion object {
+        val DIRECTION_KEYS = setOf(
+            KeyEvent.KEYCODE_DPAD_UP,
+            KeyEvent.KEYCODE_DPAD_DOWN,
+            KeyEvent.KEYCODE_DPAD_LEFT,
+            KeyEvent.KEYCODE_DPAD_RIGHT,
+        )
+        val DPAD_KEYS = DIRECTION_KEYS + KeyEvent.KEYCODE_DPAD_CENTER
+    }
 }

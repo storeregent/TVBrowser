@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import dev.tvbrowse.browser.core.engine.BrowserPreferenceValues
 import dev.tvbrowse.browser.core.engine.Distribution
+import dev.tvbrowse.browser.core.engine.PageInputMode
 import dev.tvbrowse.browser.core.engine.SearchEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -72,6 +73,30 @@ class DataStoreBrowserPreferencesTest {
     }
 
     @Test
+    fun pageModeDefaultsToCursorAndSurvivesReopen() = runBlocking {
+        val file = File(temp.root, "mode.preferences_pb")
+        val firstJob = SupervisorJob()
+        try {
+            val store = PreferenceDataStoreFactory.create(scope = CoroutineScope(firstJob + Dispatchers.IO)) { file }
+            val prefs = DataStoreBrowserPreferences(store, Distribution.Gms)
+            assertEquals(PageInputMode.Cursor, prefs.values.first().pageInputMode)
+            prefs.setPageInputMode(PageInputMode.Scroll)
+        } finally {
+            firstJob.cancelAndJoin()
+        }
+        val secondJob = SupervisorJob()
+        try {
+            val store = PreferenceDataStoreFactory.create(scope = CoroutineScope(secondJob + Dispatchers.IO)) { file }
+            val prefs = DataStoreBrowserPreferences(store, Distribution.Gms)
+            assertEquals(PageInputMode.Scroll, prefs.values.first().pageInputMode)
+            prefs.setPageInputMode(PageInputMode.Cursor)
+            assertEquals(PageInputMode.Cursor, prefs.values.first().pageInputMode)
+        } finally {
+            secondJob.cancelAndJoin()
+        }
+    }
+
+    @Test
     fun corruptFileIsReplacedWithDefaultsAndAllowsFirstRunAgain() = runBlocking {
         val file = File(temp.root, "corrupt.preferences_pb")
         file.writeBytes(byteArrayOf(0x80.toByte()))
@@ -97,9 +122,13 @@ class DataStoreBrowserPreferencesTest {
             val store = PreferenceDataStoreFactory.create(scope = CoroutineScope(job + Dispatchers.IO)) {
                 File(temp.root, "unknown.preferences_pb")
             }
-            store.edit { it[stringPreferencesKey("search_engine")] = "removed_engine" }
+            store.edit {
+                it[stringPreferencesKey("search_engine")] = "removed_engine"
+                it[stringPreferencesKey("page_input_mode")] = "removed_mode"
+            }
             val prefs = DataStoreBrowserPreferences(store, Distribution.Nogms)
             assertNull(prefs.values.first().engine)
+            assertEquals(PageInputMode.Cursor, prefs.values.first().pageInputMode)
             prefs.setSafeBrowsingEnabled(true)
             assertFalse(prefs.values.first().safeBrowsingEnabled)
         } finally {

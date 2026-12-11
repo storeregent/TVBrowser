@@ -42,6 +42,7 @@ internal fun PageContent(
     onIntent: (BrowserIntent) -> Unit,
     onSubmit: (String) -> Unit,
     onSettings: () -> Unit,
+    onToggleInputMode: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var overlayOrigin by remember { mutableStateOf(Offset.Unspecified) }
@@ -65,7 +66,7 @@ internal fun PageContent(
         }
         TvSafeArea {
             Column(modifier = Modifier.align(Alignment.TopCenter)) {
-                if (state.hudVisible) Hud(state, onIntent, onSubmit, onSettings)
+                if (state.hudVisible) Hud(state, onIntent, onSubmit, onSettings, onToggleInputMode)
                 state.message?.let { message ->
                     Spacer(modifier = Modifier.height(TvLayout.Gap))
                     PageLabel(text = stringResource(message.textRes()), tag = BrowserTestTags.MESSAGE)
@@ -98,7 +99,10 @@ private fun ConfigureCursorPage(
         } else {
             CursorPageGeometry(
                 CursorScreenRect(
-                    page.left.toDouble(), page.top.toDouble(), page.right.toDouble(), page.bottom.toDouble(),
+                    page.left.toDouble(),
+                    page.top.toDouble(),
+                    page.right.toDouble(),
+                    page.bottom.toDouble(),
                 ),
                 TvLayout.SAFE_AREA_FRACTION.toDouble(),
                 minimumInset.toDouble(),
@@ -109,7 +113,7 @@ private fun ConfigureCursorPage(
             state.pageError != null || state.pendingSearch != null
         val active = !state.loading && !state.hudFocused && !modalVisible &&
             surfaceState.focused && !imeVisible
-        inputController.updateCursorPage(engineSurface, geometry, active)
+        inputController.updateCursorPage(engineSurface, geometry, active, state.pageInputMode)
     }
     DisposableEffect(inputController) {
         onDispose { inputController.endCursorPage() }

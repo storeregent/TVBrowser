@@ -22,7 +22,10 @@ internal data class CursorPageGeometry(
         val horizontal = min((page.right - page.left) / 2, max(minimumInsetPx, (page.right - page.left) * safeFraction))
         val vertical = min((page.bottom - page.top) / 2, max(minimumInsetPx, (page.bottom - page.top) * safeFraction))
         return CursorBounds(
-            page.left + horizontal, page.top + vertical, page.right - horizontal, page.bottom - vertical,
+            page.left + horizontal,
+            page.top + vertical,
+            page.right - horizontal,
+            page.bottom - vertical,
         )
     }
 
@@ -38,6 +41,7 @@ internal enum class CursorKey { Up, Down, Left, Right }
 /** Repeats never create a new press; simultaneous opposite keys cancel per axis. */
 internal class CursorHeldKeys {
     private val pressed = mutableSetOf<CursorKey>()
+    val anyPressed: Boolean get() = pressed.isNotEmpty()
     val direction: CursorDirection
         get() = CursorDirection(axis(CursorKey.Right, CursorKey.Left), axis(CursorKey.Down, CursorKey.Up))
 

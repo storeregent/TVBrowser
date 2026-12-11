@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import dev.tvbrowse.browser.core.engine.BrowserPreferenceValues
 import dev.tvbrowse.browser.core.engine.BrowserPreferences
 import dev.tvbrowse.browser.core.engine.Distribution
+import dev.tvbrowse.browser.core.engine.PageInputMode
 import dev.tvbrowse.browser.core.engine.SearchEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -31,6 +32,8 @@ class DataStoreBrowserPreferences(
             suggestionsEnabled = stored[SUGGESTIONS] ?: defaults.suggestionsEnabled,
             safeBrowsingEnabled = distribution == Distribution.Gms &&
                 (stored[SAFE_BROWSING] ?: defaults.safeBrowsingEnabled),
+            pageInputMode = PageInputMode.entries.firstOrNull { it.name == stored[PAGE_INPUT_MODE] }
+                ?: PageInputMode.Cursor,
         )
     }.distinctUntilChanged()
 
@@ -54,6 +57,10 @@ class DataStoreBrowserPreferences(
         store.edit { it[SAFE_BROWSING] = distribution == Distribution.Gms && enabled }
     }
 
+    override suspend fun setPageInputMode(mode: PageInputMode) {
+        store.edit { it[PAGE_INPUT_MODE] = mode.name }
+    }
+
     companion object {
         /** A corrupt preferences file is replaced with defaults; other I/O failures are reported to the caller. */
         fun create(
@@ -73,5 +80,6 @@ class DataStoreBrowserPreferences(
         private val ENGINE = stringPreferencesKey("search_engine")
         private val SUGGESTIONS = booleanPreferencesKey("suggestions_enabled")
         private val SAFE_BROWSING = booleanPreferencesKey("safe_browsing_enabled")
+        private val PAGE_INPUT_MODE = stringPreferencesKey("page_input_mode")
     }
 }

@@ -78,4 +78,6 @@
     <string name="recovery_limit_title">This page keeps crashing</string>
     <string name="recovery_limit_body">It stopped working several times in a row, so it was not opened again.</string>
     <string name="recovery_limit_dismiss">OK</string>
+    <string name="hud_switch_to_scroll">Switch to scroll mode</string>
+    <string name="hud_switch_to_cursor">Switch to cursor mode</string>
 </resources>

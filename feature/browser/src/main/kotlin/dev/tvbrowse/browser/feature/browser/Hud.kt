@@ -46,6 +46,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.tv.material3.Text
+import dev.tvbrowse.browser.core.engine.PageInputMode
 import dev.tvbrowse.browser.core.ui.TvAction
 import dev.tvbrowse.browser.core.ui.theme.TvColors
 import dev.tvbrowse.browser.core.ui.theme.TvLayout
@@ -61,6 +62,7 @@ internal fun Hud(
     onIntent: (BrowserIntent) -> Unit,
     onSubmit: (String) -> Unit,
     onSettings: () -> Unit,
+    onToggleInputMode: () -> Unit,
 ) {
     val backFocus = remember { FocusRequester() }
     val homeFocus = remember { FocusRequester() }
@@ -96,6 +98,14 @@ internal fun Hud(
                 onClick = { onIntent(BrowserIntent.GoHome) },
                 modifier = Modifier.focusRequester(homeFocus).testTag(BrowserTestTags.HUD_HOME),
             ) { Text(stringResource(R.string.hud_home), color = TvColors.TextPrimary, style = TvType.Body) }
+            TvAction(onToggleInputMode, Modifier.testTag("hud_input_mode")) {
+                val label = if (state.pageInputMode == PageInputMode.Cursor) {
+                    R.string.hud_switch_to_scroll
+                } else {
+                    R.string.hud_switch_to_cursor
+                }
+                Text(stringResource(label), color = TvColors.TextPrimary, style = TvType.Body)
+            }
             TvAction(onSettings, Modifier.testTag("hud_settings")) {
                 Text(stringResource(R.string.hud_settings), color = TvColors.TextPrimary, style = TvType.Body)
             }

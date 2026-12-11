@@ -8,9 +8,12 @@ import dev.tvbrowse.browser.core.engine.CursorPhysics
 import dev.tvbrowse.browser.core.engine.CursorState
 
 /** Private movement machinery owned by InputController. All methods run on the UI thread. */
+// A session owns key state, geometry, movement, frame scheduling and cursor visibility together.
+@Suppress("TooManyFunctions")
 internal class CursorMotionSession(
     scheduler: CursorFrameScheduler,
     private val onMove: (Float, Float) -> Unit = { _, _ -> },
+    private val onEdge: (Float, Float, EdgeScroll) -> Unit = { _, _, _ -> },
     private val nowNanos: () -> Long = System::nanoTime,
 ) {
     var position by mutableStateOf(CursorState(0.0, 0.0))
@@ -21,6 +24,7 @@ internal class CursorMotionSession(
     private var active = false
     private var initialized = false
     private var userHidden = false
+    private var lastEdgeNanos: Long? = null
     private val keys = CursorHeldKeys()
     private val captured = mutableSetOf<CursorKey>()
     private val frames = CursorFrameDriver(scheduler) { nanos ->
@@ -28,6 +32,7 @@ internal class CursorMotionSession(
             false
         } else {
             update(nanos)
+            scrollAtEdge(nanos)
             position.needsFrame
         }
     }
@@ -73,7 +78,7 @@ internal class CursorMotionSession(
         userHidden = false
     }
 
-    val hasHeldKeys: Boolean get() = keys.direction != CursorDirection(0, 0)
+    val hasHeldKeys: Boolean get() = keys.anyPressed
 
     fun hideForIdle() {
         if (!active || geometry == null) return
@@ -91,6 +96,7 @@ internal class CursorMotionSession(
     }
 
     /** Consume a captured up even if a dialog or another screen appeared while the key was held. */
+    @Suppress("ReturnCount") // Captured releases and invalid input must each leave without changing the held set.
     fun key(key: CursorKey, down: Boolean, repeat: Boolean, allowed: Boolean): Boolean {
         if (!down) {
             if (!captured.remove(key)) return false
@@ -106,6 +112,7 @@ internal class CursorMotionSession(
         return true
     }
 
+    @Suppress("ReturnCount") // Inactive, hidden, or unlaid-out surfaces cannot be injection targets.
     fun localPosition(): Pair<Float, Float>? {
         if (!active || !visible) return null
         val page = geometry ?: return null
@@ -131,14 +138,33 @@ internal class CursorMotionSession(
         if (position.x != previous.x || position.y != previous.y) notifyPosition()
     }
 
+    private fun scrollAtEdge(nanos: Long) {
+        val current = geometry ?: return
+        val edge = edgeScroll(position.x, position.y, current.safeBounds(), keys.direction)
+        if (edge == EdgeScroll(0, 0)) {
+            lastEdgeNanos = null
+            return
+        }
+        val last = lastEdgeNanos
+        if (last == null || nanos - last >= EDGE_INTERVAL_NANOS) {
+            lastEdgeNanos = nanos
+            localPosition()?.let { onEdge(it.first, it.second, edge) }
+        }
+    }
+
     private fun notifyPosition() {
         localPosition()?.let { onMove(it.first, it.second) }
     }
 
     private fun hide() {
         visible = false
+        lastEdgeNanos = null
         keys.clear()
         frames.stop()
         position = position.copy(vx = 0.0, vy = 0.0, held = CursorDirection(0, 0), lastFrameNanos = null, heldNanos = 0)
+    }
+
+    private companion object {
+        const val EDGE_INTERVAL_NANOS = 50_000_000L
     }
 }

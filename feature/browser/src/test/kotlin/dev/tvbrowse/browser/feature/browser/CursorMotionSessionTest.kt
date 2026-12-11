@@ -7,7 +7,10 @@ import org.junit.Test
 
 class CursorMotionSessionTest {
     private val geometry = CursorPageGeometry(
-        CursorScreenRect(100.0, 50.0, 2020.0, 1130.0), 0.05, 96.0, CursorPoint(30.0, 20.0),
+        CursorScreenRect(100.0, 50.0, 2020.0, 1130.0),
+        0.05,
+        96.0,
+        CursorPoint(30.0, 20.0),
     )
 
     @Test
@@ -79,6 +82,27 @@ class CursorMotionSessionTest {
     }
 
     @Test
+    fun heldEdgeEmitsLocalWheelTicksOnlyWhileMoving() {
+        var clock = 0L
+        val scheduler = SessionScheduler()
+        val edges = mutableListOf<Triple<Float, Float, EdgeScroll>>()
+        val cursor = CursorMotionSession(scheduler, onEdge = { x, y, edge -> edges.add(Triple(x, y, edge)) }) { clock }
+        cursor.layout(CursorPageGeometry(CursorScreenRect(50.0, 60.0, 250.0, 260.0), 0.05, 48.0, CursorPoint(0.0, 0.0)))
+        cursor.setActive(true)
+        cursor.key(CursorKey.Down, down = true, repeat = false, allowed = true)
+        repeat(30) {
+            clock += 50_000_000L
+            scheduler.frame(clock)
+        }
+        assertTrue(edges.isNotEmpty())
+        assertTrue(edges.all { it.second == 152f && it.third == EdgeScroll(0, -1) })
+        val before = edges.size
+        cursor.key(CursorKey.Down, down = false, repeat = false, allowed = true)
+        scheduler.pending?.let { clock += 50_000_000L; scheduler.frame(clock) }
+        assertTrue(edges.size == before)
+    }
+
+    @Test
     fun pageCloseAndReopenResetsToTheNewCenter() {
         val cursor = CursorMotionSession(SessionScheduler()) { 0L }
         cursor.layout(geometry)
@@ -98,6 +122,11 @@ class CursorMotionSessionTest {
 
 private class SessionScheduler : CursorFrameScheduler {
     var pending: ((Long) -> Unit)? = null
+    fun frame(nanos: Long) {
+        val callback = checkNotNull(pending)
+        pending = null
+        callback(nanos)
+    }
     override fun post(callback: (Long) -> Unit) {
         check(pending == null)
         pending = callback

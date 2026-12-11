@@ -2,12 +2,16 @@ package dev.tvbrowse.browser.core.engine
 
 import kotlinx.coroutines.flow.Flow
 
+/** Page input choices available in Part 1; browser chrome always uses D-pad focus. */
+enum class PageInputMode { Cursor, Scroll }
+
 /** Immutable, application-owned preferences. No default search engine is selected (FD-15). */
 data class BrowserPreferenceValues(
     val firstRunComplete: Boolean,
     val engine: SearchEngine?,
     val suggestionsEnabled: Boolean,
     val safeBrowsingEnabled: Boolean,
+    val pageInputMode: PageInputMode = PageInputMode.Cursor,
 ) {
     companion object {
         fun defaults(distribution: Distribution) = BrowserPreferenceValues(
@@ -28,4 +32,5 @@ interface BrowserPreferences {
     suspend fun setSearchEngine(engine: SearchEngine?)
     suspend fun setSuggestionsEnabled(enabled: Boolean)
     suspend fun setSafeBrowsingEnabled(enabled: Boolean)
+    suspend fun setPageInputMode(mode: PageInputMode)
 }

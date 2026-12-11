@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Cursor controls test</title>
+<style>
+body { font: 20px sans-serif; }
+#close { position: fixed; left: calc(50% + 2px); top: calc(50% - 12px); width: 24px; height: 24px; padding: 0; }
+</style></head><body>
+<h1>Cursor controls test</h1><button id="close" aria-label="Close">X</button>
+<script>
+window.cursorEvents = [];
+['pointerdown', 'pointerup', 'click', 'keydown'].forEach(type => document.addEventListener(type, event => {
+  window.cursorEvents.push({type: event.type, target: event.target.id, x: event.clientX, y: event.clientY});
+}, true));
+</script></body></html>

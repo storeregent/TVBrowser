@@ -7,6 +7,7 @@ import dev.tvbrowse.browser.core.engine.BrowserEngine
 import dev.tvbrowse.browser.core.engine.BrowserPreferences
 import dev.tvbrowse.browser.core.engine.EngineCommand
 import dev.tvbrowse.browser.core.engine.EngineEvent
+import dev.tvbrowse.browser.core.engine.PageInputMode
 import dev.tvbrowse.browser.core.engine.SearchEngine
 import dev.tvbrowse.browser.core.engine.SearchInput
 import dev.tvbrowse.browser.core.engine.SearchInputPolicy
@@ -44,6 +45,27 @@ class BrowserViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             engine.events.collect { event -> onIntent(BrowserIntent.Engine(event)) }
+        }
+        viewModelScope.launch {
+            try {
+                preferences.values.collect { values ->
+                    mutableState.value = mutableState.value.copy(pageInputMode = values.pageInputMode)
+                }
+            } catch (_: IOException) {
+                mutableState.value = mutableState.value.copy(message = UserMessage.PreferenceStorageError)
+            }
+        }
+    }
+
+    /** Apply only a successfully persisted mode, so restart and the visible menu agree. */
+    fun togglePageInputMode() {
+        val mode = if (state.value.pageInputMode == PageInputMode.Cursor) PageInputMode.Scroll else PageInputMode.Cursor
+        viewModelScope.launch {
+            try {
+                preferences.setPageInputMode(mode)
+            } catch (_: IOException) {
+                mutableState.value = mutableState.value.copy(message = UserMessage.PreferenceStorageError)
+            }
         }
     }
 

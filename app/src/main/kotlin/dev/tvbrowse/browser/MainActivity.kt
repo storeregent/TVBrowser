@@ -70,6 +70,7 @@ class MainActivity : ComponentActivity() {
             },
             onInput = viewModel::onUserInput,
             onMenu = { viewModel.onIntent(BrowserIntent.OpenHudMenu) },
+            onFocusHud = { viewModel.onIntent(BrowserIntent.FocusHud) },
         )
     }
 
@@ -100,7 +101,7 @@ class MainActivity : ComponentActivity() {
         }
         ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { _, insets ->
             val imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime())
-            inputController.setImeVisible(imeVisible)
+            inputController.updateImeVisibility(imeVisible)
             if (imeVisible) inputController.onUserInput()
             insets
         }
@@ -211,9 +212,11 @@ private class ObservingWindowCallback(
     private val cursorFocused: () -> Boolean,
     private val pageFocused: () -> Boolean,
 ) : Window.Callback by original {
+    @Suppress("ReturnCount") // Each input owner consumes independently before the original dispatcher.
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN) input.onUserInput()
         val page = cursorFocused()
+        if (input.handleScrollKey(event, page)) return true
         if (input.handleCursorWake(event, page)) return true
         if (input.handleCursorKey(event, page)) return true
         return if (input.handlePageKey(event, pageFocused, cursorFocused) { original.dispatchKeyEvent(it) }) {

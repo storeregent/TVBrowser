@@ -10,7 +10,10 @@ class CursorInputModelTest {
     @Test
     fun usesWebViewScreenBoundsAndBothSafeAreaMinimums() {
         val geometry = CursorPageGeometry(
-            CursorScreenRect(100.0, 50.0, 2020.0, 1130.0), 0.05, 96.0, CursorPoint(30.0, 20.0),
+            CursorScreenRect(100.0, 50.0, 2020.0, 1130.0),
+            0.05,
+            96.0,
+            CursorPoint(30.0, 20.0),
         )
         val safe = geometry.safeBounds()
         assertEquals(196.0, safe.left, 0.001)

@@ -46,6 +46,7 @@ fun BrowserScreen(
                 onIntent = viewModel::onIntent,
                 onSubmit = viewModel::onAddressSubmitted,
                 onSettings = onSettings,
+                onToggleInputMode = viewModel::togglePageInputMode,
             )
         }
         state.pageError?.takeIf { state.pendingSearch == null }?.let { error ->

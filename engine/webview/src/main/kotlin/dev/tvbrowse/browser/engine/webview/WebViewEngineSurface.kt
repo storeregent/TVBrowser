@@ -22,6 +22,7 @@ class WebViewEngineSurface @Inject constructor(private val owner: WebViewProcess
     private val mutablePageState = mutableStateOf(PageSurfaceState())
     override val pageState: State<PageSurfaceState> get() = mutablePageState
 
+    @Suppress("ReturnCount") // An absent, detached, or unmeasured page has no usable rectangle.
     private fun pageScreenBounds(): PageScreenBounds? {
         val view = owner.liveWebView ?: return null
         if (view.width <= 0 || view.height <= 0 || !view.isAttachedToWindow) return null
@@ -38,11 +39,30 @@ class WebViewEngineSurface @Inject constructor(private val owner: WebViewProcess
         owner.liveWebView?.let { WebViewCursorInput.tap(it, x, y) }
     }
 
+    override fun cursorScroll(x: Float, y: Float, horizontal: Float, vertical: Float) {
+        owner.liveWebView?.let { WebViewCursorInput.scroll(it, x, y, horizontal, vertical) }
+    }
+
+    override fun scrollPage(horizontal: Boolean, direction: Int) {
+        val view = owner.liveWebView ?: return
+        val distance = ((if (horizontal) view.width else view.height) * PAGE_FRACTION * direction).toInt()
+        if (horizontal) view.scrollBy(distance, 0) else view.scrollBy(0, distance)
+    }
+
+    override fun canScroll(horizontal: Boolean, direction: Int): Boolean {
+        val view = owner.liveWebView ?: return false
+        return if (horizontal) view.canScrollHorizontally(direction) else view.canScrollVertically(direction)
+    }
+
     override fun hasPageFocus(): Boolean = owner.liveWebView?.hasFocus() == true
 
     override fun setPageFocusable(focusable: Boolean) = owner.setPageFocusable(focusable)
 
     override fun requestPageFocus() = owner.focusPage()
+
+    private companion object {
+        const val PAGE_FRACTION = 0.8f
+    }
 
     @Composable
     override fun Content(modifier: Modifier) {

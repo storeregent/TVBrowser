@@ -24,6 +24,15 @@ interface EngineSurface {
     /** Candidate C: send exactly one synthetic touchscreen tap directly to the live WebView. */
     fun cursorTap(x: Float, y: Float)
 
+    /** Wheel axes are Android scroll units; coordinates are WebView-local pixels. */
+    fun cursorScroll(x: Float, y: Float, horizontal: Float, vertical: Float)
+
+    /** Scroll the outer page by approximately four fifths of its viewport. */
+    fun scrollPage(horizontal: Boolean, direction: Int)
+
+    /** Whether the outer WebView can scroll in the requested direction (-1 or +1). */
+    fun canScroll(horizontal: Boolean, direction: Int): Boolean
+
     /** True only while the live page, rather than browser chrome, owns focus. */
     fun hasPageFocus(): Boolean
 

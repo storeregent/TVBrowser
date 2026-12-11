@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Cursor text test</title>
+<style>
+body { font: 20px sans-serif; }
+form { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+</style></head><body>
+<h1>Cursor text test</h1><form id="form"><input id="text" type="text"></form>
+<script>
+window.cursorSubmitted = false;
+document.getElementById('form').addEventListener('submit', event => {
+  event.preventDefault();
+  window.cursorSubmitted = true;
+});
+</script></body></html>
