@@ -6,11 +6,11 @@ import org.junit.Test
 class TopEdgeDecisionTest {
     @Test
     fun pageResultAndRootScrollDetermineHudVisibility() {
-        for (result in TopEdgePageResult.entries) {
+        for (result in TopEdgeDecision.entries) {
             assertEquals("$result with root scroll", false, shouldRevealHud(result, rootCanScrollUp = true))
             assertEquals(
                 "$result with root at top",
-                result != TopEdgePageResult.CanScroll,
+                result != TopEdgeDecision.CanScroll,
                 shouldRevealHud(result, rootCanScrollUp = false),
             )
         }

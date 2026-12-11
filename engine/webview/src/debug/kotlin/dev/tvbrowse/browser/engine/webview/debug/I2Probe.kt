@@ -16,6 +16,7 @@ import dev.tvbrowse.browser.engine.webview.WebViewProcessOwner
 import javax.inject.Inject
 
 /** I-2 only. Runs on the UI thread; never shipped, never constructed alongside the owned WebView. */
+@Suppress("TooManyFunctions") // One debug-only owner keeps all record-only input probes together.
 class I2Probe @Inject constructor(
     private val factory: WebViewFactory,
     private val owner: WebViewProcessOwner,

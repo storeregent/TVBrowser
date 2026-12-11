@@ -19,10 +19,12 @@ internal enum class ScrollUpResult { Yes, No, Unknown }
 
 /** No page text or caller-provided strings enter the script. */
 internal fun scrollUpScript(x: Float, y: Float): String? {
-    if (!x.isFinite() || !y.isFinite() || x < 0f || y < 0f || x > MAX_COORD || y > MAX_COORD) return null
+    if (!validCoordinate(x) || !validCoordinate(y)) return null
     val coords = String.format(Locale.ROOT, "%.3f,%.3f", x, y)
     return "($SCROLL_UP_AT)($coords)"
 }
+
+private fun validCoordinate(value: Float) = value.isFinite() && value in 0f..MAX_COORD
 
 /** evaluateJavascript returns JSON; accept only the three scalar values in this query's schema. */
 internal fun parseScrollUpResult(raw: String?): ScrollUpResult? {
