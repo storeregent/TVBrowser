@@ -106,6 +106,28 @@ class CursorMotionSessionTest {
     }
 
     @Test
+    fun freshTopPushIsDistinctFromTheHeldMovementThatReachedTheWall() {
+        var clock = 0L
+        var fresh = 0
+        val scheduler = SessionScheduler()
+        val cursor = CursorMotionSession(scheduler, onFreshTop = { _, _ -> fresh += 1 }) { clock }
+        cursor.layout(CursorPageGeometry(CursorScreenRect(0.0, 0.0, 200.0, 200.0), 0.0, 16.0, CursorPoint(0.0, 0.0)))
+        cursor.setActive(true)
+        cursor.key(CursorKey.Up, down = true, repeat = false, allowed = true)
+        repeat(30) {
+            clock += 50_000_000L
+            scheduler.frame(clock)
+        }
+        assertTrue(cursor.atTopWall())
+        assertEquals(0, fresh)
+        cursor.key(CursorKey.Up, down = false, repeat = false, allowed = true)
+        cursor.key(CursorKey.Up, down = true, repeat = false, allowed = true)
+        assertEquals(1, fresh)
+        cursor.key(CursorKey.Up, down = true, repeat = true, allowed = true)
+        assertEquals(1, fresh)
+    }
+
+    @Test
     fun pageCloseAndReopenResetsToTheNewCenter() {
         val cursor = CursorMotionSession(SessionScheduler()) { 0L }
         cursor.layout(geometry)
