@@ -135,8 +135,9 @@ class MainActivity : ComponentActivity() {
             state.pendingSearch != null || state.pageError != null
         val keyboard = ViewCompat.getRootWindowInsets(window.decorView)
             ?.isVisible(WindowInsetsCompat.Type.ime()) == true
-        return !settingsOpen && state.screen == Screen.Page && state.hudFocused && !state.hudMenuOpen &&
-            !modal && !keyboard
+        val browserPage = !settingsOpen && state.screen == Screen.Page
+        val focusedHud = state.hudFocused && !state.hudMenuOpen
+        return browserPage && focusedHud && !modal && !keyboard
     }
 
     private fun cursorInputAllowed(): Boolean {
