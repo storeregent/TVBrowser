@@ -69,6 +69,16 @@ class I1ServerTest(unittest.TestCase):
         self.assertIn("Chrome/143.0.0.0 &lt;unsafe&gt;", body)
         self.assertNotIn("<unsafe>", body)
 
+    def test_client_hints_are_echoed_without_html_injection(self):
+        request = Request(self.base + "/cursor-echo-ua", headers={
+            "Sec-CH-UA-Mobile": "?1", "Sec-CH-UA-Platform": '"Android <unsafe>"',
+        })
+        with urlopen(request, timeout=3) as response:
+            body = response.read().decode()
+        self.assertIn("?1", body)
+        self.assertIn("Android &lt;unsafe&gt;", body)
+        self.assertNotIn("<unsafe>", body)
+
     def test_pending_request_is_observable_and_released_explicitly(self):
         urlopen(self.base + "/i1-reset", timeout=3).close()
         result = []

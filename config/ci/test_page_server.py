@@ -48,7 +48,13 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
                 self.copyfile(source, self.wfile)
         elif path == "/cursor-echo-ua":
             agent = html.escape(self.headers.get("User-Agent", "")[:1024])
-            self.respond(f"<!doctype html><title>Request UA</title><pre id='ua'>{agent}</pre>".encode())
+            mobile = html.escape(self.headers.get("Sec-CH-UA-Mobile", "")[:1024])
+            platform = html.escape(self.headers.get("Sec-CH-UA-Platform", "")[:1024])
+            self.respond((f"<!doctype html><title>Request UA</title><pre id='ua'>{agent}</pre>"
+                          f"<pre id='ch-mobile'>{mobile}</pre><pre id='ch-platform'>{platform}</pre>"
+                          "<pre id='js-ch'></pre><script>document.getElementById('js-ch').textContent = "
+                          "JSON.stringify(navigator.userAgentData ? {mobile:navigator.userAgentData.mobile, "
+                          "platform:navigator.userAgentData.platform} : null);</script>").encode())
         elif path == "/w13-google-redirect":
             self.send_response(302)
             self.send_header("Location", "https://accounts.google.com/")

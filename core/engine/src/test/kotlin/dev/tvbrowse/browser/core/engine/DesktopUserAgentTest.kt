@@ -5,7 +5,7 @@ import org.junit.Test
 
 class DesktopUserAgentTest {
     @Test
-    fun preservesTheActualChromeVersionAcrossWebViewUserAgents() {
+    fun reducesTheActualChromeVersionAcrossWebViewUserAgents() {
         // Real examples from ua-parser/uap-core tests/test_ua.yaml (commit 58625fab, Chromium tokens unchanged).
         val real = listOf(
             sample("Android 11; vivo 1904", "87.0.4280.141", "VivoBrowser/11.1.0.1"),
@@ -28,7 +28,7 @@ class DesktopUserAgentTest {
         for ((input, version) in real + deviceVersionCases) {
             assertEquals(
                 "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) " +
-                    "Chrome/$version Safari/537.36",
+                    "Chrome/${version.substringBefore('.')}.0.0.0 Safari/537.36",
                 desktopUserAgent(input),
             )
         }

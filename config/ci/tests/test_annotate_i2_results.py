@@ -32,7 +32,7 @@ class I2AnnotationsTest(unittest.TestCase):
                 "baseline", "wide-overview-auto", "display-density-213",
             ) for page in ("meta", "no-meta")),
             *(f"pointer {candidate} {target}" for candidate in ("A-hover", "A2", "B", "C") for target in targets),
-            "IME A2", "IME B", "IME C", "scroll inner", "scroll outer-target", "mouse dispatch",
+            "IME A2", "IME B", "IME C", "scroll inner", "scroll outer-target", "touch-drag inner", "mouse dispatch",
         ]
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "instrumentation.txt"
@@ -62,7 +62,7 @@ class I2AnnotationsTest(unittest.TestCase):
                 *(f"viewport {trial} {page}" for trial in (
                     "baseline", "wide-overview-auto", "display-density-213",
                 ) for page in ("meta", "no-meta")),
-                "IME A2", "IME B", "IME C", "scroll inner", "scroll outer-target", "mouse dispatch",
+                "IME A2", "IME B", "IME C", "scroll inner", "scroll outer-target", "touch-drag inner", "mouse dispatch",
             ]
             path.write_text("".join(
                 f"INSTRUMENTATION_STATUS: i2_result={label}: "

@@ -84,6 +84,15 @@ object SourcePolicy {
             appliesTo = { isBuildScript(it) && it.startsWith("core/data/") },
         ),
         SourceRule(
+            id = "evaluate-javascript-outside-page-script",
+            description = "Only PageScript evaluates page scripts in main source sets (L-18)",
+            pattern = Regex("""\bevaluateJavascript\s*\("""),
+            appliesTo = {
+                isMainSource(it) &&
+                    it != "engine/webview/src/main/kotlin/dev/tvbrowse/browser/engine/webview/PageScript.kt"
+            },
+        ),
+        SourceRule(
             id = "add-javascript-interface",
             description = "No addJavascriptInterface (P-9, §5)",
             pattern = Regex("""\baddJavascriptInterface\b"""),

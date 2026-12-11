@@ -89,7 +89,7 @@ private fun ConfigureCursorPage(
     overlayOrigin: Offset,
 ) {
     val density = LocalDensity.current
-    val minimumInset = with(density) { TvLayout.SafeAreaMinimum.toPx() }
+    val minimumInset = with(density) { TvLayout.CursorWallInset.toPx() }
     val surfaceState by engineSurface.pageState
     val imeVisible = inputController.imeVisible
     SideEffect {
@@ -104,7 +104,7 @@ private fun ConfigureCursorPage(
                     page.right.toDouble(),
                     page.bottom.toDouble(),
                 ),
-                TvLayout.SAFE_AREA_FRACTION.toDouble(),
+                0.0,
                 minimumInset.toDouble(),
                 CursorPoint(overlayOrigin.x.toDouble(), overlayOrigin.y.toDouble()),
             )

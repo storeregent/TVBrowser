@@ -54,7 +54,7 @@ def annotations(api: str, out: Path) -> list[str]:
         ) for page in ("meta", "no-meta")),
         *(f"pointer {kind} {target}" for kind in ("A-hover", "A2", "B", "C")
           for target in ("hover-menu", "select", "text", "link", "frame", "close")),
-        "IME A2", "IME B", "IME C", "scroll inner", "scroll outer-target", "mouse dispatch",
+        "IME A2", "IME B", "IME C", "scroll inner", "scroll outer-target", "touch-drag inner", "mouse dispatch",
     }
     missing = sorted(expected - labels)
     if missing:

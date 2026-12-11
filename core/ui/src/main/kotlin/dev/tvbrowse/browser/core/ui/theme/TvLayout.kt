@@ -32,6 +32,9 @@ object TvLayout {
     /** The virtual page cursor, independent of the WebView layer. */
     val CursorSize = 32.dp
 
+    /** Web-content cursor hot-spot wall; browser chrome retains the full safe area. */
+    val CursorWallInset = 8.dp
+
     /** Vertical gap between a title and its text. */
     val Gap: Dp = 16.dp
 

@@ -3,6 +3,9 @@ package dev.tvbrowse.browser.engine
 import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.Window
@@ -117,6 +120,37 @@ class I2ProbeTest {
                 } finally {
                     main { probe.close() }
                 }
+            }
+        }
+    }
+
+    @Test
+    fun recordOnlyInnerTouchDrag() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            try {
+                open(scenario, Trial.DEFAULT, "i2-scroll.html", "measurements")
+                val point = point("inner")
+                val before = evaluate("document.getElementById('measurements').textContent")
+                val downTime = SystemClock.uptimeMillis()
+                main { probe.touchDragStep(point.first, point.second, MotionEvent.ACTION_DOWN, downTime) }
+                for (step in 1..4) {
+                    val delay = CountDownLatch(1)
+                    Handler(Looper.getMainLooper()).postDelayed({ delay.countDown() }, 25)
+                    check(delay.await(EVALUATE_TIMEOUT_SECONDS, TimeUnit.SECONDS))
+                    main {
+                        probe.touchDragStep(point.first, point.second - 25f * step, MotionEvent.ACTION_MOVE, downTime)
+                    }
+                }
+                main { probe.touchDragStep(point.first, point.second - 100f, MotionEvent.ACTION_UP, downTime) }
+                val changed = runCatching {
+                    compose.waitUntil(SCROLL_TIMEOUT_MS) {
+                        evaluate("document.getElementById('measurements').textContent") != before
+                    }
+                }.isSuccess
+                val after = evaluate("document.getElementById('measurements').textContent")
+                report("touch-drag inner", "recordOnly=true changed=$changed before=$before after=$after")
+            } finally {
+                main { probe.close() }
             }
         }
     }

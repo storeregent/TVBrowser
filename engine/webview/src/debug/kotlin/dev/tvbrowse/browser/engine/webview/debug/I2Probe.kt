@@ -89,6 +89,17 @@ class I2Probe @Inject constructor(
         sendPointer(x to y, false, MotionEvent.ACTION_UP, 0, now)
     }
 
+    /** Record-only drag step; the caller spaces moves over approximately 100 ms. */
+    fun touchDragStep(x: Float, y: Float, action: Int, downTime: Long) {
+        val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, x, y, 0)
+        event.source = InputDevice.SOURCE_TOUCHSCREEN
+        try {
+            checkNotNull(view).dispatchTouchEvent(event)
+        } finally {
+            event.recycle()
+        }
+    }
+
     /** A2: record-only public-API mouse sequence. actionButton cannot be set via public API. */
     fun mouseButtonClick(x: Float, y: Float): List<Int> {
         val now = SystemClock.uptimeMillis()

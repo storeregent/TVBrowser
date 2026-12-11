@@ -54,8 +54,8 @@ class CursorPageTest {
             assertTrue("cursor begins near the page centre", abs(cursor.center.y - root.center.y) < CENTER_TOLERANCE_PX)
             var density = 0f
             scenario.onActivity { density = it.resources.displayMetrics.density }
-            val safeX = maxOf(root.width * 0.05f, 48f * density)
-            val safeY = maxOf(root.height * 0.05f, 48f * density)
+            val safeX = 8f * density
+            val safeY = 8f * density
             withHeldKey(KeyEvent.KEYCODE_DPAD_RIGHT) {
                 compose.waitUntil(CURSOR_EDGE_TIMEOUT_MS) {
                     val bounds = compose.onNodeWithTag(BrowserTestTags.CURSOR).fetchSemanticsNode().boundsInRoot
@@ -66,8 +66,8 @@ class CursorPageTest {
             assertTrue("holding right moves the cursor", moved.center.x > cursor.center.x)
             val hotX = moved.left + moved.width * 5.5f / 24f
             val hotY = moved.top + moved.height * 3.8f / 24f
-            assertTrue("hot spot remains inside horizontal safe area", hotX in root.left + safeX..root.right - safeX)
-            assertTrue("hot spot remains inside vertical safe area", hotY in root.top + safeY..root.bottom - safeY)
+            assertTrue("hot spot remains inside horizontal cursor wall", hotX in root.left + safeX..root.right - safeX)
+            assertTrue("hot spot remains inside vertical cursor wall", hotY in root.top + safeY..root.bottom - safeY)
         }
     }
 
@@ -86,6 +86,21 @@ class CursorPageTest {
                 clicks == "1"
             }
             assertEquals("1", robot.evaluate("window.cursorEvents.filter(e => e.type === 'click').length"))
+        }
+    }
+
+    @Test
+    fun t27OriginalI2CornerCloseReceivesExactlyOneClick() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            robot.typeAddress(robot.pageUrl("i2-pointer.html"))
+            robot.waitForPageText("I-2 pointer investigation")
+            compose.waitUntil(PAGE_TIMEOUT_MS) { robot.exists(BrowserTestTags.CURSOR) }
+            robot.moveCursorToElementWithDpad("close")
+            robot.pressKey("DPAD_CENTER")
+            compose.waitUntil(PAGE_TIMEOUT_MS) {
+                robot.evaluate("window.i2Events.filter(e => e.type === 'click' && e.target === 'close').length") == "1"
+            }
+            assertEquals("1", robot.evaluate("window.i2Events.filter(e => e.type === 'click').length"))
         }
     }
 
@@ -206,6 +221,27 @@ class CursorPageTest {
     }
 
     @Test
+    fun topWallScrollsFullViewportInnerBoxBeforeHudTakesFocus() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            robot.typeAddress(robot.pageUrl("cursor-inner-full.html"))
+            compose.waitUntil(PAGE_TIMEOUT_MS) {
+                robot.evaluate("document.getElementById('inner')?.scrollTop > 0") == "true"
+            }
+            compose.waitUntil(PAGE_TIMEOUT_MS) { robot.exists(BrowserTestTags.CURSOR) }
+            withHeldKey(KeyEvent.KEYCODE_DPAD_UP) {
+                compose.waitUntil(SCROLL_TIMEOUT_MS) {
+                    val inner = robot.evaluate("document.getElementById('inner').scrollTop")
+                    if (inner != "0") {
+                        assertTrue("HUD must not steal an inner scroll", robot.exists(BrowserTestTags.CURSOR))
+                    }
+                    inner == "0"
+                }
+            }
+            withHeldKey(KeyEvent.KEYCODE_DPAD_UP) { robot.waitUntilFocused(BrowserTestTags.HUD_BACK) }
+        }
+    }
+
+    @Test
     fun t33MetaAndNoMetaUseDeviceWidthAndRequestsCarryTheDesktopAgent() {
         for (kind in listOf("meta", "no-meta")) {
             ActivityScenario.launch(MainActivity::class.java).use {
@@ -220,10 +256,15 @@ class CursorPageTest {
             }
         }
         ActivityScenario.launch(MainActivity::class.java).use {
-            robot.typeAddress(robot.pageUrl("cursor-echo-ua"))
+            robot.typeAddress(robot.pageUrl("cursor-echo-ua").replace("10.0.2.2", "127.0.0.1"))
             compose.waitUntil(PAGE_TIMEOUT_MS) { robot.evaluate("!!document.getElementById('ua')") == "true" }
             assertEquals("true", robot.evaluate("document.getElementById('ua').textContent === navigator.userAgent"))
             assertEquals("true", robot.evaluate("navigator.userAgent.includes('X11; Linux x86_64')"))
+            assertEquals("true", robot.evaluate("isSecureContext"))
+            val mobile = robot.evaluate("document.getElementById('ch-mobile').textContent")
+            val platform = robot.evaluate("document.getElementById('ch-platform').textContent")
+            val jsHints = robot.evaluate("document.getElementById('js-ch').textContent")
+            report("T-33 UA-CH mobile=$mobile platform=$platform js=$jsHints")
         }
     }
 
