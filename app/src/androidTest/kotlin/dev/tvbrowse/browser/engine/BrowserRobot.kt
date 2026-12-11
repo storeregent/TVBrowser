@@ -175,7 +175,9 @@ internal class BrowserRobot(private val compose: ComposeTestRule) {
     private fun moveCursorAxis(target: Float, horizontal: Boolean) {
         repeat(MAX_CURSOR_STEPS) {
             val bounds = compose.onNodeWithTag(BrowserTestTags.CURSOR).fetchSemanticsNode().boundsInRoot
-            val current = if (horizontal) bounds.left + bounds.width * 5.5f / 24f else {
+            val current = if (horizontal) {
+                bounds.left + bounds.width * 5.5f / 24f
+            } else {
                 bounds.top + bounds.height * 3.8f / 24f
             }
             val delta = target - current
