@@ -48,7 +48,7 @@ class ShellObservationTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             openObservationPage()
             val before = robot.liveWebViewId()
-            robot.focusPageElementWithDpad("to-next")
+            robot.moveCursorToElementWithDpad("to-next")
             robot.pressKey("DPAD_CENTER")
             val opened = runCatching {
                 compose.waitUntil(OBSERVATION_TIMEOUT_MS) {

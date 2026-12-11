@@ -10,7 +10,7 @@ import unittest
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError
-from urllib.request import HTTPRedirectHandler, build_opener, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 
 ROOT = Path(__file__).resolve().parents[3]
 SPEC = importlib.util.spec_from_file_location("test_page_server", ROOT / "config/ci/test_page_server.py")
@@ -61,6 +61,13 @@ class I1ServerTest(unittest.TestCase):
             opener.open(self.base + "/w13-google-redirect", timeout=3)
         self.assertEqual(302, error.exception.code)
         self.assertEqual("https://accounts.google.com/", error.exception.headers["Location"])
+
+    def test_user_agent_echo_reflects_request_header_without_html_injection(self):
+        request = Request(self.base + "/cursor-echo-ua", headers={"User-Agent": "Chrome/143.0.0.0 <unsafe>"})
+        with urlopen(request, timeout=3) as response:
+            body = response.read().decode()
+        self.assertIn("Chrome/143.0.0.0 &lt;unsafe&gt;", body)
+        self.assertNotIn("<unsafe>", body)
 
     def test_pending_request_is_observable_and_released_explicitly(self):
         urlopen(self.base + "/i1-reset", timeout=3).close()

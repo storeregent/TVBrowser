@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import errno
 import functools
+import html
 import socket
 import sys
 import threading
@@ -45,6 +46,9 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
                 self.send_header("Content-Length", str(video.stat().st_size))
                 self.end_headers()
                 self.copyfile(source, self.wfile)
+        elif path == "/cursor-echo-ua":
+            agent = html.escape(self.headers.get("User-Agent", "")[:1024])
+            self.respond(f"<!doctype html><title>Request UA</title><pre id='ua'>{agent}</pre>".encode())
         elif path == "/w13-google-redirect":
             self.send_response(302)
             self.send_header("Location", "https://accounts.google.com/")

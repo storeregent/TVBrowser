@@ -60,7 +60,7 @@ class PageNavigationTest {
             robot.waitForPageText(PAGE_A_TEXT)
             // The user's way (Lead review R-5 of #62, L6): D-pad to the link, then OK. A script click() has no user
             // activation, so Chromium's history intervention would make page A skippable (see #62).
-            robot.focusPageElementWithDpad("to-b")
+            robot.moveCursorToElementWithDpad("to-b")
             robot.pressKey("DPAD_CENTER")
             robot.waitForPageText(PAGE_B_TEXT)
             assertEquals("canGoBack on page B after a remote click", true, robot.canGoBack())

@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Cursor scroll test</title>
+<style>
+body { font: 20px sans-serif; min-height: 2600px; }
+#inner { display: none; position: fixed; left: 40%; bottom: 0; width: 20%; height: 40%; overflow: auto;
+  background: #ddd; }
+#inner-content { height: 1800px; }
+</style></head><body>
+<h1>Cursor scroll test</h1>
+<div id="inner"><div id="inner-content">Inner scrolling content</div></div>
+<script>
+if (location.search.includes('inner=1')) document.getElementById('inner').style.display = 'block';
+</script></body></html>

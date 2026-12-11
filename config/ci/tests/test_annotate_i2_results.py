@@ -96,5 +96,17 @@ class I2AnnotationsTest(unittest.TestCase):
             ))
             self.assertIn("exceed annotation capacity", "\n".join(annotations("36", Path(directory))))
 
+    def test_cursor_measurements_are_visible_to_the_lead(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "instrumentation.txt"
+            path.write_text(
+                "INSTRUMENTATION_STATUS: i2_result=viewport baseline meta: x\n"
+                "INSTRUMENTATION_STATUS: cursor_result=T-33 meta innerWidth=960\n"
+                "INSTRUMENTATION_STATUS: cursor_result=T-35 Janky frames: 2 (1.0%)\n"
+            )
+            text = "\n".join(annotations("36", Path(directory)))
+            self.assertIn("T-33 meta innerWidth=960", text)
+            self.assertIn("T-35 Janky frames: 2 (1.0%25)", text)
+
     def test_api_26_is_not_mislabeled_missing(self):
         self.assertIn("API 36", "\n".join(annotations("26", Path("."))))

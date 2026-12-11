@@ -1,5 +1,6 @@
 package dev.tvbrowse.browser.engine
 
+import android.graphics.Rect
 import android.os.ParcelFileDescriptor
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -17,17 +18,18 @@ import dev.tvbrowse.browser.debug.DebugHooks
 import dev.tvbrowse.browser.engine.webview.debug.NavigationTraceEvent
 import dev.tvbrowse.browser.engine.webview.debug.TestHistorySnapshot
 import dev.tvbrowse.browser.feature.browser.BrowserTestTags
+import org.json.JSONObject
 import org.junit.Assume.assumeTrue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.math.abs
 
 /** Page loads on the emulator can be slow (W0 L8); every wait is for a condition, never a fixed time (M-6). */
 internal const val PAGE_TIMEOUT_MS = 30_000L
 private const val SCRIPT_TIMEOUT_S = 10L
-private const val KEY_SETTLE_TIMEOUT_MS = 3_000L
-private const val MAX_DPAD_PRESSES = 3
-private const val ACTIVE_ELEMENT_ID = "document.activeElement ? document.activeElement.id : ''"
+private const val MAX_CURSOR_STEPS = 200
+private const val CURSOR_STEP_TOLERANCE_PX = 6.5f
 
 /**
  * What a user does with the remote, for the instrumented engine tests (T-1…T-7). The test pages come from the
@@ -147,22 +149,45 @@ internal class BrowserRobot(private val compose: ComposeTestRule) {
         await("page text '$text'") { evaluate(BODY_TEXT)?.contains(text) == true }
     }
 
-    /**
-     * Moves the page's focus to the element with [id] with DPAD_DOWN presses, as a user does with the remote.
-     * Android WebView turns spatial navigation on when the device has no touchscreen (`AwSettings`), so the
-     * arrow keys move between links. Each press waits for the focus to arrive, never for a fixed time.
-     */
-    fun focusPageElementWithDpad(id: String) {
-        val expected = "\"$id\""
-        repeat(MAX_DPAD_PRESSES) {
-            if (evaluate(ACTIVE_ELEMENT_ID) == expected) return
-            pressKey("DPAD_DOWN")
-            runCatching { compose.waitUntil(KEY_SETTLE_TIMEOUT_MS) { evaluate(ACTIVE_ELEMENT_ID) == expected } }
+    /** Move the cursor using remote short presses, then leave OK to the test; never script-click the page. */
+    fun moveCursorToElementWithDpad(id: String) {
+        if (!exists(BrowserTestTags.CURSOR)) {
+            pressKey("DPAD_RIGHT") // Wake only: the first key never moves the hidden cursor.
+            await("visible cursor") { exists(BrowserTestTags.CURSOR) }
         }
-        check(evaluate(ACTIVE_ELEMENT_ID) == expected) {
-            "$MAX_DPAD_PRESSES DPAD_DOWN presses did not focus #$id; focused: ${evaluate(ACTIVE_ELEMENT_ID)}, " +
-                "page has focus: ${evaluate("document.hasFocus()")}; Compose focus: ${focusedDescription()}"
+        val target = cursorTarget(id)
+        moveCursorAxis(target.first, horizontal = true)
+        moveCursorAxis(target.second, horizontal = false)
+    }
+
+    private fun cursorTarget(id: String): Pair<Float, Float> {
+        val script = "JSON.stringify((()=>{const r=document.getElementById('$id').getBoundingClientRect();" +
+            "return {x:r.left+r.width/2,y:r.top+r.height/2,w:innerWidth,h:innerHeight}})())"
+        val raw = checkNotNull(evaluate(script)) { "Target #$id has no page" }
+        val target = JSONObject(JSONObject("{\"v\":$raw}").getString("v"))
+        val bounds = AtomicReference<Rect?>()
+        instrumentation.runOnMainSync { bounds.set(hooks.webViewTestHooks().livePageBounds()) }
+        val page = checkNotNull(bounds.get()) { "Target #$id has no laid-out WebView" }
+        return (target.getDouble("x") * page.width() / target.getDouble("w")).toFloat() to
+            (target.getDouble("y") * page.height() / target.getDouble("h")).toFloat()
+    }
+
+    private fun moveCursorAxis(target: Float, horizontal: Boolean) {
+        repeat(MAX_CURSOR_STEPS) {
+            val bounds = compose.onNodeWithTag(BrowserTestTags.CURSOR).fetchSemanticsNode().boundsInRoot
+            val current = if (horizontal) bounds.left + bounds.width * 5.5f / 24f else {
+                bounds.top + bounds.height * 3.8f / 24f
+            }
+            val delta = target - current
+            if (abs(delta) <= CURSOR_STEP_TOLERANCE_PX) return
+            val direction = if (horizontal) {
+                if (delta > 0) "DPAD_RIGHT" else "DPAD_LEFT"
+            } else {
+                if (delta > 0) "DPAD_DOWN" else "DPAD_UP"
+            }
+            pressKey(direction)
         }
+        error("Cursor could not reach the requested page target after $MAX_CURSOR_STEPS short presses")
     }
 
     /** The live WebView's `canGoBack()`: what the app's Back decides on (null without a live WebView). */

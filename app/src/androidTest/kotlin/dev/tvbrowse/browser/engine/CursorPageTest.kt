@@ -1,11 +1,20 @@
 package dev.tvbrowse.browser.engine
 
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.KeyCharacterMap
+import android.view.KeyEvent
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import dev.tvbrowse.browser.MainActivity
 import dev.tvbrowse.browser.engine.BrowserRobot.Companion.PAGE_A_TEXT
 import dev.tvbrowse.browser.feature.browser.BrowserTestTags
@@ -15,6 +24,8 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
 /** Exercises the real browser UI with the same native remote events used by the regression suite. */
@@ -32,7 +43,7 @@ class CursorPageTest {
 
     @Test
     fun t26PageOpensWithCenteredCursorAndHeldRightMovesInsideScreen() {
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             robot.typeAddress(robot.pageUrl("a.html"))
             robot.waitForPageText(PAGE_A_TEXT)
             compose.waitUntil(PAGE_TIMEOUT_MS) { robot.exists(BrowserTestTags.CURSOR) }
@@ -46,7 +57,14 @@ class CursorPageTest {
                 x > cursor.center.x
             }
             val moved = compose.onNodeWithTag(BrowserTestTags.CURSOR).fetchSemanticsNode().boundsInRoot
-            assertTrue("cursor remains within screen", moved.right <= root.right && moved.left >= root.left)
+            var density = 0f
+            scenario.onActivity { density = it.resources.displayMetrics.density }
+            val safeX = maxOf(root.width * 0.05f, 48f * density)
+            val safeY = maxOf(root.height * 0.05f, 48f * density)
+            val hotX = moved.left + moved.width * 5.5f / 24f
+            val hotY = moved.top + moved.height * 3.8f / 24f
+            assertTrue("hot spot remains inside horizontal safe area", hotX in root.left + safeX..root.right - safeX)
+            assertTrue("hot spot remains inside vertical safe area", hotY in root.top + safeY..root.bottom - safeY)
         }
     }
 
@@ -119,7 +137,125 @@ class CursorPageTest {
         }
     }
 
+    @Test
+    fun t31HeldDownScrollsThePageAndAHitTestedInnerBox() {
+        for (inner in listOf(false, true)) {
+            ActivityScenario.launch(MainActivity::class.java).use {
+                val suffix = if (inner) "?inner=1" else ""
+                robot.typeAddress(robot.pageUrl("cursor-scroll.html$suffix"))
+                robot.waitForPageText("Cursor scroll test")
+                compose.waitUntil(PAGE_TIMEOUT_MS) { robot.exists(BrowserTestTags.CURSOR) }
+                withHeldKey(KeyEvent.KEYCODE_DPAD_DOWN) {
+                    compose.waitUntil(SCROLL_TIMEOUT_MS) {
+                        val condition = if (inner) {
+                            "document.getElementById('inner').scrollTop > 0"
+                        } else {
+                            "window.scrollY + innerHeight >= document.documentElement.scrollHeight - 2"
+                        }
+                        robot.evaluate(condition) == "true"
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun t32HoldingUpAtTopShowsHudAndFocusesBack() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            robot.typeAddress(robot.pageUrl("a.html"))
+            robot.waitForPageText(PAGE_A_TEXT)
+            compose.waitUntil(PAGE_TIMEOUT_MS) { robot.exists(BrowserTestTags.CURSOR) }
+            withHeldKey(KeyEvent.KEYCODE_DPAD_UP) { robot.waitUntilFocused(BrowserTestTags.HUD_BACK) }
+            compose.onNodeWithTag(BrowserTestTags.HUD_BACK).assertIsFocused()
+        }
+    }
+
+    @Test
+    fun t33MetaAndNoMetaUseDeviceWidthAndRequestsCarryTheDesktopAgent() {
+        for (kind in listOf("meta", "no-meta")) {
+            ActivityScenario.launch(MainActivity::class.java).use {
+                robot.typeAddress(robot.pageUrl("i2-viewport-$kind.html"))
+                robot.waitForPageText("I-2 viewport investigation")
+                compose.waitUntil(PAGE_TIMEOUT_MS) {
+                    robot.evaluate("document.getElementById('measurements').textContent.length > 0") == "true"
+                }
+                val measurement = robot.evaluate("document.getElementById('measurements').textContent")
+                assertEquals("true", robot.evaluate("innerWidth === screen.width"))
+                report("T-33 $kind $measurement")
+            }
+        }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            robot.typeAddress(robot.pageUrl("cursor-echo-ua"))
+            compose.waitUntil(PAGE_TIMEOUT_MS) { robot.evaluate("!!document.getElementById('ua')") == "true" }
+            assertEquals("true", robot.evaluate("document.getElementById('ua').textContent === navigator.userAgent"))
+            assertEquals("true", robot.evaluate("navigator.userAgent.includes('X11; Linux x86_64')"))
+        }
+    }
+
+    @Test
+    fun t34GoogleRedirectStillShowsTheSignInBlockedMessage() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            robot.typeAddress(robot.pageUrl("w13-google-redirect"))
+            compose.waitUntil(PAGE_TIMEOUT_MS) { robot.exists(BrowserTestTags.SIGN_IN_DIALOG) }
+            robot.waitUntilFocused(BrowserTestTags.SIGN_IN_OK)
+        }
+    }
+
+    @Test
+    fun t35ReportFramePacingDuringThreeSecondsOfHeldMovement() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            robot.typeAddress(robot.pageUrl("cursor-scroll.html"))
+            robot.waitForPageText("Cursor scroll test")
+            compose.waitUntil(PAGE_TIMEOUT_MS) { robot.exists(BrowserTestTags.CURSOR) }
+            val packageName = InstrumentationRegistry.getInstrumentation().targetContext.packageName
+            robot.shell("dumpsys gfxinfo $packageName reset")
+            withHeldKey(KeyEvent.KEYCODE_DPAD_RIGHT) {
+                val interval = CountDownLatch(1)
+                Handler(Looper.getMainLooper()).postDelayed({ interval.countDown() }, FRAME_MEASUREMENT_MS)
+                check(interval.await(FRAME_WAIT_SECONDS, TimeUnit.SECONDS)) { "Frame measurement timer did not run" }
+            }
+            val output = robot.shell("dumpsys gfxinfo $packageName")
+            val janky = JANKY_FRAMES.find(output)?.value
+            checkNotNull(janky) { "gfxinfo did not report janky frames" }
+            report("T-35 $janky")
+        }
+    }
+
+    private fun withHeldKey(code: Int, action: () -> Unit) {
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        val downTime = SystemClock.uptimeMillis()
+        fun event(kind: Int) = KeyEvent(
+            downTime,
+            SystemClock.uptimeMillis(),
+            kind,
+            code,
+            0,
+            0,
+            KeyCharacterMap.VIRTUAL_KEYBOARD,
+            0,
+            0,
+            InputDevice.SOURCE_DPAD,
+        )
+        check(automation.injectInputEvent(event(KeyEvent.ACTION_DOWN), true)) { "D-pad down injection failed" }
+        try {
+            action()
+        } finally {
+            check(automation.injectInputEvent(event(KeyEvent.ACTION_UP), true)) { "D-pad up injection failed" }
+        }
+    }
+
+    private fun report(value: String) {
+        InstrumentationRegistry.getInstrumentation().sendStatus(
+            0,
+            Bundle().apply { putString("cursor_result", value) },
+        )
+    }
+
     private companion object {
         const val CENTER_TOLERANCE_PX = 128f
+        const val SCROLL_TIMEOUT_MS = 20_000L
+        const val FRAME_MEASUREMENT_MS = 3_000L
+        const val FRAME_WAIT_SECONDS = 10L
+        val JANKY_FRAMES = Regex("""Janky frames: [0-9]+ \([0-9.]+%\)""")
     }
 }

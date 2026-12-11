@@ -104,7 +104,7 @@ class SettingsIntegrationTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             robot.typeAddress(robot.pageUrl("settings-video.html"))
             robot.waitForPageText("Settings video test")
-            robot.focusPageElementWithDpad("play")
+            robot.moveCursorToElementWithDpad("play")
             robot.pressKey("DPAD_CENTER")
             compose.waitUntil(PAGE_TIMEOUT_MS) { videoTime() > 0.5 }
             val viewId = robot.liveWebViewId()
