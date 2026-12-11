@@ -1,13 +1,29 @@
 package dev.tvbrowse.browser.core.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
+
+/** Live WebView bounds in physical screen pixels. */
+data class PageScreenBounds(val left: Int, val top: Int, val right: Int, val bottom: Int)
+
+/** Layout and focus are observed independently of page loads and Compose recompositions. */
+data class PageSurfaceState(val bounds: PageScreenBounds? = null, val focused: Boolean = false)
 
 /**
  * How a feature shows the engine's content without knowing the engine (TECH_SPEC §3.3 rule 2).
  * `:engine:webview` provides the implementation in W1.2.
  */
 interface EngineSurface {
+    /** Updates when the live WebView is laid out, moved, attached, detached, or changes focus. */
+    val pageState: State<PageSurfaceState>
+
+    /** Candidate C: send synthetic mouse hover directly to the live WebView. Coordinates are local pixels. */
+    fun cursorHover(x: Float, y: Float)
+
+    /** Candidate C: send exactly one synthetic touchscreen tap directly to the live WebView. */
+    fun cursorTap(x: Float, y: Float)
+
     /** True only while the live page, rather than browser chrome, owns focus. */
     fun hasPageFocus(): Boolean
 

@@ -8,9 +8,20 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionOnScreen
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
@@ -27,12 +38,18 @@ import dev.tvbrowse.browser.core.ui.theme.TvType
 internal fun PageContent(
     state: UiState,
     engineSurface: EngineSurface,
+    inputController: InputController,
     onIntent: (BrowserIntent) -> Unit,
     onSubmit: (String) -> Unit,
     onSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier = modifier.fillMaxSize().background(TvColors.BgBase)) {
+    var overlayOrigin by remember { mutableStateOf(Offset.Unspecified) }
+    ConfigureCursorPage(state, engineSurface, inputController, overlayOrigin)
+    Box(
+        modifier = modifier.fillMaxSize().background(TvColors.BgBase)
+            .onGloballyPositioned { overlayOrigin = it.positionOnScreen() },
+    ) {
         engineSurface.Content(modifier = Modifier.fillMaxSize())
         if (state.loading) {
             Box(
@@ -42,6 +59,9 @@ internal fun PageContent(
                 val host = state.pageUrl?.toUri()?.host ?: state.pageUrl.orEmpty()
                 Text(stringResource(R.string.loading_host, host), color = TvColors.TextPrimary, style = TvType.Caption)
             }
+        }
+        if (inputController.cursorVisible) {
+            CursorOverlay(position = inputController::cursorOverlayPosition)
         }
         TvSafeArea {
             Column(modifier = Modifier.align(Alignment.TopCenter)) {
@@ -57,6 +77,42 @@ internal fun PageContent(
         val modalVisible = state.signInDialog || state.externalTarget != null ||
             state.pageError != null || state.pendingSearch != null
         if (!state.hudFocused && !modalVisible) engineSurface.requestPageFocus()
+    }
+}
+
+@Composable
+private fun ConfigureCursorPage(
+    state: UiState,
+    engineSurface: EngineSurface,
+    inputController: InputController,
+    overlayOrigin: Offset,
+) {
+    val density = LocalDensity.current
+    val minimumInset = with(density) { TvLayout.SafeAreaMinimum.toPx() }
+    val surfaceState by engineSurface.pageState
+    val imeVisible = inputController.imeVisible
+    SideEffect {
+        val page = surfaceState.bounds
+        val geometry = if (page == null || !overlayOrigin.isSpecified) {
+            null
+        } else {
+            CursorPageGeometry(
+                CursorScreenRect(
+                    page.left.toDouble(), page.top.toDouble(), page.right.toDouble(), page.bottom.toDouble(),
+                ),
+                TvLayout.SAFE_AREA_FRACTION.toDouble(),
+                minimumInset.toDouble(),
+                CursorPoint(overlayOrigin.x.toDouble(), overlayOrigin.y.toDouble()),
+            )
+        }
+        val modalVisible = state.signInDialog || state.externalTarget != null ||
+            state.pageError != null || state.pendingSearch != null
+        val active = !state.loading && !state.hudFocused && !modalVisible &&
+            surfaceState.focused && !imeVisible
+        inputController.updateCursorPage(engineSurface, geometry, active)
+    }
+    DisposableEffect(inputController) {
+        onDispose { inputController.endCursorPage() }
     }
 }
 

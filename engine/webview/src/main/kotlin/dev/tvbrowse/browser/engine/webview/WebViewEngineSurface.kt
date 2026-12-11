@@ -2,9 +2,16 @@ package dev.tvbrowse.browser.engine.webview
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import dev.tvbrowse.browser.core.ui.EngineSurface
+import dev.tvbrowse.browser.core.ui.PageScreenBounds
+import dev.tvbrowse.browser.core.ui.PageSurfaceState
 import javax.inject.Inject
 
 /**
@@ -12,6 +19,25 @@ import javax.inject.Inject
  * container, so recompositions and configuration changes never recreate or reparent the WebView (P-4).
  */
 class WebViewEngineSurface @Inject constructor(private val owner: WebViewProcessOwner) : EngineSurface {
+    private val mutablePageState = mutableStateOf(PageSurfaceState())
+    override val pageState: State<PageSurfaceState> get() = mutablePageState
+
+    private fun pageScreenBounds(): PageScreenBounds? {
+        val view = owner.liveWebView ?: return null
+        if (view.width <= 0 || view.height <= 0 || !view.isAttachedToWindow) return null
+        val point = IntArray(2)
+        view.getLocationOnScreen(point)
+        return PageScreenBounds(point[0], point[1], point[0] + view.width, point[1] + view.height)
+    }
+
+    override fun cursorHover(x: Float, y: Float) {
+        owner.liveWebView?.let { WebViewCursorInput.hover(it, x, y) }
+    }
+
+    override fun cursorTap(x: Float, y: Float) {
+        owner.liveWebView?.let { WebViewCursorInput.tap(it, x, y) }
+    }
+
     override fun hasPageFocus(): Boolean = owner.liveWebView?.hasFocus() == true
 
     override fun setPageFocusable(focusable: Boolean) = owner.setPageFocusable(focusable)
@@ -20,10 +46,21 @@ class WebViewEngineSurface @Inject constructor(private val owner: WebViewProcess
 
     @Composable
     override fun Content(modifier: Modifier) {
-        AndroidView(factory = { owner.surfaceContainer() }, modifier = modifier)
+        var container by remember { mutableStateOf<android.view.View?>(null) }
+        AndroidView(factory = { owner.surfaceContainer().also { container = it } }, modifier = modifier)
         DisposableEffect(owner) {
             owner.onSurfaceShown()
             onDispose { owner.onSurfaceHidden() }
+        }
+        DisposableEffect(container) {
+            val observer = container?.let { view ->
+                SurfaceObserver(view) { mutablePageState.value = PageSurfaceState(pageScreenBounds(), hasPageFocus()) }
+            }
+            observer?.start()
+            onDispose {
+                observer?.stop()
+                mutablePageState.value = PageSurfaceState()
+            }
         }
     }
 }
