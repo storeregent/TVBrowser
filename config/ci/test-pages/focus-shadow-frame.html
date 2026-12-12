@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Focus shadow and frame test</title>
+<style>body { font: 24px sans-serif; margin: 40px; } iframe { width: 320px; height: 160px; }</style>
+</head><body>
+<h1>Focus shadow and frame test</h1>
+<div id="shadow-host"></div>
+<iframe id="focus-frame" title="Cross-origin focus test"></iframe>
+<script>
+const shadow = document.getElementById('shadow-host').attachShadow({mode: 'open'});
+const button = document.createElement('button');
+button.id = 'shadow-button';
+button.textContent = 'Shadow button';
+shadow.appendChild(button);
+document.getElementById('focus-frame').src = `http://127.0.0.1:${location.port}/i2-frame.html`;
+</script></body></html>

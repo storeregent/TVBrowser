@@ -5,6 +5,11 @@ import java.util.Locale
 
 /** The sole main-source owner of fixed, reviewed page queries (L-18). Main thread only. */
 internal class PageScript(private val view: WebView) {
+    /** Observe only geometry; page text and URLs never cross this boundary. */
+    fun focusedElementBounds(result: (FocusBoundsResult) -> Unit) {
+        view.evaluateJavascript("($FOCUSED_ELEMENT_BOUNDS)()") { raw -> result(parseFocusBounds(raw)) }
+    }
+
     fun canScrollUpAt(xCss: Float, yCss: Float, result: (ScrollUpResult?) -> Unit) {
         val script = scrollUpScript(xCss, yCss)
         if (script == null) {
@@ -62,4 +67,33 @@ try {
   }
   return false;
 }catch(_){return 'unknown';}
+}"""
+
+// Translate through accessible child frames and open shadow roots. Inaccessible frames use their own rectangle.
+// Clip at every frame and at the outer viewport; only a null result means no visible focused element.
+private const val FOCUSED_ELEMENT_BOUNDS = """function(){
+try {
+  let d=document,e=d.activeElement,ox=0,oy=0;
+  let clip=[0,0,window.innerWidth,window.innerHeight];
+  for(let depth=0;depth<16;depth++) {
+    if(!e || e===d.body || e===d.documentElement)return null;
+    let w=e.ownerDocument.defaultView,s=w.getComputedStyle(e),r=e.getBoundingClientRect();
+    if(s.display==='none' || s.visibility!=='visible' || Number(s.opacity)===0 ||
+       !e.getClientRects().length || r.width<=0 || r.height<=0)return null;
+    let rect=[r.left+ox,r.top+oy,r.right+ox,r.bottom+oy];
+    rect=[Math.max(rect[0],clip[0]),Math.max(rect[1],clip[1]),
+          Math.min(rect[2],clip[2]),Math.min(rect[3],clip[3])];
+    if(rect[2]<=rect[0] || rect[3]<=rect[1])return null;
+    if(e.shadowRoot && e.shadowRoot.activeElement){e=e.shadowRoot.activeElement;continue;}
+    if(e.tagName==='IFRAME') {
+      let child;try{child=e.contentDocument;}catch(_){return rect;}
+      if(!child || !child.documentElement)return rect;
+      clip=rect;ox+=r.left+e.clientLeft;oy+=r.top+e.clientTop;d=child;e=d.activeElement;
+      if(!e || e===d.body || e===d.documentElement)return rect;
+      continue;
+    }
+    return rect;
+  }
+  return 'invalid';
+}catch(_){return 'invalid';}
 }"""
