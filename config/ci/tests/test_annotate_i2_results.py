@@ -8,6 +8,7 @@ from config.ci.annotate_i2_results import (
     UA_CH_PREFIX,
     annotations,
     auxiliary_annotations,
+    ua_ch_annotations,
 )
 
 
@@ -125,6 +126,25 @@ class I2AnnotationsTest(unittest.TestCase):
             text = "\n".join(auxiliary_annotations("36", Path(directory), UA_CH_PREFIX, "UA-CH"))
             self.assertIn("::notice title=UA-CH::mobile=?0 platform=Linux", text)
             self.assertNotIn("UA-CH - NOT TESTED", text)
+
+    def test_high_entropy_is_reported_separately_and_last_row_wins(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory)
+            (out / "instrumentation.txt").write_text(
+                "INSTRUMENTATION_STATUS: ua_ch_result=old low\n"
+                "INSTRUMENTATION_STATUS: ua_ch_high_result=old high\n"
+                "INSTRUMENTATION_STATUS: ua_ch_result=mobile=?0\n"
+                'INSTRUMENTATION_STATUS: ua_ch_high_result=getHighEntropyValues={"model":"",'
+                '"platformVersion":"","architecture":"x86","bitness":"64"}\n'
+            )
+            text = "\n".join(ua_ch_annotations("36", out))
+            self.assertIn("::notice title=UA-CH::mobile=?0", text)
+            self.assertIn('::notice title=UA-CH high entropy::getHighEntropyValues=', text)
+            for value in ('"model":""', '"platformVersion":""', '"architecture":"x86"', '"bitness":"64"'):
+                self.assertIn(value, text)
+            self.assertNotIn("old high", text)
+            self.assertNotIn("old low", text)
+            self.assertIn("API 36", "\n".join(ua_ch_annotations("26", out)))
 
     def test_each_workflow_step_emits_at_most_ten_notices(self):
         with tempfile.TemporaryDirectory() as directory:

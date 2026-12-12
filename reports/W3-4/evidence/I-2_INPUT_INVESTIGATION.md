@@ -107,3 +107,20 @@ R-1 may have the same stale surface-state cause: a live fullscreen flag can diff
 Run 4's secure-origin hints were `Sec-CH-UA-Mobile: ?1`, `Sec-CH-UA-Platform: "Android"`, and JS `mobile: true, platform: "Android"`. The approved correction uses feature-gated `WebSettingsCompat.setUserAgentMetadata` in the factory, preserving existing metadata except `mobile=false` and `platform=Linux`. The instrumented test reads back the metadata and validates the headers/JS when supported; unsupported is explicitly reported as an open limitation. Corrected device values are **NOT TESTED**.
 
 The cold-start script now retries each invalid launch once for either variant, retains both attempts, reports retries and still requires five valid samples per side. For a first-launch head retry it clears data again. The retry and non-relaxation cases have CI-script tests; emulator measurement remains **NOT TESTED**.
+
+## Run 5 follow-up (run 6 candidate)
+
+[Run 5](https://github.com/storeregent/TVBrowser/actions/runs/48954422243) at `7b5227a` passed API 26,
+P5, fullscreen idle/routing, the focus-return probe, T-17, T-34, long OK, and both cold-start comparisons
+(0.776 and 0.717). API 36 had one remaining failure: T-32's body-active assertion after HUD exit. The cursor
+and exit waits passed. The Lead traced a plausible cause to Chromium's focus-first-node behavior on native focus
+return in non-touch mode. The factory now disables `setNeedInitialFocus`; the public Android API exposes no getter,
+so the JVM test verifies the factory's setter seam and the device tests verify DOM behavior instead. This proposed
+resolution remains **UNVERIFIED** until run 6.
+
+DOWN and BACK now have separate T-32 tests, with body-focus checks after loading and after HUD exit. A second
+fixture verifies its first body element is a link and exercises both exits. Run 5's low-entropy hints matched
+`?0`/`Linux`; high-entropy hints were **NOT TESTED**. The feature-gated metadata now sets empty model and platform
+version, `x86` architecture and 64 bitness; the secure-origin test reads the override back, awaits the JS
+high-entropy request and emits a separate annotation. Unsupported metadata or JavaScript APIs are explicitly
+reported, not counted as observed privacy behavior. Run 6 and physical Haier acceptance remain **NOT TESTED**.

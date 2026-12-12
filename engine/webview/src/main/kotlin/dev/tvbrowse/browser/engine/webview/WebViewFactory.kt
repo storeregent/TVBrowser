@@ -81,6 +81,7 @@ class WebViewFactory @Inject constructor(
         WebView.setWebContentsDebuggingEnabled(defaults.webContentsDebuggingEnabled)
         view.settings.apply {
             userAgentString = desktopUserAgent(userAgentString)
+            configureCursorInitialFocus(::setNeedInitialFocus)
             javaScriptEnabled = defaults.javaScriptEnabled
             allowFileAccess = defaults.allowFileAccess
             allowContentAccess = defaults.allowContentAccess
@@ -105,6 +106,10 @@ class WebViewFactory @Inject constructor(
             val metadata = UserAgentMetadata.Builder(WebSettingsCompat.getUserAgentMetadata(settings))
                 .setMobile(false)
                 .setPlatform("Linux")
+                .setPlatformVersion("")
+                .setModel("")
+                .setArchitecture("x86")
+                .setBitness(DESKTOP_BITNESS)
                 .build()
             WebSettingsCompat.setUserAgentMetadata(settings, metadata)
         } else {
@@ -121,5 +126,11 @@ class WebViewFactory @Inject constructor(
 
     private companion object {
         const val TAG = "WebViewFactory"
+        const val DESKTOP_BITNESS = 64
     }
+}
+
+/** WebSettings exposes a setter but no public getter; this seam is tested and applied only by the factory. */
+internal fun configureCursorInitialFocus(setNeedInitialFocus: (Boolean) -> Unit) {
+    setNeedInitialFocus(false)
 }

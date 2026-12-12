@@ -52,6 +52,16 @@ data class DesktopSettingsReadback(
     val textZoom: Int,
 )
 
+/** Feature-gated UA metadata from the actual factory-created WebView. */
+data class UserAgentMetadataReadback(
+    val mobile: Boolean,
+    val platform: String?,
+    val model: String?,
+    val platformVersion: String?,
+    val architecture: String?,
+    val bitness: Int,
+)
+
 /** Snapshot for I-1 observations. This is diagnostic only and never drives production navigation. */
 data class TestHistorySnapshot(
     val url: String?,
@@ -166,13 +176,20 @@ class WebViewTestHooks @Inject constructor(
     }
 
     /** Null means this WebView does not support the metadata override. */
-    fun userAgentMetadata(): Pair<Boolean, String?>? =
+    fun userAgentMetadata(): UserAgentMetadataReadback? =
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_METADATA)) {
             null
         } else {
             owner.liveWebView?.settings?.let { settings ->
                 val metadata = WebSettingsCompat.getUserAgentMetadata(settings)
-                metadata.isMobile to metadata.platform
+                UserAgentMetadataReadback(
+                    metadata.isMobile,
+                    metadata.platform,
+                    metadata.model,
+                    metadata.platformVersion,
+                    metadata.architecture,
+                    metadata.bitness,
+                )
             }
         }
 

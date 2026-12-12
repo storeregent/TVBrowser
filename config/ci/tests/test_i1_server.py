@@ -79,6 +79,13 @@ class I1ServerTest(unittest.TestCase):
         self.assertIn("Android &lt;unsafe&gt;", body)
         self.assertNotIn("<unsafe>", body)
 
+    def test_ua_echo_requests_high_entropy_values_and_reports_unsupported(self):
+        with urlopen(self.base + "/cursor-echo-ua", timeout=3) as response:
+            body = response.read().decode()
+        self.assertIn("getHighEntropyValues(['model','platformVersion','architecture','bitness'])", body)
+        self.assertIn("NOT TESTED: unsupported", body)
+        self.assertIn("NOT TESTED: request failed", body)
+
     def test_pending_request_is_observable_and_released_explicitly(self):
         urlopen(self.base + "/i1-reset", timeout=3).close()
         result = []

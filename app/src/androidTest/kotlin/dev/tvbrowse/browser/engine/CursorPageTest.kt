@@ -21,6 +21,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import dev.tvbrowse.browser.MainActivity
 import dev.tvbrowse.browser.debug.DebugHooks
 import dev.tvbrowse.browser.engine.BrowserRobot.Companion.PAGE_A_TEXT
+import dev.tvbrowse.browser.engine.webview.debug.UserAgentMetadataReadback
 import dev.tvbrowse.browser.feature.browser.BrowserTestTags
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -278,34 +279,62 @@ class CursorPageTest {
     }
 
     @Test
-    fun t32FreshUpAtTopShowsHudAndDownOrBackRestoresCursorWithoutDomFocus() {
-        for (exitKey in listOf("DPAD_DOWN", "BACK")) {
-            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-                robot.typeAddress(robot.pageUrl("a.html"))
-                robot.waitForPageText(PAGE_A_TEXT)
-                waitForCursorCondition("$exitKey initial cursor", PAGE_TIMEOUT_MS) {
-                    robot.exists(BrowserTestTags.CURSOR)
-                }
-                pushToTopWall(scenario)
-                val before = compose.onNodeWithTag(BrowserTestTags.CURSOR).fetchSemanticsNode().boundsInRoot
-                robot.pressKey("DPAD_UP")
-                try {
-                    robot.waitUntilFocused(BrowserTestTags.HUD_BACK)
-                } catch (error: AssertionError) {
-                    throw AssertionError("$exitKey fresh UP HUD focus: ${robot.cursorDiagnostics()}", error)
-                }
-                compose.onNodeWithTag(BrowserTestTags.HUD_BACK).assertIsFocused()
-                robot.pressKey(exitKey)
-                waitForCursorCondition("$exitKey cursor after HUD exit", PAGE_TIMEOUT_MS) {
-                    robot.exists(BrowserTestTags.CURSOR)
-                }
-                assertTrue("HUD is hidden", !robot.exists(BrowserTestTags.HUD))
-                val after = compose.onNodeWithTag(BrowserTestTags.CURSOR).fetchSemanticsNode().boundsInRoot
-                assertEquals(before.center.x, after.center.x, 0.5f)
-                assertEquals(before.center.y, after.center.y, 0.5f)
-                assertEquals("true", robot.evaluate("document.activeElement === document.body"))
+    fun t32DownExitRestoresCursorWithoutDomFocus() = verifyHudExit("DPAD_DOWN", "a.html", PAGE_A_TEXT)
+
+    @Test
+    fun t32BackExitRestoresCursorWithoutDomFocus() = verifyHudExit("BACK", "a.html", PAGE_A_TEXT)
+
+    @Test
+    fun firstLinkPageDownExitDoesNotFocusTheLink() =
+        verifyHudExit("DPAD_DOWN", "cursor-first-link.html", "First link focus test")
+
+    @Test
+    fun firstLinkPageBackExitDoesNotFocusTheLink() =
+        verifyHudExit("BACK", "cursor-first-link.html", "First link focus test")
+
+    private fun verifyHudExit(exitKey: String, page: String, text: String) {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            robot.typeAddress(robot.pageUrl(page))
+            robot.waitForPageText(text)
+            waitForCursorCondition("$exitKey initial cursor on $page", PAGE_TIMEOUT_MS) {
+                robot.exists(BrowserTestTags.CURSOR)
             }
+            if (page == "cursor-first-link.html") {
+                assertEquals(
+                    "first body element must be the link",
+                    "true",
+                    robot.evaluate(
+                        "document.body.firstElementChild?.id === 'first-link' && " +
+                            "document.body.firstElementChild.tagName === 'A'",
+                    ),
+                )
+            }
+            assertDomBodyFocused("$exitKey after loading $page")
+            pushToTopWall(scenario)
+            val before = compose.onNodeWithTag(BrowserTestTags.CURSOR).fetchSemanticsNode().boundsInRoot
+            robot.pressKey("DPAD_UP")
+            try {
+                robot.waitUntilFocused(BrowserTestTags.HUD_BACK)
+            } catch (error: AssertionError) {
+                throw AssertionError("$exitKey fresh UP HUD focus: ${robot.cursorDiagnostics()}", error)
+            }
+            compose.onNodeWithTag(BrowserTestTags.HUD_BACK).assertIsFocused()
+            robot.pressKey(exitKey)
+            waitForCursorCondition("$exitKey cursor after HUD exit on $page", PAGE_TIMEOUT_MS) {
+                robot.exists(BrowserTestTags.CURSOR)
+            }
+            assertTrue("HUD is hidden after $exitKey on $page", !robot.exists(BrowserTestTags.HUD))
+            val after = compose.onNodeWithTag(BrowserTestTags.CURSOR).fetchSemanticsNode().boundsInRoot
+            assertEquals(before.center.x, after.center.x, 0.5f)
+            assertEquals(before.center.y, after.center.y, 0.5f)
+            assertDomBodyFocused("$exitKey after closing HUD on $page")
         }
+    }
+
+    private fun assertDomBodyFocused(label: String) {
+        val active = robot.evaluate("document.activeElement === document.body")
+        val details = robot.evaluate("JSON.stringify({tag:document.activeElement?.tagName,id:document.activeElement?.id})")
+        assertEquals("$label activeElement=$details", "true", active)
     }
 
     @Test
@@ -474,18 +503,23 @@ class CursorPageTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             robot.typeAddress(robot.pageUrl("cursor-echo-ua").replace("10.0.2.2", "127.0.0.1"))
             compose.waitUntil(PAGE_TIMEOUT_MS) { robot.evaluate("!!document.getElementById('ua')") == "true" }
-            var metadata: Pair<Boolean, String?>? = null
+            var metadata: UserAgentMetadataReadback? = null
             InstrumentationRegistry.getInstrumentation().runOnMainSync {
                 metadata = robot.hooks.webViewTestHooks().userAgentMetadata()
             }
             val mobile = robot.evaluate("document.getElementById('ch-mobile').textContent")
             val platform = robot.evaluate("document.getElementById('ch-platform').textContent")
             val jsHints = robot.evaluate("document.getElementById('js-ch').textContent")
+            compose.waitUntil(PAGE_TIMEOUT_MS) {
+                robot.evaluate("document.getElementById('js-high-ch').textContent !== 'pending'") == "true"
+            }
+            val highHints = robot.evaluate("document.getElementById('js-high-ch').textContent")
             val support = metadata?.toString() ?: "UNSUPPORTED: metadata override is an open limitation"
             InstrumentationRegistry.getInstrumentation().sendStatus(
                 0,
                 Bundle().apply {
                     putString("ua_ch_result", "mobile=$mobile platform=$platform js=$jsHints metadata=$support")
+                    putString("ua_ch_high_result", "getHighEntropyValues=$highHints metadata=$support")
                 },
             )
             assertEquals("true", robot.evaluate("isSecureContext"))
@@ -493,13 +527,32 @@ class CursorPageTest {
             assertEquals("true", robot.evaluate("navigator.userAgent.includes('X11; Linux x86_64')"))
             val readback = metadata
             if (readback != null) {
-                assertEquals(false, readback.first)
-                assertEquals("Linux", readback.second)
+                assertEquals(false, readback.mobile)
+                assertEquals("Linux", readback.platform)
+                assertEquals("", readback.model)
+                assertEquals("", readback.platformVersion)
+                assertEquals("x86", readback.architecture)
+                assertEquals(DESKTOP_BITNESS, readback.bitness)
                 assertEquals("\"?0\"", mobile)
                 assertEquals("\"\\\"Linux\\\"\"", platform)
                 assertEquals("true", robot.evaluate("navigator.userAgentData.mobile === false"))
                 assertEquals("true", robot.evaluate("navigator.userAgentData.platform === 'Linux'"))
+                if (!highHints.contains("NOT TESTED: unsupported")) {
+                    assertHighEntropyHints(highHints)
+                }
             }
+        }
+    }
+
+    private fun assertHighEntropyHints(highHints: String) {
+        for ((field, expected) in listOf(
+            "model" to "",
+            "platformVersion" to "",
+            "architecture" to "x86",
+            "bitness" to "64",
+        )) {
+            val script = "JSON.parse(document.getElementById('js-high-ch').textContent).$field === '$expected'"
+            assertEquals("high-entropy $field: $highHints", "true", robot.evaluate(script))
         }
     }
 
@@ -567,6 +620,7 @@ class CursorPageTest {
     private companion object {
         const val SCROLL_TIMEOUT_MS = 20_000L
         const val CURSOR_EDGE_TIMEOUT_MS = 10_000L
+        const val DESKTOP_BITNESS = 64
         const val IDLE_TEST_TIMEOUT_MS = 7_000L
         const val IDLE_EARLIEST_MS = 2_500L
         const val FULLSCREEN_TIMEOUT_MS = 3_000L

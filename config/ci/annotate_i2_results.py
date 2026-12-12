@@ -9,6 +9,7 @@ MAX_LENGTH = 2800
 PREFIX = "INSTRUMENTATION_STATUS: i2_result="
 CURSOR_PREFIX = "INSTRUMENTATION_STATUS: cursor_result="
 UA_CH_PREFIX = "INSTRUMENTATION_STATUS: ua_ch_result="
+UA_CH_HIGH_PREFIX = "INSTRUMENTATION_STATUS: ua_ch_high_result="
 
 
 def annotations(api: str, out: Path) -> list[str]:
@@ -74,7 +75,7 @@ def auxiliary_annotations(api: str, out: Path, prefix: str, title: str) -> list[
     rows = [line[len(prefix):] for line in text.splitlines() if line.startswith(prefix)]
     if not rows:
         return [f"::warning title={title} - NOT TESTED::No observation was reported."]
-    if title == "UA-CH":
+    if title in ("UA-CH", "UA-CH high entropy"):
         rows = rows[-1:]
     lines = [f"::notice title={title}::" + row[:MAX_LENGTH].replace("%", "%25").replace("\r", "")
              for row in rows[:10]]
@@ -83,13 +84,18 @@ def auxiliary_annotations(api: str, out: Path, prefix: str, title: str) -> list[
     return lines
 
 
+def ua_ch_annotations(api: str, out: Path) -> list[str]:
+    return (auxiliary_annotations(api, out, UA_CH_PREFIX, "UA-CH")
+            + auxiliary_annotations(api, out, UA_CH_HIGH_PREFIX, "UA-CH high entropy"))
+
+
 def main() -> int:
     if len(sys.argv) != 4 or sys.argv[3] not in ("i2", "cursor", "ua-ch"):
         return 2
     api, out, section = sys.argv[1], Path(sys.argv[2]), sys.argv[3]
     lines = (annotations(api, out) if section == "i2" else
              auxiliary_annotations(api, out, CURSOR_PREFIX, "Cursor measurement") if section == "cursor" else
-             auxiliary_annotations(api, out, UA_CH_PREFIX, "UA-CH"))
+             ua_ch_annotations(api, out))
     print("\n".join(lines))
     return 0
 

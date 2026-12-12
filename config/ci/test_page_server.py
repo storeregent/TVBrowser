@@ -52,9 +52,15 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
             platform = html.escape(self.headers.get("Sec-CH-UA-Platform", "")[:1024])
             self.respond((f"<!doctype html><title>Request UA</title><pre id='ua'>{agent}</pre>"
                           f"<pre id='ch-mobile'>{mobile}</pre><pre id='ch-platform'>{platform}</pre>"
-                          "<pre id='js-ch'></pre><script>document.getElementById('js-ch').textContent = "
-                          "JSON.stringify(navigator.userAgentData ? {mobile:navigator.userAgentData.mobile, "
-                          "platform:navigator.userAgentData.platform} : null);</script>").encode())
+                          "<pre id='js-ch'></pre><pre id='js-high-ch'>pending</pre>"
+                          "<script>const data=navigator.userAgentData;"
+                          "document.getElementById('js-ch').textContent = "
+                          "JSON.stringify(data ? {mobile:data.mobile, platform:data.platform} : null);"
+                          "const high=document.getElementById('js-high-ch');"
+                          "if (!data || !data.getHighEntropyValues) high.textContent='NOT TESTED: unsupported';"
+                          "else data.getHighEntropyValues(['model','platformVersion','architecture','bitness'])"
+                          ".then(value => { high.textContent=JSON.stringify(value); })"
+                          ".catch(() => { high.textContent='NOT TESTED: request failed'; });</script>").encode())
         elif path == "/w13-google-redirect":
             self.send_response(302)
             self.send_header("Location", "https://accounts.google.com/")
