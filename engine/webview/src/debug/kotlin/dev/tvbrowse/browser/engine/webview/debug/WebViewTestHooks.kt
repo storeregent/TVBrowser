@@ -134,8 +134,12 @@ class WebViewTestHooks @Inject constructor(
 
     /** Transfer focus twice on one main-thread turn; no pre-draw can occur during this probe. */
     fun focusObserverSeesReturnWithoutDraw(): Boolean {
-        val target = owner.inputTargetView ?: return false
-        val root = target.parent as? ViewGroup ?: return false
+        val target = owner.inputTargetView
+        val root = target?.parent as? ViewGroup
+        return if (target == null || root == null) false else probeFocusObserver(target, root)
+    }
+
+    private fun probeFocusObserver(target: View, root: ViewGroup): Boolean {
         val other = View(target.context).apply { isFocusableInTouchMode = true }
         root.addView(other, ViewGroup.LayoutParams(1, 1))
         var updates = 0
@@ -162,12 +166,15 @@ class WebViewTestHooks @Inject constructor(
     }
 
     /** Null means this WebView does not support the metadata override. */
-    fun userAgentMetadata(): Pair<Boolean, String?>? {
-        if (!WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_METADATA)) return null
-        val settings = owner.liveWebView?.settings ?: return null
-        val metadata = WebSettingsCompat.getUserAgentMetadata(settings)
-        return metadata.isMobile to metadata.platform
-    }
+    fun userAgentMetadata(): Pair<Boolean, String?>? =
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_METADATA)) {
+            null
+        } else {
+            owner.liveWebView?.settings?.let { settings ->
+                val metadata = WebSettingsCompat.getUserAgentMetadata(settings)
+                metadata.isMobile to metadata.platform
+            }
+        }
 
     /** The live view's actual Safe Browsing setting, or null if no WebView exists. */
     fun liveSafeBrowsingEnabled(): Boolean? = owner.liveWebView?.settings?.safeBrowsingEnabled
