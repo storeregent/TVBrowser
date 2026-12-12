@@ -161,7 +161,10 @@ class CursorMotionSessionTest {
         cursor.layout(geometry)
         cursor.setActive(true)
         val narrower = CursorPageGeometry(
-            CursorScreenRect(0.0, 0.0, 800.0, 600.0), 0.0, 16.0, CursorPoint(0.0, 0.0),
+            CursorScreenRect(0.0, 0.0, 800.0, 600.0),
+            0.0,
+            16.0,
+            CursorPoint(0.0, 0.0),
         )
         cursor.layout(narrower)
         assertEquals(784.0, cursor.position.x, EPSILON)

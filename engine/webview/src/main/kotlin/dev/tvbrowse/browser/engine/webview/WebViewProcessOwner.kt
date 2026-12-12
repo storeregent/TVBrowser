@@ -65,7 +65,7 @@ class WebViewProcessOwner @Inject constructor(
 
     /** The live WebView, or null when there is none. */
     val liveWebView: WebView? get() = host.webView
-    val inputTargetView: android.view.View? get() = host.inputTargetView()
+    val inputTargetView: android.view.View? get() = host.inputTargetView
     val isFullscreen: Boolean get() = host.isFullscreen
     val pageHasFocus: Boolean get() = host.pageHasFocus
 
@@ -105,7 +105,7 @@ class WebViewProcessOwner @Inject constructor(
     /** An error panel owns focus; WebView cannot take it back on a late internal error-page commit. */
     fun setPageFocusable(focusable: Boolean) {
         pageFocusable = focusable
-        host.inputTargetView()?.let { view ->
+        host.inputTargetView?.let { view ->
             view.isFocusableInTouchMode = focusable
             view.isFocusable = focusable
             if (!focusable) view.clearFocus()
