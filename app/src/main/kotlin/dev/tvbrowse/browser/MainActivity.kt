@@ -80,6 +80,9 @@ class MainActivity : ComponentActivity() {
             pageModeCallbacks = PageModeCallbacks(
                 exitScroll = viewModel::exitScrollMode,
                 fallback = viewModel::fallbackFromFocus,
+                onInvalidBounds = {
+                    if (BuildConfig.DEBUG) android.util.Log.d("PageFocus", "Focus bounds unavailable")
+                },
                 requestValid = { pageId ->
                     val state = viewModel.state.value
                     cursorInputAllowed() && !state.loading && state.navigationId == pageId &&

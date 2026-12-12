@@ -27,6 +27,7 @@ data class PageModeCallbacks(
     val exitScroll: () -> Unit = {},
     val fallback: () -> Unit = {},
     val requestValid: (Long) -> Boolean = { true },
+    val onInvalidBounds: () -> Unit = {},
 )
 
 internal data class PageTargetContext(val fullscreen: Boolean, val pageId: Long)
@@ -169,7 +170,7 @@ class InputController(
                     pageModeCallbacks.fallback()
                 }
             }
-            PageFocusResult.Invalid -> Unit
+            PageFocusResult.Invalid -> pageModeCallbacks.onInvalidBounds()
         }
     }
 
