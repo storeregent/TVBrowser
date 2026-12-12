@@ -160,7 +160,9 @@ class InputController(
         val nativePage = allowed && pageKeyOwner(pageMode, PageKey.Direction) == PageKeyOwner.NativePage
         val direction = directionOf(event.keyCode)
         if (nativePage && event.action == KeyEvent.ACTION_DOWN && direction != null) {
-            lastNativeDirection = direction to event.downTime
+            // Repeats share downTime with the original press: do not let a late callback for that press
+            // authorize fallback after a later repeat has already been dispatched.
+            lastNativeDirection = if (event.repeatCount == 0) direction to event.downTime else null
             focusQuery.invalidate(fromUnhandled = false, newKey = true)
         }
     }
