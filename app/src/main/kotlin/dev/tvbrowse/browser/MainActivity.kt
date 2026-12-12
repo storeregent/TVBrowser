@@ -26,6 +26,8 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
+import dev.tvbrowse.browser.core.engine.LogLevel
+import dev.tvbrowse.browser.core.engine.Logger
 import dev.tvbrowse.browser.core.engine.PageInputMode
 import dev.tvbrowse.browser.core.engine.WebViewStatus
 import dev.tvbrowse.browser.core.ui.EngineSurface
@@ -81,7 +83,7 @@ class MainActivity : ComponentActivity() {
                 exitScroll = viewModel::exitScrollMode,
                 fallback = viewModel::fallbackFromFocus,
                 onInvalidBounds = {
-                    if (BuildConfig.DEBUG) android.util.Log.d("PageFocus", "Focus bounds unavailable")
+                    logger.log(LogLevel.Debug, "PageFocus", "Focus bounds unavailable")
                 },
                 requestValid = { pageId ->
                     val state = viewModel.state.value
@@ -94,6 +96,9 @@ class MainActivity : ComponentActivity() {
             },
         )
     }
+
+    @Inject
+    lateinit var logger: Logger
 
     @Inject
     lateinit var processOwner: WebViewProcessOwner
