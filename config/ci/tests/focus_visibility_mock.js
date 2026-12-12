@@ -1,0 +1,16 @@
+const fs = require('fs'), vm = require('vm'), assert = require('assert');
+const source=fs.readFileSync('engine/webview/src/main/kotlin/dev/tvbrowse/browser/engine/webview/PageScript.kt','utf8');
+const script=source.match(/private const val FOCUSED_ELEMENT_BOUNDS = """([\s\S]*?)"""/)[1];
+const window={innerWidth:100,innerHeight:100,getComputedStyle:e=>e.style};
+const rect=(l,t,r,b)=>({left:l,top:t,right:r,bottom:b,width:r-l,height:b-t});
+const document={defaultView:window};
+const node=(tag,r,style={},parent=null)=>({tagName:tag,ownerDocument:document,parentElement:parent,style:{display:'block',visibility:'visible',opacity:'1',...style},getBoundingClientRect:()=>r,getClientRects:()=>r.width&&r.height?[r]:[],getRootNode:()=>document});
+document.documentElement=node('HTML',rect(0,0,100,100)); document.body=node('BODY',rect(0,0,100,100),{},document.documentElement);
+const run=()=>JSON.stringify(vm.runInNewContext(`(${script})()`,{document,window,Math,Number}));
+const equal=(expected)=>assert.strictEqual(run(),JSON.stringify(expected));
+let label=node('LABEL',rect(10,10,80,30),{},document.body);let input=node('INPUT',rect(10,10,20,20),{opacity:'0'},label);input.labels=[label];input.checkVisibility=()=>true;document.activeElement=input;equal([10,10,80,30]);
+let hidden=node('DIV',rect(5,5,40,40),{visibility:'hidden'},document.body);let button=node('BUTTON',rect(10,10,20,20),{},hidden);button.checkVisibility=()=>true;document.activeElement=button;equal([0,0,100,100]);
+let wrapper=node('DIV',rect(0,0,0,0),{display:'contents'},document.body);document.activeElement=wrapper;equal([0,0,100,100]);
+let shadow=node('DIV',rect(0,0,50,50),{},document.body);shadow.shadowRoot={activeElement:node('BUTTON',rect(5,6,20,21),{},shadow)};document.activeElement=shadow;equal([5,6,20,21]);
+let frame=node('IFRAME',rect(20,20,90,80),{},document.body);Object.defineProperty(frame,'contentDocument',{get(){throw Error('cross origin')}});document.activeElement=frame;equal([20,20,90,80]);
+console.log('JS visibility mock PASS: label, hidden ancestor, display contents, shadow, cross-origin frame');

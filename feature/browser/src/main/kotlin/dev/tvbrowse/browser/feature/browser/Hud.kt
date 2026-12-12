@@ -149,10 +149,10 @@ private fun HudMenu(
         modifier = Modifier.focusRequester(homeFocus).testTag(BrowserTestTags.HUD_HOME),
     ) { Text(stringResource(R.string.hud_home), color = TvColors.TextPrimary, style = TvType.Body) }
     TvAction(onToggleInputMode, Modifier.testTag("hud_input_mode")) {
-        val label = if (state.pageInputMode == PageInputMode.Cursor) {
-            R.string.hud_switch_to_scroll
-        } else {
-            R.string.hud_switch_to_cursor
+        val label = when (state.pageInputMode) {
+            PageInputMode.Cursor -> R.string.hud_switch_to_focus
+            PageInputMode.Focus -> R.string.hud_switch_to_scroll
+            PageInputMode.Scroll -> R.string.hud_switch_to_cursor
         }
         Text(stringResource(label), color = TvColors.TextPrimary, style = TvType.Body)
     }

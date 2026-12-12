@@ -26,6 +26,9 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
+import dev.tvbrowse.browser.core.engine.LogLevel
+import dev.tvbrowse.browser.core.engine.Logger
+import dev.tvbrowse.browser.core.engine.PageInputMode
 import dev.tvbrowse.browser.core.engine.WebViewStatus
 import dev.tvbrowse.browser.core.ui.EngineSurface
 import dev.tvbrowse.browser.core.ui.theme.TvBrowseTheme
@@ -37,6 +40,7 @@ import dev.tvbrowse.browser.feature.browser.BrowserIntent
 import dev.tvbrowse.browser.feature.browser.BrowserScreen
 import dev.tvbrowse.browser.feature.browser.BrowserViewModel
 import dev.tvbrowse.browser.feature.browser.InputController
+import dev.tvbrowse.browser.feature.browser.PageModeCallbacks
 import dev.tvbrowse.browser.feature.browser.Screen
 import dev.tvbrowse.browser.feature.browser.StartupMessage
 import dev.tvbrowse.browser.feature.browser.StartupRoute
@@ -75,12 +79,26 @@ class MainActivity : ComponentActivity() {
             onInput = viewModel::onUserInput,
             onMenu = { viewModel.onIntent(BrowserIntent.OpenHudMenu) },
             onFocusHud = { viewModel.onIntent(BrowserIntent.FocusHud) },
-            onExitScroll = viewModel::exitScrollMode,
+            pageModeCallbacks = PageModeCallbacks(
+                exitScroll = viewModel::exitScrollMode,
+                fallback = viewModel::fallbackFromFocus,
+                onInvalidBounds = {
+                    logger.log(LogLevel.Debug, "PageFocus", "Focus bounds unavailable")
+                },
+                requestValid = { pageId ->
+                    val state = viewModel.state.value
+                    cursorInputAllowed() && !state.loading && state.navigationId == pageId &&
+                        state.pageInputMode == PageInputMode.Focus
+                },
+            ),
             onIdleTrace = { event, deadline, posted ->
                 diagnostics.orElse(null)?.onCursorIdleTrace(event, deadline, posted)
             },
         )
     }
+
+    @Inject
+    lateinit var logger: Logger
 
     @Inject
     lateinit var processOwner: WebViewProcessOwner
@@ -239,6 +257,7 @@ private class ObservingWindowCallback(
         return if (input.handlePageKey(event, pageFocused, cursorFocused) { original.dispatchKeyEvent(it) }) {
             true
         } else {
+            input.onNativePageKey(event, page)
             original.dispatchKeyEvent(event)
         }
     }

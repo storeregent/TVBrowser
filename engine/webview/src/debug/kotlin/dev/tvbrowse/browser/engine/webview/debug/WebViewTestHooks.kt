@@ -154,10 +154,10 @@ class WebViewTestHooks @Inject constructor(
         root.addView(other, ViewGroup.LayoutParams(1, 1))
         var updates = 0
         var observedTarget = false
-        val observer = SurfaceObserver(target) {
+        val observer = SurfaceObserver(target, update = {
             updates += 1
             observedTarget = target.hasFocus()
-        }
+        })
         observer.start()
         return try {
             other.requestFocus()

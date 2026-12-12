@@ -49,14 +49,6 @@ internal fun PageContent(
     modifier: Modifier = Modifier,
 ) {
     var overlayOrigin by remember { mutableStateOf(Offset.Unspecified) }
-    var showScrollLabel by remember { mutableStateOf(false) }
-    LaunchedEffect(state.pageInputMode) {
-        showScrollLabel = state.pageInputMode == PageInputMode.Scroll
-        if (showScrollLabel) {
-            delay(TvMotion.ScrollModeLabelMillis)
-            showScrollLabel = false
-        }
-    }
     ConfigureCursorPage(state, engineSurface, inputController, overlayOrigin)
     Box(
         modifier = modifier.fillMaxSize().background(TvColors.BgBase)
@@ -72,15 +64,16 @@ internal fun PageContent(
                 Text(stringResource(R.string.loading_host, host), color = TvColors.TextPrimary, style = TvType.Caption)
             }
         }
+        inputController.focusRect?.let { rect ->
+            if (overlayOrigin.isSpecified) FocusIndication(rect, overlayOrigin)
+        }
         if (inputController.cursorVisible) {
             CursorOverlay(position = inputController::cursorOverlayPosition)
         }
         TvSafeArea {
             Column(modifier = Modifier.align(Alignment.TopCenter)) {
                 if (state.hudVisible) Hud(state, onIntent, onSubmit, onSettings, onToggleInputMode)
-                if (showScrollLabel) {
-                    PageLabel(stringResource(R.string.scroll_mode_label), BrowserTestTags.SCROLL_MODE_LABEL)
-                }
+                PageModeLabels(state)
                 state.message?.let { message ->
                     Spacer(modifier = Modifier.height(TvLayout.Gap))
                     PageLabel(text = stringResource(message.textRes()), tag = BrowserTestTags.MESSAGE)
@@ -102,6 +95,10 @@ private fun ConfigureCursorPage(
     inputController: InputController,
     overlayOrigin: Offset,
 ) {
+    DisposableEffect(engineSurface, inputController) {
+        engineSurface.setPageGeometryListener(inputController::onPageGeometryChanged)
+        onDispose { engineSurface.setPageGeometryListener(null) }
+    }
     val density = LocalDensity.current
     val minimumInset = with(density) { TvLayout.CursorWallInset.toPx() }
     // Read during composition: a delegated read inside SideEffect would not subscribe to focus/fullscreen updates.
@@ -128,11 +125,41 @@ private fun ConfigureCursorPage(
             state.pageError != null || state.pendingSearch != null
         val active = !state.loading && !state.hudFocused && !modalVisible &&
             surfaceState.focused && !imeVisible
-        inputController.updateCursorPage(engineSurface, geometry, active, state.pageInputMode, surfaceState.fullscreen)
+        inputController.updateCursorPage(
+            engineSurface,
+            geometry,
+            active,
+            state.pageInputMode,
+            PageTargetContext(surfaceState.fullscreen, state.navigationId),
+        )
     }
     DisposableEffect(inputController) {
         onDispose { inputController.endCursorPage() }
     }
+}
+
+@Composable
+private fun PageModeLabels(state: UiState) {
+    var showScrollLabel by remember { mutableStateOf(false) }
+    var showFocusFallbackLabel by remember { mutableStateOf(false) }
+    LaunchedEffect(state.focusFallbackNotice) {
+        if (state.focusFallbackNotice > 0) {
+            showFocusFallbackLabel = true
+            delay(TvMotion.ScrollModeLabelMillis)
+            showFocusFallbackLabel = false
+        }
+    }
+    LaunchedEffect(state.pageInputMode) {
+        showScrollLabel = state.pageInputMode == PageInputMode.Scroll
+        if (showScrollLabel) {
+            delay(TvMotion.ScrollModeLabelMillis)
+            showScrollLabel = false
+        }
+    }
+    if (showFocusFallbackLabel) {
+        PageLabel(stringResource(R.string.focus_fallback_label), BrowserTestTags.FOCUS_FALLBACK_LABEL)
+    }
+    if (showScrollLabel) PageLabel(stringResource(R.string.scroll_mode_label), BrowserTestTags.SCROLL_MODE_LABEL)
 }
 
 @Composable

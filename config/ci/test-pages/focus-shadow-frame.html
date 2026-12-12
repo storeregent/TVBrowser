@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Focus shadow and frame test</title>
+<style>body { font: 24px sans-serif; margin: 40px; } iframe { width: 320px; height: 160px; }</style>
+</head><body>
+<h1>Focus shadow and frame test</h1>
+<div id="shadow-host"></div>
+<label id="check-label"><input id="hidden-checkbox" type="checkbox" style="opacity:0">Visible checkbox label</label>
+<div id="hidden-ancestor" style="visibility:hidden"><button id="hidden-button">Hidden button</button></div>
+<div id="contents-wrapper" style="display:contents"><button id="contents-button">Contents button</button></div>
+<iframe id="focus-frame" title="Cross-origin focus test"></iframe>
+<script>
+document.addEventListener('keydown', e => { if (e.key.startsWith('Arrow')) e.preventDefault(); }, true);
+const shadow = document.getElementById('shadow-host').attachShadow({mode: 'open'});
+const button = document.createElement('button');
+button.id = 'shadow-button';
+button.textContent = 'Shadow button';
+shadow.appendChild(button);
+document.getElementById('focus-frame').src = `http://127.0.0.1:${location.port}/focus-frame.html`;
+</script></body></html>

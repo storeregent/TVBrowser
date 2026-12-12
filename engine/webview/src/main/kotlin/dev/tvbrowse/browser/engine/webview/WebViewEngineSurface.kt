@@ -10,6 +10,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import dev.tvbrowse.browser.core.ui.EngineSurface
+import dev.tvbrowse.browser.core.ui.PageFocusRect
+import dev.tvbrowse.browser.core.ui.PageFocusResult
 import dev.tvbrowse.browser.core.ui.PageScreenBounds
 import dev.tvbrowse.browser.core.ui.PageScrollUp
 import dev.tvbrowse.browser.core.ui.PageSurfaceState
@@ -24,6 +26,7 @@ import javax.inject.Inject
 class WebViewEngineSurface @Inject constructor(private val owner: WebViewProcessOwner) : EngineSurface {
     private val mutablePageState = mutableStateOf(PageSurfaceState())
     override val pageState: State<PageSurfaceState> get() = mutablePageState
+    private var geometryListener: (() -> Unit)? = null
 
     @Suppress("ReturnCount") // An absent, detached, or unmeasured page has no usable rectangle.
     private fun pageScreenBounds(): PageScreenBounds? {
@@ -46,16 +49,32 @@ class WebViewEngineSurface @Inject constructor(private val owner: WebViewProcess
         owner.inputTargetView?.let { WebViewCursorInput.scroll(it, x, y, horizontal, vertical) }
     }
 
-    @Suppress("DEPRECATION") // WebView scale converts physical view pixels to CSS pixels for elementFromPoint.
+    @Suppress("DEPRECATION") // WebView's public scale converts physical input pixels and CSS pixels.
+    private fun coordinateConverter(): PageCoordinateConverter? {
+        val bounds = pageScreenBounds()
+        val scale = owner.liveWebView?.scale
+        return if (bounds == null || scale == null) {
+            null
+        } else {
+            PageCoordinateConverter(
+                bounds.left.toFloat(),
+                bounds.top.toFloat(),
+                (bounds.right - bounds.left).toFloat(),
+                (bounds.bottom - bounds.top).toFloat(),
+                scale,
+            ).takeIf { it.valid }
+        }
+    }
+
     override fun canScrollUpAt(x: Float, y: Float, callback: (PageScrollUp) -> Unit) {
-        val target = owner.inputTargetView
+        val converter = coordinateConverter()
         val view = owner.liveWebView
-        if (target == null || view == null || view.scale <= 0f) {
+        val point = converter?.cssPoint(x, y)
+        if (view == null || point == null) {
             callback(PageScrollUp.Unknown)
             return
         }
-        // JavaScript runs in the live document, using the current input target's viewport coordinates.
-        PageScript(view).canScrollUpAt(x / view.scale, y / view.scale) { result ->
+        PageScript(view).canScrollUpAt(point.first, point.second) { result ->
             callback(
                 when (result) {
                     ScrollUpResult.Yes -> PageScrollUp.Yes
@@ -64,6 +83,34 @@ class WebViewEngineSurface @Inject constructor(private val owner: WebViewProcess
                 },
             )
         }
+    }
+
+    override fun focusedElementBounds(callback: (PageFocusResult) -> Unit) {
+        val view = owner.liveWebView
+        if (view == null || coordinateConverter() == null) {
+            callback(PageFocusResult.Invalid)
+            return
+        }
+        PageScript(view).focusedElementBounds { result ->
+            val converted = if (result is FocusBoundsResult.Visible) {
+                coordinateConverter()?.screenBounds(result.bounds)
+            } else {
+                null
+            }
+            callback(
+                when {
+                    result == FocusBoundsResult.None -> PageFocusResult.None
+                    converted != null -> PageFocusResult.Visible(
+                        PageFocusRect(converted.left, converted.top, converted.right, converted.bottom),
+                    )
+                    else -> PageFocusResult.Invalid
+                },
+            )
+        }
+    }
+
+    override fun setPageGeometryListener(listener: (() -> Unit)?) {
+        geometryListener = listener
     }
 
     override fun scrollPage(horizontal: Boolean, direction: Int) {
@@ -101,9 +148,12 @@ class WebViewEngineSurface @Inject constructor(private val owner: WebViewProcess
         }
         DisposableEffect(container) {
             val update = {
-                mutablePageState.value = PageSurfaceState(pageScreenBounds(), hasPageFocus(), owner.isFullscreen)
+                val previous = mutablePageState.value
+                val next = PageSurfaceState(pageScreenBounds(), hasPageFocus(), owner.isFullscreen)
+                mutablePageState.value = next
+                if (previous.bounds != next.bounds || previous.fullscreen != next.fullscreen) geometryListener?.invoke()
             }
-            val observer = container?.let { view -> SurfaceObserver(view, update) }
+            val observer = container?.let { view -> SurfaceObserver(view, update) { geometryListener?.invoke() } }
             owner.onInputTargetChanged = update
             observer?.start()
             onDispose {

@@ -82,6 +82,8 @@ data class UiState(
     val hudFocused: Boolean = false,
     val hudMenuOpen: Boolean = false,
     val pageInputMode: PageInputMode = PageInputMode.Cursor,
+    /** Incremented when a page temporarily falls back from Focus to Cursor. */
+    val focusFallbackNotice: Int = 0,
     /** A new page is hidden until the engine reports its first visual commit. */
     val loading: Boolean = false,
     /** The engine-assigned generation of the active main-frame navigation. */

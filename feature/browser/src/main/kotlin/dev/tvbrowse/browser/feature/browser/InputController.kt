@@ -3,6 +3,7 @@ package dev.tvbrowse.browser.feature.browser
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.view.Choreographer
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -15,9 +16,23 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.LifecycleOwner
 import dev.tvbrowse.browser.core.engine.CursorState
+import dev.tvbrowse.browser.core.engine.EngineEvent
+import dev.tvbrowse.browser.core.engine.PageDirection
 import dev.tvbrowse.browser.core.engine.PageInputMode
 import dev.tvbrowse.browser.core.ui.EngineSurface
+import dev.tvbrowse.browser.core.ui.PageFocusRect
+import dev.tvbrowse.browser.core.ui.PageFocusResult
 import dev.tvbrowse.browser.core.ui.PageScrollUp
+
+/** Page-mode callbacks keep the input owner decoupled from the ViewModel. */
+data class PageModeCallbacks(
+    val exitScroll: () -> Unit = {},
+    val fallback: () -> Unit = {},
+    val requestValid: (Long) -> Boolean = { true },
+    val onInvalidBounds: () -> Unit = {},
+)
+
+internal data class PageTargetContext(val fullscreen: Boolean, val pageId: Long)
 
 /**
  * Owns the Back callback stack on the OnBackPressedDispatcher (TECH_SPEC §3.4, §3.5, FD-7).
@@ -31,7 +46,7 @@ class InputController(
     private val onInput: () -> Unit = {},
     private val onMenu: () -> Unit = {},
     private val onFocusHud: () -> Unit = {},
-    private val onExitScroll: () -> Unit = {},
+    private val pageModeCallbacks: PageModeCallbacks = PageModeCallbacks(),
     private val onIdleTrace: (String, Long?, Boolean) -> Unit = { _, _, _ -> },
 ) {
     private val handler by lazy { Handler(Looper.getMainLooper()) }
@@ -58,6 +73,20 @@ class InputController(
         }
     }
     private var cursorSurface: EngineSurface? = null
+    private var focusPageId = 0L
+    private var lastNativeDirection: Pair<PageDirection, Long>? = null
+    internal var focusRect by mutableStateOf<PageFocusRect?>(null)
+        private set
+    private val focusQuery by lazy {
+        FocusQueryCoordinator<PageFocusResult>(
+            postFrame = { work -> Choreographer.getInstance().postFrameCallback { work() } },
+            query = { callback ->
+                val surface = cursorSurface
+                if (surface == null) callback(PageFocusResult.Invalid) else surface.focusedElementBounds(callback)
+            },
+            onResult = ::onFocusBounds,
+        )
+    }
     private var topQueryGeneration = 0L
     private var topLastQuery = Long.MIN_VALUE
     private var topStopped = false
@@ -89,8 +118,9 @@ class InputController(
         geometry: CursorPageGeometry?,
         active: Boolean,
         mode: PageInputMode,
-        fullscreen: Boolean,
+        target: PageTargetContext,
     ) {
+        val fullscreen = target.fullscreen
         if (this.fullscreen != fullscreen) {
             this.fullscreen = fullscreen
             idlePolicy.setFullscreen(fullscreen)
@@ -99,6 +129,14 @@ class InputController(
         pageMode = mode
         val wasVisible = cursor.visible
         cursorSurface = surface
+        if (focusPageId != target.pageId) lastNativeDirection = null
+        focusPageId = target.pageId
+        val focusActive = active && mode == PageInputMode.Focus && !fullscreen
+        focusQuery.configure(focusActive, target.pageId)
+        if (!focusActive) {
+            focusRect = null
+            lastNativeDirection = null
+        }
         cursor.layout(geometry)
         cursor.setActive(active && mode == PageInputMode.Cursor)
         if (!wasVisible && cursor.visible) restartIdleTimer("visible")
@@ -106,12 +144,63 @@ class InputController(
     }
 
     internal fun endCursorPage() {
+        focusQuery.configure(false, focusPageId)
+        focusRect = null
+        lastNativeDirection = null
         cursor.endPage()
         resetTopQuery()
         cancelIdleTimer()
         fullscreen = false
         idlePolicy.setFullscreen(false)
         cursorSurface = null
+    }
+
+    /** Schedule observation after native handling; an ordinary key alone cannot authorize fallback. */
+    fun onNativePageKey(event: KeyEvent, allowed: Boolean) {
+        val nativePage = allowed && pageKeyOwner(pageMode, PageKey.Direction) == PageKeyOwner.NativePage
+        val direction = directionOf(event.keyCode)
+        if (nativePage && event.action == KeyEvent.ACTION_DOWN && direction != null) {
+            // Repeats share downTime with the original press: do not let a late callback for that press
+            // authorize fallback after a later repeat has already been dispatched.
+            lastNativeDirection = if (event.repeatCount == 0) direction to event.downTime else null
+            focusQuery.invalidate(fromUnhandled = false, newKey = true)
+        }
+    }
+
+    /** Only an unhandled callback for the latest native key and current page authorizes a fallback query. */
+    internal fun onUnhandledDirection(event: EngineEvent.UnhandledDirection) {
+        val matchesKey = lastNativeDirection == (event.direction to event.downTime)
+        val currentKey = event.direction != PageDirection.Up && event.navigationId == focusPageId && matchesKey
+        if (currentKey && pageModeCallbacks.requestValid(focusPageId)) {
+            focusQuery.invalidate(fromUnhandled = true)
+        }
+    }
+
+    private fun directionOf(keyCode: Int): PageDirection? = when (keyCode) {
+        KeyEvent.KEYCODE_DPAD_UP -> PageDirection.Up
+        KeyEvent.KEYCODE_DPAD_DOWN -> PageDirection.Down
+        KeyEvent.KEYCODE_DPAD_LEFT -> PageDirection.Left
+        KeyEvent.KEYCODE_DPAD_RIGHT -> PageDirection.Right
+        else -> null
+    }
+
+    internal fun onPageGeometryChanged() {
+        focusQuery.invalidate(fromUnhandled = false)
+    }
+
+    private fun onFocusBounds(result: PageFocusResult, fromUnhandled: Boolean) {
+        if (!pageModeCallbacks.requestValid(focusPageId)) return
+        when (result) {
+            is PageFocusResult.Visible -> focusRect = result.rect
+            PageFocusResult.None -> {
+                focusRect = null
+                if (shouldFallbackForFocus(fromUnhandled, result)) {
+                    cursor.recenter()
+                    pageModeCallbacks.fallback()
+                }
+            }
+            PageFocusResult.Invalid -> pageModeCallbacks.onInvalidBounds()
+        }
     }
 
     @Suppress("ReturnCount") // Each unavailable input prerequisite fails closed.
@@ -219,7 +308,11 @@ class InputController(
         if (event.action == KeyEvent.ACTION_UP && scrollKeys.remove(event.keyCode)) return true
         if (event.action != KeyEvent.ACTION_DOWN) return false
         if (event.keyCode in scrollKeys) return true
-        if (!allowed || pageMode != PageInputMode.Scroll || event.keyCode !in DIRECTION_KEYS) return false
+        if (!allowed || pageKeyOwner(pageMode, PageKey.Direction) != PageKeyOwner.Scroll ||
+            event.keyCode !in DIRECTION_KEYS
+        ) {
+            return false
+        }
         if (event.repeatCount != 0) return true
         val horizontal = event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT
         val direction = if (event.keyCode == KeyEvent.KEYCODE_DPAD_UP || event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
@@ -319,11 +412,14 @@ class InputController(
         val result = okPress.up(SystemClock.uptimeMillis())
         if (result == OkPressResult.OpenMenu && captureAllowed()) onMenu()
         if (result == OkPressResult.Replay && captureAllowed()) {
-            if (cursorAllowed()) {
-                if (pageMode == PageInputMode.Cursor) clickCursor() else onExitScroll()
-            } else {
-                initialDown?.let(replay)
-                replay(KeyEvent(event))
+            when {
+                cursorAllowed() && pageKeyOwner(pageMode, PageKey.ShortOk) == PageKeyOwner.Cursor -> clickCursor()
+                cursorAllowed() && pageKeyOwner(pageMode, PageKey.ShortOk) == PageKeyOwner.CursorRestore ->
+                    pageModeCallbacks.exitScroll()
+                else -> {
+                    initialDown?.let(replay)
+                    replay(KeyEvent(event))
+                }
             }
         }
         clearPress()

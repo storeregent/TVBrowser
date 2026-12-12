@@ -32,6 +32,9 @@ object TvLayout {
     /** The virtual page cursor, independent of the WebView layer. */
     val CursorSize = 32.dp
 
+    /** Rounded fill drawn over the focused page element (FD-14). */
+    val PageFocusRadius = 8.dp
+
     /** Web-content cursor hot-spot wall; browser chrome retains the full safe area. */
     val CursorWallInset = 8.dp
 

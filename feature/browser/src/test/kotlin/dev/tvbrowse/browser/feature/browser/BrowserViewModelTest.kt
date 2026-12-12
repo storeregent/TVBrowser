@@ -49,16 +49,28 @@ class BrowserViewModelTest {
     }
 
     @Test
-    fun scrollModeIsTemporaryAndOkReturnsToCursor() = runTest(dispatcher) {
+    fun modesCyclePersistChoicesAndRestoreAfterTemporaryModes() = runTest(dispatcher) {
         val viewModel = viewModel()
         viewModel.togglePageInputMode()
+        advanceUntilIdle()
+        assertEquals(PageInputMode.Focus, viewModel.state.value.pageInputMode)
+        assertEquals(PageInputMode.Focus, preferences.values.value.pageInputMode)
+        viewModel.togglePageInputMode()
         assertEquals(PageInputMode.Scroll, viewModel.state.value.pageInputMode)
-        assertEquals(PageInputMode.Cursor, preferences.values.value.pageInputMode)
+        assertEquals(PageInputMode.Focus, preferences.values.value.pageInputMode)
         viewModel.exitScrollMode()
         assertEquals(PageInputMode.Cursor, viewModel.state.value.pageInputMode)
-        viewModel.togglePageInputMode()
         viewModel.onIntent(BrowserIntent.Engine(EngineEvent.PageStarted("https://example.com/", 1)))
+        assertEquals(PageInputMode.Focus, viewModel.state.value.pageInputMode)
+        viewModel.fallbackFromFocus()
         assertEquals(PageInputMode.Cursor, viewModel.state.value.pageInputMode)
+        assertEquals(PageInputMode.Focus, preferences.values.value.pageInputMode)
+        viewModel.onIntent(BrowserIntent.Engine(EngineEvent.PageStarted("https://example.com/next", 2)))
+        assertEquals(PageInputMode.Focus, viewModel.state.value.pageInputMode)
+        viewModel.togglePageInputMode()
+        viewModel.togglePageInputMode()
+        advanceUntilIdle()
+        assertEquals(PageInputMode.Cursor, preferences.values.value.pageInputMode)
     }
 
     @Test

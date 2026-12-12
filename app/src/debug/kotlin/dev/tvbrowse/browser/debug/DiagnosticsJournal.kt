@@ -52,6 +52,7 @@ internal class DiagnosticsJournal(private val directory: File) {
             is EngineEvent.RendererRecovered -> mapOf("count" to event.count, "reloading" to event.reloading)
             is EngineEvent.EngineUnavailable -> mapOf("reason" to event.reason.name)
             is EngineEvent.ExternalNavigationRequested -> emptyMap()
+            is EngineEvent.UnhandledDirection -> mapOf("direction" to event.direction.name)
             EngineEvent.NoExternalApp,
             is EngineEvent.LocationUnsupported,
             EngineEvent.MediaPermissionUnsupported,
