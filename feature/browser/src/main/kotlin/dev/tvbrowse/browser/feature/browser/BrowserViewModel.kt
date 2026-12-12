@@ -57,7 +57,7 @@ class BrowserViewModel @Inject constructor(
         viewModelScope.launch {
             engine.events.collect { event ->
                 if (event is EngineEvent.UnhandledDirection &&
-                    unhandledDirectionAction(event.direction) == UnhandledAction.Query
+                    unhandledDirectionAction(event.direction) == UnhandledDirectionAction.Query
                 ) {
                     mutableUnhandledDirections.tryEmit(event)
                 }

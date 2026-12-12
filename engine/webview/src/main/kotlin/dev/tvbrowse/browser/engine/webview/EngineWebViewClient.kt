@@ -99,9 +99,8 @@ internal class EngineWebViewClient(
             KeyEvent.KEYCODE_DPAD_RIGHT -> PageDirection.Right
             else -> null
         }
-        if (view === owner.liveWebView && direction != null &&
-            event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0
-        ) {
+        val firstDown = event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0
+        if (view === owner.liveWebView && direction != null && firstDown) {
             bus.emit(EngineEvent.UnhandledDirection(direction, navigationId, event.downTime))
         }
     }

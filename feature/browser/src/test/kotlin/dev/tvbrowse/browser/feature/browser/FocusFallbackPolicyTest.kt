@@ -8,12 +8,12 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class FocusFallbackPolicyTest {
+class UnhandledDirectionActionTest {
     @Test
     fun onlyUnhandledNonUpWithNoFocusFallsBack() {
-        assertEquals(UnhandledAction.Hud, unhandledDirectionAction(PageDirection.Up))
+        assertEquals(UnhandledDirectionAction.Hud, unhandledDirectionAction(PageDirection.Up))
         listOf(PageDirection.Down, PageDirection.Left, PageDirection.Right).forEach {
-            assertEquals(UnhandledAction.Query, unhandledDirectionAction(it))
+            assertEquals(UnhandledDirectionAction.Query, unhandledDirectionAction(it))
         }
         assertTrue(shouldFallbackForFocus(true, PageFocusResult.None))
         assertFalse(shouldFallbackForFocus(false, PageFocusResult.None))

@@ -124,6 +124,7 @@ class FocusPageTest {
                     checkNotNull(robot.evaluate("window.scrollY")).toDouble() > previous ||
                         robot.evaluate("document.activeElement.id") == "\"first-link\""
                 }
+                assertTrue("No cursor after DOWN attempt $attempt", !robot.exists(BrowserTestTags.CURSOR))
                 assertNoFallback()
             }
             assertEquals("\"first-link\"", robot.evaluate("document.activeElement.id"))
@@ -144,8 +145,12 @@ class FocusPageTest {
             robot.pressKey("DPAD_RIGHT")
             assertEquals("\"last-link\"", robot.evaluate("document.activeElement.id"))
             assertIndicationMatches(scenario, "document.getElementById('last-link')")
-            // Allow the asynchronous unhandled-key callback and query to settle before asserting no fallback.
-            Thread.sleep(500)
+            // Observe the asynchronous callback and query window rather than only the immediate state.
+            val deadline = android.os.SystemClock.uptimeMillis() + 500
+            compose.waitUntil(PAGE_TIMEOUT_MS) {
+                assertNoFallback()
+                android.os.SystemClock.uptimeMillis() >= deadline
+            }
             assertNoFallback()
             assertEquals("\"last-link\"", robot.evaluate("document.activeElement.id"))
             assertIndicationMatches(scenario, "document.getElementById('last-link')")

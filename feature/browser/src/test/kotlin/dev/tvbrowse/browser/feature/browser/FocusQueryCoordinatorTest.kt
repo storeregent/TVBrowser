@@ -44,6 +44,7 @@ class FocusQueryCoordinatorTest {
         requests.removeFirst()("new page")
         assertEquals(listOf("new page" to false), results)
     }
+
     @Test
     fun laterHandledKeyRevokesUnhandledPermissionEvenWhileQueryIsInFlight() {
         val frames = ArrayDeque<() -> Unit>()
@@ -79,5 +80,4 @@ class FocusQueryCoordinatorTest {
         requests.removeFirst()("after unhandled")
         assertEquals(listOf("after unhandled" to true), results)
     }
-
 }

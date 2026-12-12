@@ -168,9 +168,8 @@ class InputController(
     /** Only an unhandled callback for the latest native key and current page authorizes a fallback query. */
     internal fun onUnhandledDirection(event: EngineEvent.UnhandledDirection) {
         val matchesKey = lastNativeDirection == (event.direction to event.downTime)
-        if (event.direction != PageDirection.Up && event.navigationId == focusPageId && matchesKey &&
-            pageModeCallbacks.requestValid(focusPageId)
-        ) {
+        val currentKey = event.direction != PageDirection.Up && event.navigationId == focusPageId && matchesKey
+        if (currentKey && pageModeCallbacks.requestValid(focusPageId)) {
             focusQuery.invalidate(fromUnhandled = true)
         }
     }
