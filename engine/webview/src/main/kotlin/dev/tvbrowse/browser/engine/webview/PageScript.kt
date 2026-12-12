@@ -73,19 +73,36 @@ try {
 // Clip at every frame and at the outer viewport; only a null result means no visible focused element.
 private const val FOCUSED_ELEMENT_BOUNDS = """function(){
 try {
+  function parent(e){return e.parentElement || (e.getRootNode().host || null);}
+  function visible(e){
+    if(typeof e.checkVisibility==='function'){
+      try{if(!e.checkVisibility({visibilityProperty:true,opacityProperty:true}))return false;}catch(_){}
+    }
+    for(let p=e,n=0;p && n<64;p=parent(p),n++){
+      let s=p.ownerDocument.defaultView.getComputedStyle(p);
+      if(s.display==='none' || s.visibility!=='visible' || Number(s.opacity)===0)return false;
+    }
+    return true;
+  }
+  function hasBox(e){let r=e.getBoundingClientRect();return e.getClientRects().length && r.width>0 && r.height>0;}
+  function target(e){
+    if(visible(e) && hasBox(e))return e;
+    let label=e.labels && e.labels[0];
+    if(label && visible(label) && hasBox(label))return label;
+    for(let p=parent(e),n=0;p && n<64;p=parent(p),n++)if(visible(p) && hasBox(p))return p;
+    return null;
+  }
   let d=document,e=d.activeElement,ox=0,oy=0;
   let clip=[0,0,window.innerWidth,window.innerHeight];
   for(let depth=0;depth<16;depth++) {
     if(!e || e===d.body || e===d.documentElement)return null;
-    let w=e.ownerDocument.defaultView,s=w.getComputedStyle(e),r=e.getBoundingClientRect();
-    if(s.display==='none' || s.visibility!=='visible' || Number(s.opacity)===0 ||
-       !e.getClientRects().length || r.width<=0 || r.height<=0)return null;
-    let rect=[r.left+ox,r.top+oy,r.right+ox,r.bottom+oy];
-    rect=[Math.max(rect[0],clip[0]),Math.max(rect[1],clip[1]),
-          Math.min(rect[2],clip[2]),Math.min(rect[3],clip[3])];
-    if(rect[2]<=rect[0] || rect[3]<=rect[1])return null;
     if(e.shadowRoot && e.shadowRoot.activeElement){e=e.shadowRoot.activeElement;continue;}
-    if(e.tagName==='IFRAME') {
+    let box=target(e);if(!box)return null;
+    let r=box.getBoundingClientRect();
+    let rect=[Math.max(r.left+ox,clip[0]),Math.max(r.top+oy,clip[1]),
+              Math.min(r.right+ox,clip[2]),Math.min(r.bottom+oy,clip[3])];
+    if(rect[2]<=rect[0] || rect[3]<=rect[1])return null;
+    if(e.tagName==='IFRAME' && box===e) {
       let child;try{child=e.contentDocument;}catch(_){return rect;}
       if(!child || !child.documentElement)return rect;
       clip=rect;ox+=r.left+e.clientLeft;oy+=r.top+e.clientTop;d=child;e=d.activeElement;

@@ -3,6 +3,8 @@ package dev.tvbrowse.browser.feature.browser
 /** Compose test tags that the instrumented tests use to find the feature's nodes. */
 object BrowserTestTags {
     const val CURSOR = "cursor"
+    const val FOCUS_INDICATION = "focus_indication"
+    const val FOCUS_FALLBACK_LABEL = "focus_fallback_label"
     const val SCROLL_MODE_LABEL = "scroll_mode_label"
     const val HUD = "hud"
     const val HUD_HINT = "hud_hint"

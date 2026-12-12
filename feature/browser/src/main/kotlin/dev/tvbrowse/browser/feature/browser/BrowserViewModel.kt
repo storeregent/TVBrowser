@@ -20,6 +20,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.IOException
 import java.util.Optional
 import javax.inject.Inject
@@ -41,6 +43,10 @@ class BrowserViewModel @Inject constructor(
 
     val state: StateFlow<UiState> = mutableState.asStateFlow()
     private var submissionGeneration = 0L
+    private var rememberedMode = PageInputMode.Cursor
+    private var temporaryMode = false
+    private var pendingModeWrites = 0
+    private val modeWriteMutex = Mutex()
     private val hudTimer = PassiveHudTimer(viewModelScope, TvMotion.HudVisibleMillis)
 
     init {
@@ -50,8 +56,9 @@ class BrowserViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 preferences.values.collect { values ->
-                    if (mutableState.value.pageInputMode != PageInputMode.Scroll) {
-                        mutableState.value = mutableState.value.copy(pageInputMode = values.pageInputMode)
+                    if (pendingModeWrites == 0) {
+                        rememberedMode = values.pageInputMode
+                        if (!temporaryMode) mutableState.value = mutableState.value.copy(pageInputMode = rememberedMode)
                     }
                 }
             } catch (_: IOException) {
@@ -60,17 +67,55 @@ class BrowserViewModel @Inject constructor(
         }
     }
 
-    /** Scroll is a temporary reading mode; it is never written to preferences. */
+    /** Cursor and Focus are remembered; Scroll and a page-specific fallback are transient. */
     fun togglePageInputMode() {
-        val mode = if (state.value.pageInputMode == PageInputMode.Cursor) PageInputMode.Scroll else PageInputMode.Cursor
+        val mode = when (state.value.pageInputMode) {
+            PageInputMode.Cursor -> PageInputMode.Focus
+            PageInputMode.Focus -> PageInputMode.Scroll
+            PageInputMode.Scroll -> PageInputMode.Cursor
+        }
+        temporaryMode = mode == PageInputMode.Scroll
         mutableState.value = mutableState.value.copy(pageInputMode = mode)
+        if (!temporaryMode) rememberMode(mode)
         onIntent(BrowserIntent.HudFocusLost)
+    }
+
+    private fun rememberMode(mode: PageInputMode) {
+        rememberedMode = mode
+        pendingModeWrites++
+        viewModelScope.launch {
+            modeWriteMutex.withLock {
+                try {
+                    preferences.setPageInputMode(mode)
+                } catch (_: IOException) {
+                    mutableState.value = mutableState.value.copy(message = UserMessage.PreferenceStorageError)
+                } finally {
+                    pendingModeWrites--
+                }
+            }
+        }
     }
 
     fun exitScrollMode() {
         if (state.value.pageInputMode == PageInputMode.Scroll) {
+            temporaryMode = true
             mutableState.value = mutableState.value.copy(pageInputMode = PageInputMode.Cursor)
         }
+    }
+
+    fun fallbackFromFocus() {
+        if (state.value.pageInputMode == PageInputMode.Focus) {
+            temporaryMode = true
+            mutableState.value = mutableState.value.copy(
+                pageInputMode = PageInputMode.Cursor,
+                focusFallbackNotice = state.value.focusFallbackNotice + 1,
+            )
+        }
+    }
+
+    private fun restorePageMode() {
+        temporaryMode = false
+        mutableState.value = mutableState.value.copy(pageInputMode = rememberedMode)
     }
 
     /** Search requires an explicit engine; addresses still follow the existing URL/scheme policy. */
@@ -126,7 +171,7 @@ class BrowserViewModel @Inject constructor(
 
     fun onIntent(intent: BrowserIntent) {
         if (intent == BrowserIntent.Back || intent == BrowserIntent.GoHome) submissionGeneration += 1
-        if (intent is BrowserIntent.Engine && intent.event is EngineEvent.PageStarted) exitScrollMode()
+        if (intent is BrowserIntent.Engine && intent.event is EngineEvent.PageStarted) restorePageMode()
         val before = mutableState.value
         val reduction = BrowserReducer.reduce(before, intent)
         val after = if (!before.hudVisible && reduction.state.hudVisible) {

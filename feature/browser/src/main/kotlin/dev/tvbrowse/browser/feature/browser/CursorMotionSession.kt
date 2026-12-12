@@ -72,6 +72,16 @@ internal class CursorMotionSession(
         }
     }
 
+    fun recenter() {
+        val current = geometry ?: return
+        userHidden = false
+        position = current.center()
+        if (active) {
+            visible = true
+            notifyPosition()
+        }
+    }
+
     fun endPage() {
         active = false
         hide()

@@ -50,6 +50,18 @@ internal fun PageContent(
 ) {
     var overlayOrigin by remember { mutableStateOf(Offset.Unspecified) }
     var showScrollLabel by remember { mutableStateOf(false) }
+    var showFocusFallbackLabel by remember { mutableStateOf(false) }
+    LaunchedEffect(state.focusFallbackNotice) {
+        if (state.focusFallbackNotice > 0) {
+            showFocusFallbackLabel = true
+            delay(TvMotion.ScrollModeLabelMillis)
+            showFocusFallbackLabel = false
+        }
+    }
+    DisposableEffect(engineSurface, inputController) {
+        engineSurface.setPageGeometryListener(inputController::onPageGeometryChanged)
+        onDispose { engineSurface.setPageGeometryListener(null) }
+    }
     LaunchedEffect(state.pageInputMode) {
         showScrollLabel = state.pageInputMode == PageInputMode.Scroll
         if (showScrollLabel) {
@@ -72,12 +84,18 @@ internal fun PageContent(
                 Text(stringResource(R.string.loading_host, host), color = TvColors.TextPrimary, style = TvType.Caption)
             }
         }
+        inputController.focusRect?.let { rect ->
+            if (overlayOrigin.isSpecified) FocusIndication(rect, overlayOrigin)
+        }
         if (inputController.cursorVisible) {
             CursorOverlay(position = inputController::cursorOverlayPosition)
         }
         TvSafeArea {
             Column(modifier = Modifier.align(Alignment.TopCenter)) {
                 if (state.hudVisible) Hud(state, onIntent, onSubmit, onSettings, onToggleInputMode)
+                if (showFocusFallbackLabel) {
+                    PageLabel(stringResource(R.string.focus_fallback_label), BrowserTestTags.FOCUS_FALLBACK_LABEL)
+                }
                 if (showScrollLabel) {
                     PageLabel(stringResource(R.string.scroll_mode_label), BrowserTestTags.SCROLL_MODE_LABEL)
                 }
@@ -128,7 +146,9 @@ private fun ConfigureCursorPage(
             state.pageError != null || state.pendingSearch != null
         val active = !state.loading && !state.hudFocused && !modalVisible &&
             surfaceState.focused && !imeVisible
-        inputController.updateCursorPage(engineSurface, geometry, active, state.pageInputMode, surfaceState.fullscreen)
+        inputController.updateCursorPage(
+            engineSurface, geometry, active, state.pageInputMode, surfaceState.fullscreen, state.navigationId,
+        )
     }
     DisposableEffect(inputController) {
         onDispose { inputController.endCursorPage() }

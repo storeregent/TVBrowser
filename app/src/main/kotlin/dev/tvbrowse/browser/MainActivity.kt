@@ -76,6 +76,12 @@ class MainActivity : ComponentActivity() {
             onMenu = { viewModel.onIntent(BrowserIntent.OpenHudMenu) },
             onFocusHud = { viewModel.onIntent(BrowserIntent.FocusHud) },
             onExitScroll = viewModel::exitScrollMode,
+            onFocusFallback = viewModel::fallbackFromFocus,
+            focusRequestValid = { pageId ->
+                val state = viewModel.state.value
+                cursorInputAllowed() && !state.loading && state.navigationId == pageId &&
+                    state.pageInputMode == dev.tvbrowse.browser.core.engine.PageInputMode.Focus
+            },
             onIdleTrace = { event, deadline, posted ->
                 diagnostics.orElse(null)?.onCursorIdleTrace(event, deadline, posted)
             },
@@ -239,7 +245,9 @@ private class ObservingWindowCallback(
         return if (input.handlePageKey(event, pageFocused, cursorFocused) { original.dispatchKeyEvent(it) }) {
             true
         } else {
-            original.dispatchKeyEvent(event)
+            val handled = original.dispatchKeyEvent(event)
+            input.onNativePageKey(event, page)
+            handled
         }
     }
 

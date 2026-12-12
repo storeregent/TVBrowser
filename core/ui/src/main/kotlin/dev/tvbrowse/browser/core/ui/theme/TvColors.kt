@@ -17,6 +17,7 @@ object TvColors {
     val Warning = Color(0xFFFFB020)
     val Success = Color(0xFF4CD964)
     val Accent = Color(0xFFFFC83D)
+    const val PageFocusAlpha = 0.32f
     val TextPrimary = Color(0xFFF5F7FA)
     val TextSecondary = Color(0xFFAEB6C2)
     val Error = Color(0xFFFF6B6B)

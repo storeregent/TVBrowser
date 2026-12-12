@@ -3,6 +3,7 @@ package dev.tvbrowse.browser.feature.browser
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.view.Choreographer
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -17,6 +18,8 @@ import androidx.lifecycle.LifecycleOwner
 import dev.tvbrowse.browser.core.engine.CursorState
 import dev.tvbrowse.browser.core.engine.PageInputMode
 import dev.tvbrowse.browser.core.ui.EngineSurface
+import dev.tvbrowse.browser.core.ui.PageFocusRect
+import dev.tvbrowse.browser.core.ui.PageFocusResult
 import dev.tvbrowse.browser.core.ui.PageScrollUp
 
 /**
@@ -32,6 +35,8 @@ class InputController(
     private val onMenu: () -> Unit = {},
     private val onFocusHud: () -> Unit = {},
     private val onExitScroll: () -> Unit = {},
+    private val onFocusFallback: () -> Unit = {},
+    private val focusRequestValid: (Long) -> Boolean = { true },
     private val onIdleTrace: (String, Long?, Boolean) -> Unit = { _, _, _ -> },
 ) {
     private val handler by lazy { Handler(Looper.getMainLooper()) }
@@ -58,6 +63,19 @@ class InputController(
         }
     }
     private var cursorSurface: EngineSurface? = null
+    private var focusPageId = 0L
+    internal var focusRect by mutableStateOf<PageFocusRect?>(null)
+        private set
+    private val focusQuery by lazy {
+        FocusQueryCoordinator<PageFocusResult>(
+            postFrame = { work -> Choreographer.getInstance().postFrameCallback { work() } },
+            query = { callback ->
+                val surface = cursorSurface
+                if (surface == null) callback(PageFocusResult.Invalid) else surface.focusedElementBounds(callback)
+            },
+            onResult = ::onFocusBounds,
+        )
+    }
     private var topQueryGeneration = 0L
     private var topLastQuery = Long.MIN_VALUE
     private var topStopped = false
@@ -90,6 +108,7 @@ class InputController(
         active: Boolean,
         mode: PageInputMode,
         fullscreen: Boolean,
+        pageId: Long,
     ) {
         if (this.fullscreen != fullscreen) {
             this.fullscreen = fullscreen
@@ -99,6 +118,10 @@ class InputController(
         pageMode = mode
         val wasVisible = cursor.visible
         cursorSurface = surface
+        focusPageId = pageId
+        val focusActive = active && mode == PageInputMode.Focus && !fullscreen
+        focusQuery.configure(focusActive, pageId)
+        if (!focusActive) focusRect = null
         cursor.layout(geometry)
         cursor.setActive(active && mode == PageInputMode.Cursor)
         if (!wasVisible && cursor.visible) restartIdleTimer("visible")
@@ -106,12 +129,42 @@ class InputController(
     }
 
     internal fun endCursorPage() {
+        focusQuery.configure(false, focusPageId)
+        focusRect = null
         cursor.endPage()
         resetTopQuery()
         cancelIdleTimer()
         fullscreen = false
         idlePolicy.setFullscreen(false)
         cursorSurface = null
+    }
+
+    /** Called after native dispatch so Chromium chooses focus itself. */
+    fun onNativePageKey(event: KeyEvent, allowed: Boolean) {
+        if (allowed && pageKeyOwner(pageMode, PageKey.Direction) == PageKeyOwner.NativePage &&
+            event.action == KeyEvent.ACTION_DOWN && event.keyCode in DIRECTION_KEYS
+        ) {
+            focusQuery.invalidate(fromKey = true)
+        }
+    }
+
+    internal fun onPageGeometryChanged() {
+        focusQuery.invalidate(fromKey = false)
+    }
+
+    private fun onFocusBounds(result: PageFocusResult, fromKey: Boolean) {
+        if (!focusRequestValid(focusPageId)) return
+        when (result) {
+            is PageFocusResult.Visible -> focusRect = result.rect
+            PageFocusResult.None -> {
+                focusRect = null
+                if (fromKey) {
+                    cursor.recenter()
+                    onFocusFallback()
+                }
+            }
+            PageFocusResult.Invalid -> Unit
+        }
     }
 
     @Suppress("ReturnCount") // Each unavailable input prerequisite fails closed.
@@ -219,7 +272,9 @@ class InputController(
         if (event.action == KeyEvent.ACTION_UP && scrollKeys.remove(event.keyCode)) return true
         if (event.action != KeyEvent.ACTION_DOWN) return false
         if (event.keyCode in scrollKeys) return true
-        if (!allowed || pageMode != PageInputMode.Scroll || event.keyCode !in DIRECTION_KEYS) return false
+        if (!allowed || pageKeyOwner(pageMode, PageKey.Direction) != PageKeyOwner.Scroll ||
+            event.keyCode !in DIRECTION_KEYS
+        ) return false
         if (event.repeatCount != 0) return true
         val horizontal = event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT
         val direction = if (event.keyCode == KeyEvent.KEYCODE_DPAD_UP || event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
@@ -319,11 +374,14 @@ class InputController(
         val result = okPress.up(SystemClock.uptimeMillis())
         if (result == OkPressResult.OpenMenu && captureAllowed()) onMenu()
         if (result == OkPressResult.Replay && captureAllowed()) {
-            if (cursorAllowed()) {
-                if (pageMode == PageInputMode.Cursor) clickCursor() else onExitScroll()
-            } else {
-                initialDown?.let(replay)
-                replay(KeyEvent(event))
+            when {
+                cursorAllowed() && pageKeyOwner(pageMode, PageKey.ShortOk) == PageKeyOwner.Cursor -> clickCursor()
+                cursorAllowed() && pageKeyOwner(pageMode, PageKey.ShortOk) == PageKeyOwner.CursorRestore ->
+                    onExitScroll()
+                else -> {
+                    initialDown?.let(replay)
+                    replay(KeyEvent(event))
+                }
             }
         }
         clearPress()
