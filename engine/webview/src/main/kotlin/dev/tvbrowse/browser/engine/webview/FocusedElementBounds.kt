@@ -22,7 +22,10 @@ private fun parseFocusRect(match: MatchResult): FocusBoundsResult {
     return if (values.size != RECT_COMPONENTS || values.any { !it.isFinite() || it !in 0.0..MAX_FOCUS_COORDINATE }) {
         FocusBoundsResult.Invalid
     } else {
-        val (left, top, right, bottom) = values
+        val left = values[0]
+        val top = values[1]
+        val right = values[2]
+        val bottom = values[3]
         if (right <= left || bottom <= top) {
             FocusBoundsResult.Invalid
         } else {

@@ -110,7 +110,9 @@ class DataStoreBrowserPreferencesTest {
         val firstJob = SupervisorJob()
         try {
             val prefs = DataStoreBrowserPreferences.create(
-                { file }, CoroutineScope(firstJob + Dispatchers.IO), Distribution.Gms,
+                { file },
+                CoroutineScope(firstJob + Dispatchers.IO),
+                Distribution.Gms,
             )
             prefs.setPageInputMode(PageInputMode.Focus)
             prefs.setPageInputMode(PageInputMode.Scroll)
@@ -121,7 +123,9 @@ class DataStoreBrowserPreferencesTest {
         val secondJob = SupervisorJob()
         try {
             val prefs = DataStoreBrowserPreferences.create(
-                { file }, CoroutineScope(secondJob + Dispatchers.IO), Distribution.Gms,
+                { file },
+                CoroutineScope(secondJob + Dispatchers.IO),
+                Distribution.Gms,
             )
             assertEquals(PageInputMode.Focus, prefs.values.first().pageInputMode)
             prefs.setPageInputMode(PageInputMode.Cursor)
