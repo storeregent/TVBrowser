@@ -19,22 +19,9 @@ def annotations(api: str, out: Path) -> list[str]:
     except OSError:
         return ["::error title=I-2 - BLOCKED::No instrumentation output; no decisions can be made."]
     observations = [line[len(PREFIX):] for line in text.splitlines() if line.startswith(PREFIX)]
-    cursor = [line[len(CURSOR_PREFIX):] for line in text.splitlines() if line.startswith(CURSOR_PREFIX)]
-    hints = [line[len(UA_CH_PREFIX):] for line in text.splitlines() if line.startswith(UA_CH_PREFIX)]
-    hint_lines = ["::warning title=UA-CH - NOT TESTED::No Client Hints observation was reported."]
-    if hints:
-        hint_lines = ["::notice title=UA-CH::" + hints[-1][:MAX_LENGTH].replace("%", "%25").replace("\r", "")]
-    cursor_lines = [
-        "::notice title=Cursor measurement::" + row[:MAX_LENGTH].replace("%", "%25").replace("\r", "")
-        for row in cursor[:10]
-    ]
-    if len(cursor) > 10 or any(len(row) > MAX_LENGTH for row in cursor):
-        cursor_lines.append("::error title=Cursor measurements - BLOCKED::Observation output exceeds its limit.")
     if not observations:
         return [
             "::error title=I-2 - BLOCKED::No I-2 observations; no decisions can be made.",
-            *cursor_lines,
-            *hint_lines,
         ]
     parts: list[str] = []
     current = ""
@@ -74,13 +61,36 @@ def annotations(api: str, out: Path) -> list[str]:
         lines.append(
             "::error title=I-2 - BLOCKED::Observations exceed annotation capacity; see job log and fix output.",
         )
-    return lines + cursor_lines + hint_lines
+    return lines
+
+
+def auxiliary_annotations(api: str, out: Path, prefix: str, title: str) -> list[str]:
+    if api != "36":
+        return [f"::notice title={title} API {api}::Observations run on API 36."]
+    try:
+        text = (out / "instrumentation.txt").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        text = ""
+    rows = [line[len(prefix):] for line in text.splitlines() if line.startswith(prefix)]
+    if not rows:
+        return [f"::warning title={title} - NOT TESTED::No observation was reported."]
+    if title == "UA-CH":
+        rows = rows[-1:]
+    lines = [f"::notice title={title}::" + row[:MAX_LENGTH].replace("%", "%25").replace("\r", "")
+             for row in rows[:10]]
+    if len(rows) > 10 or any(len(row) > MAX_LENGTH for row in rows):
+        lines.append(f"::error title={title} - BLOCKED::Observation output exceeds its limit.")
+    return lines
 
 
 def main() -> int:
-    if len(sys.argv) != 3:
+    if len(sys.argv) != 4 or sys.argv[3] not in ("i2", "cursor", "ua-ch"):
         return 2
-    print("\n".join(annotations(sys.argv[1], Path(sys.argv[2]))))
+    api, out, section = sys.argv[1], Path(sys.argv[2]), sys.argv[3]
+    lines = (annotations(api, out) if section == "i2" else
+             auxiliary_annotations(api, out, CURSOR_PREFIX, "Cursor measurement") if section == "cursor" else
+             auxiliary_annotations(api, out, UA_CH_PREFIX, "UA-CH"))
+    print("\n".join(lines))
     return 0
 
 

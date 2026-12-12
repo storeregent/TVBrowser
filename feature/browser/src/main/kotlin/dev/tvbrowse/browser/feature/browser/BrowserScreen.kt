@@ -24,7 +24,7 @@ fun BrowserScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     SideEffect {
         inputController.render(BrowserReducer.backDecision(state))
-        engineSurface.setPageFocusable(state.pageError == null && state.pendingSearch == null)
+        engineSurface.setPageFocusable(!state.hasBlockingModal())
     }
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -63,3 +63,7 @@ fun BrowserScreen(
         }
     }
 }
+
+/** A browser-owned modal must win focus over both page and HUD. */
+internal fun UiState.hasBlockingModal(): Boolean =
+    pageError != null || pendingSearch != null || signInDialog || externalTarget != null || recoveryLimitShown

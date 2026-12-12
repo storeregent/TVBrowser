@@ -101,7 +101,7 @@ class WebViewTestHooks @Inject constructor(
     fun liveWebViewId(): Int? = owner.liveWebView?.let(System::identityHashCode)
 
     /** Screen coordinates of the live page, for cursor-driven instrumented regression tests. */
-    fun livePageBounds(): Rect? = owner.liveWebView?.let { view ->
+    fun livePageBounds(): Rect? = owner.inputTargetView?.let { view ->
         if (!view.isAttachedToWindow || view.width <= 0 || view.height <= 0) return@let null
         val origin = IntArray(2)
         view.getLocationOnScreen(origin)

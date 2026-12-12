@@ -156,6 +156,22 @@ class CursorMotionSessionTest {
     }
 
     @Test
+    fun targetBoundsChangesClampWithoutRecentering() {
+        val cursor = CursorMotionSession(SessionScheduler()) { 0L }
+        cursor.layout(geometry)
+        cursor.setActive(true)
+        val narrower = CursorPageGeometry(
+            CursorScreenRect(0.0, 0.0, 800.0, 600.0), 0.0, 16.0, CursorPoint(0.0, 0.0),
+        )
+        cursor.layout(narrower)
+        assertEquals(784.0, cursor.position.x, EPSILON)
+        assertEquals(584.0, cursor.position.y, EPSILON)
+        cursor.layout(geometry)
+        assertEquals(784.0, cursor.position.x, EPSILON)
+        assertEquals(584.0, cursor.position.y, EPSILON)
+    }
+
+    @Test
     fun pageCloseAndReopenResetsToTheNewCenter() {
         val cursor = CursorMotionSession(SessionScheduler()) { 0L }
         cursor.layout(geometry)

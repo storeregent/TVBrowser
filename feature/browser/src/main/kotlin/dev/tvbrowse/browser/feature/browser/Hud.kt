@@ -92,8 +92,9 @@ internal fun Hud(
             if (!hadFocus) onIntent(BrowserIntent.HudFocusLost)
         }
     }
-    LaunchedEffect(state.hudFocused, state.hudMenuOpen) {
-        if (state.hudFocused) {
+    val modalVisible = state.hasBlockingModal()
+    LaunchedEffect(state.hudFocused, state.hudMenuOpen, modalVisible) {
+        if (state.hudFocused && !modalVisible) {
             if (state.hudMenuOpen) homeFocus.requestFocus() else backFocus.requestFocus()
         }
     }

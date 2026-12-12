@@ -16,12 +16,23 @@ class CursorIdlePolicyTest {
     }
 
     @Test
+    fun enteringFullscreenKeepsLastInputAndShortensPendingDeadline() {
+        val policy = CursorIdlePolicy()
+        policy.activate(100L)
+        assertFalse(policy.isExpired(1_500L))
+        policy.setFullscreen(true)
+        assertFalse(policy.isExpired(1_599L))
+        assertTrue(policy.isExpired(1_600L))
+        assertTrue(policy.remaining(1_700L) == 0L)
+    }
+
+    @Test
     fun fullscreenUsesShorterDeadlineAndInactiveNeverExpires() {
         val policy = CursorIdlePolicy()
         policy.activate(0L)
-        policy.setFullscreen(true, 200L)
-        assertFalse(policy.isExpired(1_699L))
-        assertTrue(policy.isExpired(1_700L))
+        policy.setFullscreen(true)
+        assertFalse(policy.isExpired(1_499L))
+        assertTrue(policy.isExpired(1_500L))
         policy.deactivate()
         assertFalse(policy.isExpired(Long.MAX_VALUE))
     }

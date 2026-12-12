@@ -27,7 +27,7 @@ class WebViewEngineSurface @Inject constructor(private val owner: WebViewProcess
 
     @Suppress("ReturnCount") // An absent, detached, or unmeasured page has no usable rectangle.
     private fun pageScreenBounds(): PageScreenBounds? {
-        val view = owner.liveWebView ?: return null
+        val view = owner.inputTargetView ?: return null
         if (view.width <= 0 || view.height <= 0 || !view.isAttachedToWindow) return null
         val point = IntArray(2)
         view.getLocationOnScreen(point)
@@ -35,24 +35,26 @@ class WebViewEngineSurface @Inject constructor(private val owner: WebViewProcess
     }
 
     override fun cursorHover(x: Float, y: Float) {
-        owner.liveWebView?.let { WebViewCursorInput.hover(it, x, y) }
+        owner.inputTargetView?.let { WebViewCursorInput.hover(it, x, y) }
     }
 
     override fun cursorTap(x: Float, y: Float) {
-        owner.liveWebView?.let { WebViewCursorInput.tap(it, x, y) }
+        owner.inputTargetView?.let { WebViewCursorInput.tap(it, x, y) }
     }
 
     override fun cursorScroll(x: Float, y: Float, horizontal: Float, vertical: Float) {
-        owner.liveWebView?.let { WebViewCursorInput.scroll(it, x, y, horizontal, vertical) }
+        owner.inputTargetView?.let { WebViewCursorInput.scroll(it, x, y, horizontal, vertical) }
     }
 
     @Suppress("DEPRECATION") // WebView scale converts physical view pixels to CSS pixels for elementFromPoint.
     override fun canScrollUpAt(x: Float, y: Float, callback: (PageScrollUp) -> Unit) {
+        val target = owner.inputTargetView
         val view = owner.liveWebView
-        if (view == null || view.scale <= 0f) {
+        if (target == null || view == null || view.scale <= 0f) {
             callback(PageScrollUp.Unknown)
             return
         }
+        // JavaScript runs in the live document, using the current input target's viewport coordinates.
         PageScript(view).canScrollUpAt(x / view.scale, y / view.scale) { result ->
             callback(
                 when (result) {
@@ -65,13 +67,13 @@ class WebViewEngineSurface @Inject constructor(private val owner: WebViewProcess
     }
 
     override fun scrollPage(horizontal: Boolean, direction: Int) {
-        val view = owner.liveWebView ?: return
+        val view = owner.inputTargetView ?: return
         val distance = ((if (horizontal) view.width else view.height) * PAGE_FRACTION * direction).toInt()
         if (horizontal) view.scrollBy(distance, 0) else view.scrollBy(0, distance)
     }
 
     override fun canScroll(horizontal: Boolean, direction: Int): Boolean {
-        val view = owner.liveWebView ?: return false
+        val view = owner.inputTargetView ?: return false
         return if (horizontal) view.canScrollHorizontally(direction) else view.canScrollVertically(direction)
     }
 

@@ -8,9 +8,8 @@ internal class CursorIdlePolicy {
     fun activate(now: Long) { lastInput = now }
     fun deactivate() { lastInput = null }
     fun input(now: Long) { if (lastInput != null) lastInput = now }
-    fun setFullscreen(value: Boolean, now: Long) {
+    fun setFullscreen(value: Boolean) {
         fullscreen = value
-        input(now)
     }
     fun remaining(now: Long): Long? = lastInput?.let { last ->
         (timeout - (now - last).coerceAtLeast(0L)).coerceAtLeast(0L)

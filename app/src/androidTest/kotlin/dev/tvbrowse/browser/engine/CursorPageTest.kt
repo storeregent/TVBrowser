@@ -198,6 +198,46 @@ class CursorPageTest {
     }
 
     @Test
+    fun fullscreenVideoPageRoutesCursorClickWheelAndBackToCustomView() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            robot.typeAddress(robot.pageUrl("cursor-fullscreen-video.html"))
+            robot.waitForPageText("Fullscreen video cursor test")
+            waitForCursorCondition("video cursor", PAGE_TIMEOUT_MS) { robot.exists(BrowserTestTags.CURSOR) }
+            robot.moveCursorToElementWithDpad("enter")
+            robot.pressKey("DPAD_CENTER")
+            waitForCursorCondition("video fullscreen entry", PAGE_TIMEOUT_MS) {
+                robot.cursorDiagnostics().page.fullscreen
+            }
+            waitForCursorCondition("fullscreen cursor", PAGE_TIMEOUT_MS) { robot.exists(BrowserTestTags.CURSOR) }
+            assertCursorInsideTarget()
+            robot.moveCursorToElementWithDpad("click")
+            robot.pressKey("DPAD_CENTER")
+            waitForCursorCondition("fullscreen click", PAGE_TIMEOUT_MS) { robot.evaluate("window.clicks") == "1" }
+            assertEquals("1", robot.evaluate("window.clicks"))
+            withHeldKey(KeyEvent.KEYCODE_DPAD_DOWN) {
+                waitForCursorCondition("fullscreen wheel scroll", SCROLL_TIMEOUT_MS) {
+                    robot.evaluate("document.getElementById('scroller').scrollTop > 0") == "true"
+                }
+            }
+            robot.pressKey("BACK")
+            waitForCursorCondition("fullscreen exit", PAGE_TIMEOUT_MS) { !robot.cursorDiagnostics().page.fullscreen }
+            waitForCursorCondition("cursor after fullscreen", PAGE_TIMEOUT_MS) { robot.exists(BrowserTestTags.CURSOR) }
+            assertCursorInsideTarget()
+        }
+    }
+
+    private fun assertCursorInsideTarget() {
+        val bounds = java.util.concurrent.atomic.AtomicReference<android.graphics.Rect?>()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            bounds.set(robot.hooks.webViewTestHooks().livePageBounds())
+        }
+        val rect = checkNotNull(bounds.get())
+        val point = robot.cursorDiagnostics().cursor
+        assertTrue("cursor outside input target: $point $rect", point.x >= rect.left && point.x <= rect.right)
+        assertTrue("cursor outside input target: $point $rect", point.y >= rect.top && point.y <= rect.bottom)
+    }
+
+    @Test
     fun t30MouseEventHidesTheVirtualCursor() {
         ActivityScenario.launch(MainActivity::class.java).use {
             robot.typeAddress(robot.pageUrl("cursor-controls.html"))
@@ -237,14 +277,22 @@ class CursorPageTest {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 robot.typeAddress(robot.pageUrl("a.html"))
                 robot.waitForPageText(PAGE_A_TEXT)
-                compose.waitUntil(PAGE_TIMEOUT_MS) { robot.exists(BrowserTestTags.CURSOR) }
+                waitForCursorCondition("$exitKey initial cursor", PAGE_TIMEOUT_MS) {
+                    robot.exists(BrowserTestTags.CURSOR)
+                }
                 pushToTopWall(scenario)
                 val before = compose.onNodeWithTag(BrowserTestTags.CURSOR).fetchSemanticsNode().boundsInRoot
                 robot.pressKey("DPAD_UP")
-                robot.waitUntilFocused(BrowserTestTags.HUD_BACK)
+                try {
+                    robot.waitUntilFocused(BrowserTestTags.HUD_BACK)
+                } catch (error: AssertionError) {
+                    throw AssertionError("$exitKey fresh UP HUD focus: ${robot.cursorDiagnostics()}", error)
+                }
                 compose.onNodeWithTag(BrowserTestTags.HUD_BACK).assertIsFocused()
                 robot.pressKey(exitKey)
-                compose.waitUntil(PAGE_TIMEOUT_MS) { robot.exists(BrowserTestTags.CURSOR) }
+                waitForCursorCondition("$exitKey cursor after HUD exit", PAGE_TIMEOUT_MS) {
+                    robot.exists(BrowserTestTags.CURSOR)
+                }
                 assertTrue("HUD is hidden", !robot.exists(BrowserTestTags.HUD))
                 val after = compose.onNodeWithTag(BrowserTestTags.CURSOR).fetchSemanticsNode().boundsInRoot
                 assertEquals(before.center.x, after.center.x, 0.5f)
@@ -279,7 +327,7 @@ class CursorPageTest {
             top = checkNotNull(robot.hooks.webViewTestHooks().livePageBounds()).top
         }
         withHeldKey(KeyEvent.KEYCODE_DPAD_UP) {
-            compose.waitUntil(CURSOR_EDGE_TIMEOUT_MS) {
+            waitForCursorCondition("held UP reaches top wall", CURSOR_EDGE_TIMEOUT_MS) {
                 robot.cursorDiagnostics().cursor.y <= top + 8f * density + 1f
             }
         }
@@ -410,6 +458,8 @@ class CursorPageTest {
             robot.typeAddress(robot.pageUrl("w13-google-redirect"))
             compose.waitUntil(PAGE_TIMEOUT_MS) { robot.exists(BrowserTestTags.SIGN_IN_DIALOG) }
             robot.waitUntilFocused(BrowserTestTags.SIGN_IN_OK)
+            assertTrue("dialog must keep focus instead of the page", !robot.cursorDiagnostics().page.focused)
+            compose.onNodeWithTag(BrowserTestTags.SIGN_IN_OK).assertIsFocused()
         }
     }
 

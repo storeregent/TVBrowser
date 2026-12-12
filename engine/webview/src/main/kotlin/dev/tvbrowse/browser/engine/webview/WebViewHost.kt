@@ -23,7 +23,10 @@ class WebViewHost @Inject constructor() {
     private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
 
     val isFullscreen: Boolean get() = fullscreenView != null
-    val pageHasFocus: Boolean get() = fullscreenView?.hasFocus() ?: (webView?.hasFocus() == true)
+    val pageHasFocus: Boolean get() = inputTargetView()?.hasFocus() == true
+
+    /** The custom view owns Chromium input while fullscreen; otherwise input belongs to the WebView. */
+    fun inputTargetView(): View? = fullscreenView ?: webView
 
     /** The live WebView, or null before the first navigation, after a teardown or after the recovery limit. */
     var webView: WebView? = null

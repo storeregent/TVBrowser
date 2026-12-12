@@ -1,6 +1,8 @@
 package dev.tvbrowse.browser.engine
 
 import android.os.Bundle
+import android.os.SystemClock
+import android.view.KeyEvent
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.core.app.ActivityScenario
@@ -9,6 +11,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import dev.tvbrowse.browser.MainActivity
 import dev.tvbrowse.browser.engine.BrowserRobot.Companion.PAGE_A_TEXT
 import dev.tvbrowse.browser.feature.browser.BrowserTestTags
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -31,15 +34,39 @@ class ShellObservationTest {
 
     @Test
     fun t17ObserveUnhandledUpAtPageTop() {
-        ActivityScenario.launch(MainActivity::class.java).use {
+        runCatching { observeFreshUp() }
+            .onFailure { error -> report("T-17: FAIL ${error.javaClass.simpleName}: ${error.message}") }
+            .getOrThrow()
+    }
+
+    private fun observeFreshUp() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             openObservationPage()
-            robot.pressKey("DPAD_UP")
+            var wall = 0f
+            scenario.onActivity {
+                wall = checkNotNull(robot.hooks.webViewTestHooks().livePageBounds()).top +
+                    8f * it.resources.displayMetrics.density
+            }
+            val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+            val down = SystemClock.uptimeMillis()
+            fun event(action: Int) = KeyEvent(down, SystemClock.uptimeMillis(), action, KeyEvent.KEYCODE_DPAD_UP, 0)
+            val reachedWall = try {
+                check(automation.injectInputEvent(event(KeyEvent.ACTION_DOWN), true))
+                compose.waitUntil(PAGE_TIMEOUT_MS) { robot.cursorDiagnostics().cursor.y <= wall + 1f }
+                true
+            } finally {
+                automation.injectInputEvent(event(KeyEvent.ACTION_UP), true)
+            }
+            assertTrue("cursor must reach top wall", reachedWall)
+            robot.pressKey("DPAD_UP") // A fresh press is required after reaching the wall.
             val focused = runCatching {
                 compose.waitUntil(OBSERVATION_TIMEOUT_MS) {
                     runCatching { compose.onNodeWithTag(BrowserTestTags.HUD_BACK).assertIsFocused() }.isSuccess
                 }
             }.isSuccess
-            report(if (focused) "T-17: PASS UP focused HUD Back" else "T-17: NOT TESTED UP did not focus HUD Back")
+            val result = if (focused) "PASS fresh UP focused HUD Back" else "FAIL fresh UP did not focus HUD Back"
+            report("T-17: $result")
+            assertTrue("fresh UP at top did not focus HUD: ${robot.cursorDiagnostics()}", focused)
         }
     }
 

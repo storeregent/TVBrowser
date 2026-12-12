@@ -405,7 +405,15 @@ jobs:
 
       - name: Publish I-2 observations
         if: always()
-        run: python3 -B config/ci/annotate_i2_results.py ${{ matrix.api-level }} "emulator-out/api-${{ matrix.api-level }}"
+        run: python3 -B config/ci/annotate_i2_results.py ${{ matrix.api-level }} "emulator-out/api-${{ matrix.api-level }}" i2
+
+      - name: Publish cursor measurements
+        if: always()
+        run: python3 -B config/ci/annotate_i2_results.py ${{ matrix.api-level }} "emulator-out/api-${{ matrix.api-level }}" cursor
+
+      - name: Publish secure-origin UA-CH
+        if: always()
+        run: python3 -B config/ci/annotate_i2_results.py ${{ matrix.api-level }} "emulator-out/api-${{ matrix.api-level }}" ua-ch
 
       - name: Upload emulator evidence
         if: always()

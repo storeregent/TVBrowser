@@ -83,3 +83,15 @@ acceptance remains NOT TESTED.
   fullscreen state. Their root causes are **UNVERIFIED**; run 3 prints named waits and input snapshots. The HUD
   focus handoff could affect the Scroll test; the 3-second fullscreen hide wait needs a fresh observation rather
   than assuming a timer or focus defect.
+
+## Run 3 follow-up (run 4 candidate)
+
+Run 3 ([48896584817](https://github.com/storeregent/TVBrowser/actions/runs/48896584817)) passed the cursor robot and T-26 after the overlay semantics fix; the Lead confirmed the modifier-order defect as the shared F-1/F-2 test-path cause. API 36 had four failures: fullscreen idle, T-32, T-34 and the long-OK regression; API 26 and P5 passed. Run 4 is **NOT TESTED**.
+
+- R-1: entering fullscreen reset the idle policy's last-input time, even though the earlier input was the deadline origin. The mode transition now retains that timestamp and reschedules the pending handler against the shorter deadline. The device failure's complete cause is **UNVERIFIED** until run 4.
+- R-2 and R-4: named waits, input snapshots, history and navigation trace are added to locate the failure; the actual timed-out operation and navigation cause remain **UNVERIFIED**.
+- R-3: page focus was permitted during sign-in and other browser modals, and HUD could request focus during the same transition. Both focus requests are now blocked while modal; whether this explains the observed T-34 timeout is **UNVERIFIED**. T-34 checks the modal owns focus.
+- R-5: Chromium's `FullScreenState` replaces the WebView's active view methods with `NullAwViewMethods` and gives the active methods to the custom view. The host now selects that view for geometry and direct input. The fixed page query still uses the public WebView JavaScript API to query the same document, with input-target-local coordinates and current page scale; its fullscreen behavior is **NOT TESTED** until the new local video fixture runs. Bounds transitions clamp without recentering.
+- The secure-origin UA-CH annotation now has its own workflow step, separate from I-2 and cursor measurements, with a per-step notice-limit test. T-17 now reaches the wall and sends a fresh UP; both observations remain **NOT TESTED** until run 4.
+
+No FR-14b media-key behavior is included. The founder's physical-device APK/commit remains unknown; Haier acceptance is **NOT TESTED**.

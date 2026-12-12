@@ -3,7 +3,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from config.ci.annotate_i2_results import annotations
+from config.ci.annotate_i2_results import (
+    CURSOR_PREFIX,
+    UA_CH_PREFIX,
+    annotations,
+    auxiliary_annotations,
+)
 
 
 class I2AnnotationsTest(unittest.TestCase):
@@ -104,7 +109,7 @@ class I2AnnotationsTest(unittest.TestCase):
                 "INSTRUMENTATION_STATUS: cursor_result=T-33 meta innerWidth=960\n"
                 "INSTRUMENTATION_STATUS: cursor_result=T-35 Janky frames: 2 (1.0%)\n"
             )
-            text = "\n".join(annotations("36", Path(directory)))
+            text = "\n".join(auxiliary_annotations("36", Path(directory), CURSOR_PREFIX, "Cursor measurement"))
             self.assertIn("T-33 meta innerWidth=960", text)
             self.assertIn("T-35 Janky frames: 2 (1.0%25)", text)
 
@@ -112,14 +117,28 @@ class I2AnnotationsTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "instrumentation.txt"
             path.write_text("INSTRUMENTATION_STATUS: i2_result=viewport baseline meta: x\n")
-            self.assertIn("UA-CH - NOT TESTED", "\n".join(annotations("36", Path(directory))))
+            self.assertIn("UA-CH - NOT TESTED", "\n".join(auxiliary_annotations("36", Path(directory), UA_CH_PREFIX, "UA-CH")))
             path.write_text(
                 "INSTRUMENTATION_STATUS: i2_result=viewport baseline meta: x\n"
                 'INSTRUMENTATION_STATUS: ua_ch_result=mobile=?0 platform=Linux js={"mobile":false}\n'
             )
-            text = "\n".join(annotations("36", Path(directory)))
+            text = "\n".join(auxiliary_annotations("36", Path(directory), UA_CH_PREFIX, "UA-CH"))
             self.assertIn("::notice title=UA-CH::mobile=?0 platform=Linux", text)
             self.assertNotIn("UA-CH - NOT TESTED", text)
+
+    def test_each_workflow_step_emits_at_most_ten_notices(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory)
+            (out / "instrumentation.txt").write_text(
+                "".join(f"{prefix}row {i}: " + "x" * 2700 + "\n"
+                        for prefix in ("INSTRUMENTATION_STATUS: i2_result=",
+                                       "INSTRUMENTATION_STATUS: cursor_result=",
+                                       "INSTRUMENTATION_STATUS: ua_ch_result=") for i in range(12))
+            )
+            for lines in (annotations("36", out),
+                          auxiliary_annotations("36", out, CURSOR_PREFIX, "Cursor measurement"),
+                          auxiliary_annotations("36", out, UA_CH_PREFIX, "UA-CH")):
+                self.assertLessEqual(sum(line.startswith("::notice") for line in lines), 10)
 
     def test_api_26_is_not_mislabeled_missing(self):
         self.assertIn("API 36", "\n".join(annotations("26", Path("."))))

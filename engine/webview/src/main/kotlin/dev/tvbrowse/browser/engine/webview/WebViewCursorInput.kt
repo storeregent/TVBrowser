@@ -3,23 +3,23 @@ package dev.tvbrowse.browser.engine.webview
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
-import android.webkit.WebView
+import android.view.View
 
 /** Candidate C from I-2: direct mouse hover and a touchscreen tap; never re-enters Activity dispatch. */
 internal object WebViewCursorInput {
-    fun hover(view: WebView, x: Float, y: Float) {
+    fun hover(view: View, x: Float, y: Float) {
         val now = SystemClock.uptimeMillis()
         dispatch(view, x to y, MotionEvent.ACTION_HOVER_MOVE, now, mouse = true)
     }
 
-    fun tap(view: WebView, x: Float, y: Float) {
+    fun tap(view: View, x: Float, y: Float) {
         val now = SystemClock.uptimeMillis()
         view.requestFocus()
         dispatch(view, x to y, MotionEvent.ACTION_DOWN, now, mouse = false)
         dispatch(view, x to y, MotionEvent.ACTION_UP, now, mouse = false)
     }
 
-    fun scroll(view: WebView, x: Float, y: Float, horizontal: Float, vertical: Float) {
+    fun scroll(view: View, x: Float, y: Float, horizontal: Float, vertical: Float) {
         val properties = MotionEvent.PointerProperties().apply {
             id = 0
             toolType = MotionEvent.TOOL_TYPE_MOUSE
@@ -54,7 +54,7 @@ internal object WebViewCursorInput {
         }
     }
 
-    private fun dispatch(view: WebView, point: Pair<Float, Float>, action: Int, downTime: Long, mouse: Boolean) {
+    private fun dispatch(view: View, point: Pair<Float, Float>, action: Int, downTime: Long, mouse: Boolean) {
         val properties = MotionEvent.PointerProperties().apply {
             id = 0
             toolType = if (mouse) MotionEvent.TOOL_TYPE_MOUSE else MotionEvent.TOOL_TYPE_FINGER

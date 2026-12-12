@@ -90,7 +90,7 @@ class InputController(
     ) {
         if (this.fullscreen != fullscreen) {
             this.fullscreen = fullscreen
-            idlePolicy.setFullscreen(fullscreen, SystemClock.uptimeMillis())
+            idlePolicy.setFullscreen(fullscreen)
             if (cursor.visible) scheduleCursorHide()
         }
         pageMode = mode
@@ -107,7 +107,7 @@ class InputController(
         resetTopQuery()
         cancelIdleTimer()
         fullscreen = false
-        idlePolicy.setFullscreen(false, SystemClock.uptimeMillis())
+        idlePolicy.setFullscreen(false)
         cursorSurface = null
     }
 

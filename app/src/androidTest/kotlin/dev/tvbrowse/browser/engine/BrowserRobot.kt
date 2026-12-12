@@ -165,7 +165,14 @@ internal class BrowserRobot(private val compose: ComposeTestRule) {
 
     /** Waits until the live page's text contains [text]: the page is really displayed, not only loaded. */
     fun waitForPageText(text: String) {
-        await("page text '$text'") { evaluate(BODY_TEXT)?.contains(text) == true }
+        try {
+            await("page text '$text'") { evaluate(BODY_TEXT)?.contains(text) == true }
+        } catch (error: AssertionError) {
+            val input = runCatching { cursorDiagnostics().toString() }.getOrElse { "unavailable: $it" }
+            val history = runCatching { historySnapshot().toString() }.getOrElse { "unavailable: $it" }
+            val trace = runCatching { describeNavigationTrace() }.getOrElse { "unavailable: $it" }
+            throw AssertionError("${error.message}; input=$input; history=$history; navigation=$trace", error)
+        }
     }
 
     /** Move the cursor using remote short presses, then leave OK to the test; never script-click the page. */

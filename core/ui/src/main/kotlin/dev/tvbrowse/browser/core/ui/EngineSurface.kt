@@ -7,7 +7,7 @@ import androidx.compose.ui.Modifier
 /** Result of a bounded hit-tested page scroll query. */
 enum class PageScrollUp { Yes, No, Unknown }
 
-/** Live WebView bounds in physical screen pixels. */
+/** Live input target bounds in physical screen pixels. */
 data class PageScreenBounds(val left: Int, val top: Int, val right: Int, val bottom: Int)
 
 /** Layout and focus are observed independently of page loads and Compose recompositions. */
@@ -27,22 +27,22 @@ interface EngineSurface {
     /** Updates when the live WebView is laid out, moved, attached, detached, or changes focus. */
     val pageState: State<PageSurfaceState>
 
-    /** Candidate C: send synthetic mouse hover directly to the live WebView. Coordinates are local pixels. */
+    /** Candidate C: send synthetic mouse hover to the active page input target, in local pixels. */
     fun cursorHover(x: Float, y: Float)
 
-    /** Candidate C: send exactly one synthetic touchscreen tap directly to the live WebView. */
+    /** Candidate C: send exactly one synthetic touchscreen tap directly to the active page input target. */
     fun cursorTap(x: Float, y: Float)
 
-    /** Wheel axes are Android scroll units; coordinates are WebView-local pixels. */
+    /** Wheel axes are Android scroll units; coordinates are input-target-local pixels. */
     fun cursorScroll(x: Float, y: Float, horizontal: Float, vertical: Float)
 
-    /** Hit-test in WebView-local physical pixels; callback is delivered on the main thread. */
+    /** Hit-test in input-target-local physical pixels; callback is delivered on the main thread. */
     fun canScrollUpAt(x: Float, y: Float, callback: (PageScrollUp) -> Unit)
 
     /** Scroll the outer page by approximately four fifths of its viewport. */
     fun scrollPage(horizontal: Boolean, direction: Int)
 
-    /** Whether the outer WebView can scroll in the requested direction (-1 or +1). */
+    /** Whether the outer input target can scroll in the requested direction (-1 or +1). */
     fun canScroll(horizontal: Boolean, direction: Int): Boolean
 
     /** Fullscreen custom views belong to the page and are dismissed before page navigation. */

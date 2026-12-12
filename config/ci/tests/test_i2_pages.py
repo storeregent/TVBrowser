@@ -57,6 +57,14 @@ class I2PagesTest(unittest.TestCase):
         self.assertFalse(has_meta(self.page("i2-viewport-no-meta.html")))
         self.assertTrue(any(attrs.get("id") == "measurements" for _, attrs in self.page("i2-viewport-meta.html")))
 
+    def test_fullscreen_video_fixture_contains_local_controls(self):
+        elements = self.page("cursor-fullscreen-video.html")
+        ids = {attrs.get("id") for _, attrs in elements}
+        self.assertTrue({"stage", "video", "enter", "click", "scroller"} <= ids)
+        self.assertTrue(any(tag == "video" for tag, _ in elements))
+        self.assertTrue(any(tag == "button" and "requestFullscreen" in attrs.get("onclick", "")
+                            for tag, attrs in elements))
+
     def test_scroll_fixture_has_inner_and_outer_targets(self):
         ids = {attrs.get("id") for _, attrs in self.page("i2-scroll.html")}
         self.assertTrue({"inner", "outer-target", "measurements"} <= ids)
