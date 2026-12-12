@@ -65,6 +65,7 @@ class BrowserEngineContractTest {
             EngineEvent.MediaPermissionUnsupported,
             EngineEvent.BackLandingReturnCancelled,
             EngineEvent.UnhandledUp,
+            EngineEvent.UnhandledDirection(PageDirection.Right, navigationId = 1L, downTime = 123L),
             EngineEvent.SignInBlocked,
         )
         val collected = async { engine.events.take(events.size).toList() }

@@ -3,6 +3,7 @@ package dev.tvbrowse.browser.feature.browser
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -22,6 +23,9 @@ fun BrowserScreen(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(viewModel, inputController) {
+        viewModel.unhandledDirections.collect { event -> inputController.onUnhandledDirection(event) }
+    }
     SideEffect {
         inputController.render(BrowserReducer.backDecision(state))
         engineSurface.setPageFocusable(!state.hasBlockingModal())

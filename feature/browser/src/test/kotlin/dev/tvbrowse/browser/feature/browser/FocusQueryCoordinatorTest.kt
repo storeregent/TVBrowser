@@ -24,7 +24,7 @@ class FocusQueryCoordinatorTest {
         assertEquals(emptyList<Pair<String, Boolean>>(), results)
         frames.removeFirst()()
         requests.removeFirst()("current")
-        assertEquals(listOf("current" to true), results)
+        assertEquals(listOf("current" to false), results)
     }
 
     @Test
@@ -44,4 +44,40 @@ class FocusQueryCoordinatorTest {
         requests.removeFirst()("new page")
         assertEquals(listOf("new page" to false), results)
     }
+    @Test
+    fun laterHandledKeyRevokesUnhandledPermissionEvenWhileQueryIsInFlight() {
+        val frames = ArrayDeque<() -> Unit>()
+        val requests = ArrayDeque<(String) -> Unit>()
+        val results = mutableListOf<Pair<String, Boolean>>()
+        val coordinator = FocusQueryCoordinator<String>(frames::addLast, requests::addLast) { result, unhandled ->
+            results.add(result to unhandled)
+        }
+        coordinator.configure(true, 1)
+        coordinator.invalidate(fromUnhandled = true)
+        frames.removeFirst()()
+        coordinator.invalidate(fromUnhandled = false, newKey = true)
+        requests.removeFirst()("stale none")
+        frames.removeFirst()()
+        requests.removeFirst()("handled none")
+        assertEquals(listOf("handled none" to false), results)
+    }
+
+    @Test
+    fun unhandledCallbackRequiresFreshQueryAfterAKeyQueryAlreadyStarted() {
+        val frames = ArrayDeque<() -> Unit>()
+        val requests = ArrayDeque<(String) -> Unit>()
+        val results = mutableListOf<Pair<String, Boolean>>()
+        val coordinator = FocusQueryCoordinator<String>(frames::addLast, requests::addLast) { result, unhandled ->
+            results.add(result to unhandled)
+        }
+        coordinator.configure(true, 1)
+        coordinator.invalidate(fromUnhandled = false, newKey = true)
+        frames.removeFirst()()
+        coordinator.invalidate(fromUnhandled = true)
+        requests.removeFirst()("before unhandled")
+        frames.removeFirst()()
+        requests.removeFirst()("after unhandled")
+        assertEquals(listOf("after unhandled" to true), results)
+    }
+
 }

@@ -109,6 +109,55 @@ class FocusPageTest {
     }
 
     @Test
+    fun tallHeaderScrollsWithoutFallbackAndEventuallyFocusesFirstLink() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            load("focus-tall.html", "Focus tall page test")
+            val start = checkNotNull(robot.evaluate("window.scrollY")).toDouble()
+            robot.pressKey("DPAD_DOWN")
+            compose.waitUntil(PAGE_TIMEOUT_MS) { checkNotNull(robot.evaluate("window.scrollY")).toDouble() > start }
+            assertNoFallback()
+            for (attempt in 1..12) {
+                if (robot.evaluate("document.activeElement.id") == "\"first-link\"") break
+                val previous = checkNotNull(robot.evaluate("window.scrollY")).toDouble()
+                robot.pressKey("DPAD_DOWN")
+                compose.waitUntil(PAGE_TIMEOUT_MS) {
+                    checkNotNull(robot.evaluate("window.scrollY")).toDouble() > previous ||
+                        robot.evaluate("document.activeElement.id") == "\"first-link\""
+                }
+                assertNoFallback()
+            }
+            assertEquals("\"first-link\"", robot.evaluate("document.activeElement.id"))
+            assertIndicationMatches(scenario, "document.getElementById('first-link')")
+            assertNoFallback()
+        }
+    }
+
+    @Test
+    fun rightAtEndOfRowKeepsFocusAndIndicationWithoutFallback() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            load("focus-row.html", "Focus row test")
+            // Site focus is test setup only; the direction under test is delivered natively.
+            robot.evaluate("document.getElementById('last-link').focus()")
+            scenario.onActivity { it.window.decorView.viewTreeObserver.dispatchOnGlobalLayout() }
+            assertIndicationMatches(scenario, "document.getElementById('last-link')")
+            assertEquals("true", robot.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+            robot.pressKey("DPAD_RIGHT")
+            assertEquals("\"last-link\"", robot.evaluate("document.activeElement.id"))
+            assertIndicationMatches(scenario, "document.getElementById('last-link')")
+            // Allow the asynchronous unhandled-key callback and query to settle before asserting no fallback.
+            Thread.sleep(500)
+            assertNoFallback()
+            assertEquals("\"last-link\"", robot.evaluate("document.activeElement.id"))
+            assertIndicationMatches(scenario, "document.getElementById('last-link')")
+        }
+    }
+
+    private fun assertNoFallback() {
+        assertTrue("Fallback label must not appear", !robot.exists(BrowserTestTags.FOCUS_FALLBACK_LABEL))
+        assertTrue("Cursor mode must not be entered", !robot.exists(BrowserTestTags.CURSOR))
+    }
+
+    @Test
     fun t39EmptyPageFallsBackOnlyAfterADirection() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             load("focus-empty.html", "Focus empty test")

@@ -3,6 +3,7 @@ package dev.tvbrowse.browser.feature.browser
 import dev.tvbrowse.browser.core.engine.EngineCommand
 import dev.tvbrowse.browser.core.engine.EngineEvent
 import dev.tvbrowse.browser.core.engine.EngineUnavailableReason
+import dev.tvbrowse.browser.core.engine.PageDirection
 import dev.tvbrowse.browser.core.engine.RefusalReason
 import dev.tvbrowse.browser.core.engine.UrlDecision
 import org.junit.Assert.assertEquals
@@ -20,6 +21,16 @@ class BrowserReducerTest {
     private fun engine(event: EngineEvent) = BrowserIntent.Engine(event)
 
     private fun open(url: String) = BrowserIntent.SubmitAddress(UrlDecision.Allowed(url))
+
+    @Test
+    fun unhandledUpOpensHudButOtherDirectionsAndOldPagesDoNot() {
+        val page = home.copy(screen = Screen.Page, navigationId = 7L)
+        val up = page.after(engine(EngineEvent.UnhandledDirection(PageDirection.Up, 7L, 10L)))
+        assertTrue(up.hudVisible)
+        assertTrue(up.hudFocused)
+        assertEquals(page, page.after(engine(EngineEvent.UnhandledDirection(PageDirection.Down, 7L, 10L))))
+        assertEquals(page, page.after(engine(EngineEvent.UnhandledDirection(PageDirection.Up, 6L, 10L))))
+    }
 
     @Test
     fun initialStateIsHomeWithOneTab() {

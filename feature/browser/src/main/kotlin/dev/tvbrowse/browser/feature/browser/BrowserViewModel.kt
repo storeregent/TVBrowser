@@ -15,8 +15,10 @@ import dev.tvbrowse.browser.core.engine.TabManager
 import dev.tvbrowse.browser.core.engine.UrlDecision
 import dev.tvbrowse.browser.core.engine.UrlPolicy
 import dev.tvbrowse.browser.core.ui.theme.TvMotion
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -42,6 +44,8 @@ class BrowserViewModel @Inject constructor(
     private val mutableState = MutableStateFlow(BrowserReducer.initialState(openTabs = tabManager.tabs.value.size))
 
     val state: StateFlow<UiState> = mutableState.asStateFlow()
+    private val mutableUnhandledDirections = MutableSharedFlow<EngineEvent.UnhandledDirection>(extraBufferCapacity = 16)
+    internal val unhandledDirections = mutableUnhandledDirections.asSharedFlow()
     private var submissionGeneration = 0L
     private var rememberedMode = PageInputMode.Cursor
     private var temporaryMode = false
@@ -51,7 +55,14 @@ class BrowserViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            engine.events.collect { event -> onIntent(BrowserIntent.Engine(event)) }
+            engine.events.collect { event ->
+                if (event is EngineEvent.UnhandledDirection &&
+                    unhandledDirectionAction(event.direction) == UnhandledAction.Query
+                ) {
+                    mutableUnhandledDirections.tryEmit(event)
+                }
+                onIntent(BrowserIntent.Engine(event))
+            }
         }
         viewModelScope.launch {
             try {

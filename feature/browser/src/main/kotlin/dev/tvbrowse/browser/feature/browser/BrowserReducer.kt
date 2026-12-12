@@ -187,6 +187,14 @@ object BrowserReducer {
             loading = false,
         )
         EngineEvent.UnhandledUp -> state.copy(hudVisible = true, hudFocused = true)
+        is EngineEvent.UnhandledDirection -> if (
+            state.screen == Screen.Page && !state.loading && !state.hasBlockingModal() &&
+            event.navigationId == state.navigationId && unhandledDirectionAction(event.direction) == UnhandledAction.Hud
+        ) {
+            state.copy(hudVisible = true, hudFocused = true)
+        } else {
+            state
+        }
         EngineEvent.SignInBlocked -> state.copy(
             signInDialog = true,
             loading = false,

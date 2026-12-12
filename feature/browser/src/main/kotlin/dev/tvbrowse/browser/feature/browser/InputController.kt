@@ -16,6 +16,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.LifecycleOwner
 import dev.tvbrowse.browser.core.engine.CursorState
+import dev.tvbrowse.browser.core.engine.EngineEvent
+import dev.tvbrowse.browser.core.engine.PageDirection
 import dev.tvbrowse.browser.core.engine.PageInputMode
 import dev.tvbrowse.browser.core.ui.EngineSurface
 import dev.tvbrowse.browser.core.ui.PageFocusRect
@@ -72,6 +74,7 @@ class InputController(
     }
     private var cursorSurface: EngineSurface? = null
     private var focusPageId = 0L
+    private var lastNativeDirection: Pair<PageDirection, Long>? = null
     internal var focusRect by mutableStateOf<PageFocusRect?>(null)
         private set
     private val focusQuery by lazy {
@@ -126,10 +129,14 @@ class InputController(
         pageMode = mode
         val wasVisible = cursor.visible
         cursorSurface = surface
+        if (focusPageId != target.pageId) lastNativeDirection = null
         focusPageId = target.pageId
         val focusActive = active && mode == PageInputMode.Focus && !fullscreen
         focusQuery.configure(focusActive, target.pageId)
-        if (!focusActive) focusRect = null
+        if (!focusActive) {
+            focusRect = null
+            lastNativeDirection = null
+        }
         cursor.layout(geometry)
         cursor.setActive(active && mode == PageInputMode.Cursor)
         if (!wasVisible && cursor.visible) restartIdleTimer("visible")
@@ -139,6 +146,7 @@ class InputController(
     internal fun endCursorPage() {
         focusQuery.configure(false, focusPageId)
         focusRect = null
+        lastNativeDirection = null
         cursor.endPage()
         resetTopQuery()
         cancelIdleTimer()
@@ -147,25 +155,45 @@ class InputController(
         cursorSurface = null
     }
 
-    /** Called after native dispatch so Chromium chooses focus itself. */
+    /** Schedule observation after native handling; an ordinary key alone cannot authorize fallback. */
     fun onNativePageKey(event: KeyEvent, allowed: Boolean) {
         val nativePage = allowed && pageKeyOwner(pageMode, PageKey.Direction) == PageKeyOwner.NativePage
-        if (nativePage && event.action == KeyEvent.ACTION_DOWN && event.keyCode in DIRECTION_KEYS) {
-            focusQuery.invalidate(fromKey = true)
+        val direction = directionOf(event.keyCode)
+        if (nativePage && event.action == KeyEvent.ACTION_DOWN && direction != null) {
+            lastNativeDirection = direction to event.downTime
+            focusQuery.invalidate(fromUnhandled = false, newKey = true)
         }
     }
 
-    internal fun onPageGeometryChanged() {
-        focusQuery.invalidate(fromKey = false)
+    /** Only an unhandled callback for the latest native key and current page authorizes a fallback query. */
+    internal fun onUnhandledDirection(event: EngineEvent.UnhandledDirection) {
+        val matchesKey = lastNativeDirection == (event.direction to event.downTime)
+        if (event.direction != PageDirection.Up && event.navigationId == focusPageId && matchesKey &&
+            pageModeCallbacks.requestValid(focusPageId)
+        ) {
+            focusQuery.invalidate(fromUnhandled = true)
+        }
     }
 
-    private fun onFocusBounds(result: PageFocusResult, fromKey: Boolean) {
+    private fun directionOf(keyCode: Int): PageDirection? = when (keyCode) {
+        KeyEvent.KEYCODE_DPAD_UP -> PageDirection.Up
+        KeyEvent.KEYCODE_DPAD_DOWN -> PageDirection.Down
+        KeyEvent.KEYCODE_DPAD_LEFT -> PageDirection.Left
+        KeyEvent.KEYCODE_DPAD_RIGHT -> PageDirection.Right
+        else -> null
+    }
+
+    internal fun onPageGeometryChanged() {
+        focusQuery.invalidate(fromUnhandled = false)
+    }
+
+    private fun onFocusBounds(result: PageFocusResult, fromUnhandled: Boolean) {
         if (!pageModeCallbacks.requestValid(focusPageId)) return
         when (result) {
             is PageFocusResult.Visible -> focusRect = result.rect
             PageFocusResult.None -> {
                 focusRect = null
-                if (fromKey) {
+                if (shouldFallbackForFocus(fromUnhandled, result)) {
                     cursor.recenter()
                     pageModeCallbacks.fallback()
                 }

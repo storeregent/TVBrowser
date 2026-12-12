@@ -257,9 +257,8 @@ private class ObservingWindowCallback(
         return if (input.handlePageKey(event, pageFocused, cursorFocused) { original.dispatchKeyEvent(it) }) {
             true
         } else {
-            val handled = original.dispatchKeyEvent(event)
             input.onNativePageKey(event, page)
-            handled
+            original.dispatchKeyEvent(event)
         }
     }
 

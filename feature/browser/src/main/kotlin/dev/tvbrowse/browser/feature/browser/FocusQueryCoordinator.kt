@@ -10,10 +10,9 @@ internal class FocusQueryCoordinator<T>(
     private var page = 0L
     private var generation = 0L
     private var inFlight = false
-    private var inFlightKey = false
     private var scheduled = false
     private var pending = false
-    private var pendingKey = false
+    private var pendingUnhandled = false
 
     fun configure(active: Boolean, pageId: Long) {
         if (enabled == active && page == pageId) return
@@ -21,16 +20,15 @@ internal class FocusQueryCoordinator<T>(
         page = pageId
         generation++
         pending = false
-        pendingKey = false
-        inFlightKey = false
-        if (active) invalidate(fromKey = false)
+        pendingUnhandled = false
+        if (active) invalidate(fromUnhandled = false)
     }
 
-    fun invalidate(fromKey: Boolean) {
+    fun invalidate(fromUnhandled: Boolean, newKey: Boolean = false) {
         if (!enabled) return
         generation++
         pending = true
-        pendingKey = pendingKey || fromKey || (inFlight && inFlightKey)
+        pendingUnhandled = if (newKey) false else pendingUnhandled || fromUnhandled
         schedule()
     }
 
@@ -46,15 +44,13 @@ internal class FocusQueryCoordinator<T>(
 
     private fun startQuery() {
         val requestGeneration = generation
-        val wasKey = pendingKey
+        val wasUnhandled = pendingUnhandled
         pending = false
-        pendingKey = false
+        pendingUnhandled = false
         inFlight = true
-        inFlightKey = wasKey
         query { result ->
             inFlight = false
-            inFlightKey = false
-            if (enabled && requestGeneration == generation) onResult(result, wasKey)
+            if (enabled && requestGeneration == generation) onResult(result, wasUnhandled)
             schedule()
         }
     }

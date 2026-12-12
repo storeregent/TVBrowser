@@ -15,6 +15,7 @@ import dev.tvbrowse.browser.core.engine.CertificateFailure
 import dev.tvbrowse.browser.core.engine.EngineEvent
 import dev.tvbrowse.browser.core.engine.ExternalNavigationPolicy
 import dev.tvbrowse.browser.core.engine.GuardReason
+import dev.tvbrowse.browser.core.engine.PageDirection
 import dev.tvbrowse.browser.core.engine.PageNavigationPolicy
 import dev.tvbrowse.browser.core.engine.SignInPolicy
 import dev.tvbrowse.browser.core.engine.TabManager
@@ -91,10 +92,17 @@ internal class EngineWebViewClient(
     }
 
     override fun onUnhandledKeyEvent(view: WebView, event: KeyEvent) {
-        val firstUpDown = event.keyCode == KeyEvent.KEYCODE_DPAD_UP &&
+        val direction = when (event.keyCode) {
+            KeyEvent.KEYCODE_DPAD_UP -> PageDirection.Up
+            KeyEvent.KEYCODE_DPAD_DOWN -> PageDirection.Down
+            KeyEvent.KEYCODE_DPAD_LEFT -> PageDirection.Left
+            KeyEvent.KEYCODE_DPAD_RIGHT -> PageDirection.Right
+            else -> null
+        }
+        if (view === owner.liveWebView && direction != null &&
             event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0
-        if (view === owner.liveWebView && firstUpDown) {
-            bus.emit(EngineEvent.UnhandledUp)
+        ) {
+            bus.emit(EngineEvent.UnhandledDirection(direction, navigationId, event.downTime))
         }
     }
 
