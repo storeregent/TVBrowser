@@ -11,17 +11,27 @@ internal sealed interface FocusBoundsResult {
 }
 
 /** evaluateJavascript returns JSON; accept only null or a bounded array of four finite numbers. */
-internal fun parseFocusBounds(raw: String?): FocusBoundsResult {
-    if (raw == null || raw.length > MAX_FOCUS_RESULT_LENGTH) return FocusBoundsResult.Invalid
-    if (raw == "null") return FocusBoundsResult.None
-    val match = FOCUS_RECT_PATTERN.matchEntire(raw) ?: return FocusBoundsResult.Invalid
-    val values = match.groupValues.drop(1).map { it.toDoubleOrNull() ?: return FocusBoundsResult.Invalid }
-    if (values.any { !it.isFinite() || it < 0.0 || it > MAX_FOCUS_COORDINATE }) return FocusBoundsResult.Invalid
-    val (left, top, right, bottom) = values
-    if (right <= left || bottom <= top) return FocusBoundsResult.Invalid
-    return FocusBoundsResult.Visible(FocusedElementBounds(left, top, right, bottom))
+internal fun parseFocusBounds(raw: String?): FocusBoundsResult = when {
+    raw == null || raw.length > MAX_FOCUS_RESULT_LENGTH -> FocusBoundsResult.Invalid
+    raw == "null" -> FocusBoundsResult.None
+    else -> FOCUS_RECT_PATTERN.matchEntire(raw)?.let(::parseFocusRect) ?: FocusBoundsResult.Invalid
 }
 
+private fun parseFocusRect(match: MatchResult): FocusBoundsResult {
+    val values = match.groupValues.drop(1).mapNotNull(String::toDoubleOrNull)
+    return if (values.size != RECT_COMPONENTS || values.any { !it.isFinite() || it !in 0.0..MAX_FOCUS_COORDINATE }) {
+        FocusBoundsResult.Invalid
+    } else {
+        val (left, top, right, bottom) = values
+        if (right <= left || bottom <= top) {
+            FocusBoundsResult.Invalid
+        } else {
+            FocusBoundsResult.Visible(FocusedElementBounds(left, top, right, bottom))
+        }
+    }
+}
+
+private const val RECT_COMPONENTS = 4
 private const val MAX_FOCUS_RESULT_LENGTH = 160
 private const val MAX_FOCUS_COORDINATE = 1_000_000.0
 private const val NUMBER = "(-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)"
