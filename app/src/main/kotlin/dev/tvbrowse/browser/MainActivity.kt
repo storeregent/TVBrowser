@@ -37,8 +37,8 @@ import dev.tvbrowse.browser.feature.browser.BackDecision
 import dev.tvbrowse.browser.feature.browser.BrowserIntent
 import dev.tvbrowse.browser.feature.browser.BrowserScreen
 import dev.tvbrowse.browser.feature.browser.BrowserViewModel
-import dev.tvbrowse.browser.feature.browser.FocusCallbacks
 import dev.tvbrowse.browser.feature.browser.InputController
+import dev.tvbrowse.browser.feature.browser.PageModeCallbacks
 import dev.tvbrowse.browser.feature.browser.Screen
 import dev.tvbrowse.browser.feature.browser.StartupMessage
 import dev.tvbrowse.browser.feature.browser.StartupRoute
@@ -77,8 +77,8 @@ class MainActivity : ComponentActivity() {
             onInput = viewModel::onUserInput,
             onMenu = { viewModel.onIntent(BrowserIntent.OpenHudMenu) },
             onFocusHud = { viewModel.onIntent(BrowserIntent.FocusHud) },
-            onExitScroll = viewModel::exitScrollMode,
-            focusCallbacks = FocusCallbacks(
+            pageModeCallbacks = PageModeCallbacks(
+                exitScroll = viewModel::exitScrollMode,
                 fallback = viewModel::fallbackFromFocus,
                 requestValid = { pageId ->
                     val state = viewModel.state.value

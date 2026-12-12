@@ -22,8 +22,9 @@ import dev.tvbrowse.browser.core.ui.PageFocusRect
 import dev.tvbrowse.browser.core.ui.PageFocusResult
 import dev.tvbrowse.browser.core.ui.PageScrollUp
 
-/** Callbacks used by the page-focus coordinator without coupling it to the ViewModel. */
-data class FocusCallbacks(
+/** Page-mode callbacks keep the input owner decoupled from the ViewModel. */
+data class PageModeCallbacks(
+    val exitScroll: () -> Unit = {},
     val fallback: () -> Unit = {},
     val requestValid: (Long) -> Boolean = { true },
 )
@@ -42,8 +43,7 @@ class InputController(
     private val onInput: () -> Unit = {},
     private val onMenu: () -> Unit = {},
     private val onFocusHud: () -> Unit = {},
-    private val onExitScroll: () -> Unit = {},
-    private val focusCallbacks: FocusCallbacks = FocusCallbacks(),
+    private val pageModeCallbacks: PageModeCallbacks = PageModeCallbacks(),
     private val onIdleTrace: (String, Long?, Boolean) -> Unit = { _, _, _ -> },
 ) {
     private val handler by lazy { Handler(Looper.getMainLooper()) }
@@ -159,14 +159,14 @@ class InputController(
     }
 
     private fun onFocusBounds(result: PageFocusResult, fromKey: Boolean) {
-        if (!focusCallbacks.requestValid(focusPageId)) return
+        if (!pageModeCallbacks.requestValid(focusPageId)) return
         when (result) {
             is PageFocusResult.Visible -> focusRect = result.rect
             PageFocusResult.None -> {
                 focusRect = null
                 if (fromKey) {
                     cursor.recenter()
-                    focusCallbacks.fallback()
+                    pageModeCallbacks.fallback()
                 }
             }
             PageFocusResult.Invalid -> Unit
@@ -385,7 +385,7 @@ class InputController(
             when {
                 cursorAllowed() && pageKeyOwner(pageMode, PageKey.ShortOk) == PageKeyOwner.Cursor -> clickCursor()
                 cursorAllowed() && pageKeyOwner(pageMode, PageKey.ShortOk) == PageKeyOwner.CursorRestore ->
-                    onExitScroll()
+                    pageModeCallbacks.exitScroll()
                 else -> {
                     initialDown?.let(replay)
                     replay(KeyEvent(event))
