@@ -333,7 +333,9 @@ class CursorPageTest {
 
     private fun assertDomBodyFocused(label: String) {
         val active = robot.evaluate("document.activeElement === document.body")
-        val details = robot.evaluate("JSON.stringify({tag:document.activeElement?.tagName,id:document.activeElement?.id})")
+        val details = robot.evaluate(
+            "JSON.stringify({tag:document.activeElement?.tagName,id:document.activeElement?.id})",
+        )
         assertEquals("$label activeElement=$details", "true", active)
     }
 
@@ -513,7 +515,7 @@ class CursorPageTest {
             compose.waitUntil(PAGE_TIMEOUT_MS) {
                 robot.evaluate("document.getElementById('js-high-ch').textContent !== 'pending'") == "true"
             }
-            val highHints = robot.evaluate("document.getElementById('js-high-ch').textContent")
+            val highHints = checkNotNull(robot.evaluate("document.getElementById('js-high-ch').textContent"))
             val support = metadata?.toString() ?: "UNSUPPORTED: metadata override is an open limitation"
             InstrumentationRegistry.getInstrumentation().sendStatus(
                 0,
