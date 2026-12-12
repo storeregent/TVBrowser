@@ -1,16 +1,23 @@
 package dev.tvbrowse.browser.engine.webview.debug
 
 import android.content.Context
+import android.graphics.Rect
 import android.net.Uri
+import android.view.View
+import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.core.net.toUri
+import androidx.webkit.WebSettingsCompat
+import androidx.webkit.WebViewFeature
 import dev.tvbrowse.browser.core.engine.EngineEvent
 import dev.tvbrowse.browser.engine.webview.EngineEventBus
+import dev.tvbrowse.browser.engine.webview.SurfaceObserver
 import dev.tvbrowse.browser.engine.webview.WebViewFactory
 import dev.tvbrowse.browser.engine.webview.WebViewProcessOwner
 import kotlinx.coroutines.CoroutineScope
@@ -34,6 +41,25 @@ data class SecurityReadback(
     val mediaPlaybackRequiresUserGesture: Boolean,
     val safeBrowsingEnabled: Boolean,
     val acceptThirdPartyCookies: Boolean,
+)
+
+/** Layout settings read from a factory-created WebView (not a viewport override). */
+data class DesktopSettingsReadback(
+    val defaultUserAgent: String,
+    val appliedUserAgent: String,
+    val wideViewport: Boolean,
+    val overviewMode: Boolean,
+    val textZoom: Int,
+)
+
+/** Feature-gated UA metadata from the actual factory-created WebView. */
+data class UserAgentMetadataReadback(
+    val mobile: Boolean,
+    val platform: String?,
+    val model: String?,
+    val platformVersion: String?,
+    val architecture: String?,
+    val bitness: Int,
 )
 
 /** Snapshot for I-1 observations. This is diagnostic only and never drives production navigation. */
@@ -87,6 +113,85 @@ class WebViewTestHooks @Inject constructor(
 
     /** The identity of the live WebView (T-7: the same instance after a configuration change), or null. */
     fun liveWebViewId(): Int? = owner.liveWebView?.let(System::identityHashCode)
+
+    /** Screen coordinates of the live page, for cursor-driven instrumented regression tests. */
+    fun livePageBounds(): Rect? = owner.inputTargetView?.let { view ->
+        if (!view.isAttachedToWindow || view.width <= 0 || view.height <= 0) return@let null
+        val origin = IntArray(2)
+        view.getLocationOnScreen(origin)
+        Rect(origin[0], origin[1], origin[0] + view.width, origin[1] + view.height)
+    }
+
+    private var testFullscreenHiddenCount = 0
+
+    /** Debug-only custom-view exercise; the production browser still owns the display and Back path. */
+    fun showTestFullscreenView() {
+        val view = checkNotNull(owner.liveWebView)
+        val chrome = checkNotNull(view.webChromeClient)
+        chrome.onShowCustomView(
+            View(view.context),
+            object : WebChromeClient.CustomViewCallback {
+                override fun onCustomViewHidden() {
+                    testFullscreenHiddenCount += 1
+                }
+            },
+        )
+    }
+
+    fun testFullscreenActive(): Boolean = owner.isFullscreen
+
+    fun testFullscreenHiddenCallbacks(): Int = testFullscreenHiddenCount
+
+    /** Transfer focus twice on one main-thread turn; no pre-draw can occur during this probe. */
+    fun focusObserverSeesReturnWithoutDraw(): Boolean {
+        val target = owner.inputTargetView
+        val root = target?.parent as? ViewGroup
+        return if (target == null || root == null) false else probeFocusObserver(target, root)
+    }
+
+    private fun probeFocusObserver(target: View, root: ViewGroup): Boolean {
+        val other = View(target.context).apply { isFocusableInTouchMode = true }
+        root.addView(other, ViewGroup.LayoutParams(1, 1))
+        var updates = 0
+        var observedTarget = false
+        val observer = SurfaceObserver(target) {
+            updates += 1
+            observedTarget = target.hasFocus()
+        }
+        observer.start()
+        return try {
+            other.requestFocus()
+            val afterLoss = updates
+            target.requestFocus()
+            val afterReturn = updates
+            val notified = afterReturn > afterLoss && observedTarget && target.hasFocus()
+            observer.stop()
+            other.requestFocus()
+            notified && updates == afterReturn
+        } finally {
+            observer.stop()
+            root.removeView(other)
+            target.requestFocus()
+        }
+    }
+
+    /** Null means this WebView does not support the metadata override. */
+    fun userAgentMetadata(): UserAgentMetadataReadback? =
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_METADATA)) {
+            null
+        } else {
+            owner.liveWebView?.settings?.let { settings ->
+                val metadata = WebSettingsCompat.getUserAgentMetadata(settings)
+                UserAgentMetadataReadback(
+                    metadata.isMobile,
+                    metadata.platform,
+                    metadata.model,
+                    metadata.platformVersion,
+                    metadata.architecture,
+                    metadata.bitness,
+                )
+            }
+        }
 
     /** The live view's actual Safe Browsing setting, or null if no WebView exists. */
     fun liveSafeBrowsingEnabled(): Boolean? = owner.liveWebView?.settings?.safeBrowsingEnabled
@@ -145,6 +250,21 @@ class WebViewTestHooks @Inject constructor(
                 seen.count { it == EngineEvent.MediaPermissionUnsupported },
             ),
         )
+    }
+
+    /** Read the layout defaults without using the owned WebView. */
+    fun readDesktopSettings(context: Context): DesktopSettingsReadback {
+        val view = checkNotNull(factory.create(context, ReadbackClient()) { it === owner.liveWebView })
+        val settings = view.settings
+        val result = DesktopSettingsReadback(
+            defaultUserAgent = WebSettings.getDefaultUserAgent(context),
+            appliedUserAgent = settings.userAgentString,
+            wideViewport = settings.useWideViewPort,
+            overviewMode = settings.loadWithOverviewMode,
+            textZoom = settings.textZoom,
+        )
+        view.destroy()
+        return result
     }
 
     /**

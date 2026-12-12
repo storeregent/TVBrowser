@@ -95,7 +95,7 @@ class HudInputTest {
         robot.typeAddress(robot.pageUrl("w13-remote.html"))
         robot.waitForPageText("Remote key test page")
         compose.waitUntil(PAGE_TIMEOUT_MS) { !robot.exists(BrowserTestTags.LOADING_PANEL) }
-        robot.focusPageElementWithDpad("to-next")
+        robot.moveCursorToElementWithDpad("to-next")
     }
 
     private fun longOk() = robot.shell("input keyevent --longpress DPAD_CENTER")

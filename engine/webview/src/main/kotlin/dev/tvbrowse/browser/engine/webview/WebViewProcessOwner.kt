@@ -65,6 +65,14 @@ class WebViewProcessOwner @Inject constructor(
 
     /** The live WebView, or null when there is none. */
     val liveWebView: WebView? get() = host.webView
+    val inputTargetView: android.view.View? get() = host.inputTargetView
+    val isFullscreen: Boolean get() = host.isFullscreen
+    val pageHasFocus: Boolean get() = host.pageHasFocus
+    internal var onInputTargetChanged: (() -> Unit)?
+        get() = host.onTargetChanged
+        set(value) { host.onTargetChanged = value }
+
+    fun exitFullscreen() = host.hideFullscreen()
 
     override fun setEnabled(enabled: Boolean) = factory.setSafeBrowsing(enabled, liveWebView)
 
@@ -100,7 +108,7 @@ class WebViewProcessOwner @Inject constructor(
     /** An error panel owns focus; WebView cannot take it back on a late internal error-page commit. */
     fun setPageFocusable(focusable: Boolean) {
         pageFocusable = focusable
-        host.webView?.let { view ->
+        host.inputTargetView?.let { view ->
             view.isFocusableInTouchMode = focusable
             view.isFocusable = focusable
             if (!focusable) view.clearFocus()
@@ -109,12 +117,13 @@ class WebViewProcessOwner @Inject constructor(
 
     /** Return input focus to the live page when focused browser chrome closes. */
     fun focusPage() {
-        host.webView?.let(host::focus)
+        if (pageFocusable && !host.focusFullscreen()) host.webView?.let(host::focus)
     }
 
     /** Home covers the page: pause its media and rendering (the WebView itself stays alive). */
     fun onSurfaceHidden() {
         surfaceShown = false
+        host.hideFullscreen(restoreFocus = false)
         host.webView?.onPause()
     }
 

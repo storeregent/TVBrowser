@@ -32,7 +32,7 @@ class BackDiagnosticsTest {
             robot.waitForPageText(PAGE_A_TEXT)
             waitForStrip("Back: canGoBack=false · history 1/1 · 10.0.2.2")
 
-            robot.focusPageElementWithDpad("to-b")
+            robot.moveCursorToElementWithDpad("to-b")
             robot.pressKey("DPAD_CENTER")
             robot.waitForPageText(PAGE_B_TEXT)
             waitForStrip("Back: canGoBack=true · history 2/2 · 10.0.2.2")

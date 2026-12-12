@@ -7,6 +7,7 @@ import android.webkit.CookieManager
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.webkit.UserAgentMetadata
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
@@ -16,6 +17,7 @@ import dev.tvbrowse.browser.core.engine.Logger
 import dev.tvbrowse.browser.core.engine.MixedContentMode
 import dev.tvbrowse.browser.core.engine.SafeBrowsingPolicy
 import dev.tvbrowse.browser.core.engine.SecurityDefaults
+import dev.tvbrowse.browser.core.engine.desktopUserAgent
 import java.util.Optional
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -31,6 +33,7 @@ class WebViewFactory @Inject constructor(
     private val defaults: SecurityDefaults,
     private val logger: Logger,
     private val bus: EngineEventBus,
+    private val host: WebViewHost,
     observer: Optional<WebViewConstructionObserver>,
 ) {
     private val constructionObserver = observer.orElse(null)
@@ -77,6 +80,8 @@ class WebViewFactory @Inject constructor(
     private fun apply(view: WebView, client: WebViewClient, isLive: (WebView) -> Boolean) {
         WebView.setWebContentsDebuggingEnabled(defaults.webContentsDebuggingEnabled)
         view.settings.apply {
+            userAgentString = desktopUserAgent(userAgentString)
+            configureCursorInitialFocus(::setNeedInitialFocus)
             javaScriptEnabled = defaults.javaScriptEnabled
             allowFileAccess = defaults.allowFileAccess
             allowContentAccess = defaults.allowContentAccess
@@ -89,10 +94,27 @@ class WebViewFactory @Inject constructor(
             setSupportMultipleWindows(defaults.supportMultipleWindows)
             mediaPlaybackRequiresUserGesture = defaults.mediaPlaybackRequiresUserGesture
         }
+        applyDesktopMetadata(view.settings)
         applySafeBrowsing(view)
         CookieManager.getInstance().setAcceptThirdPartyCookies(view, defaults.acceptThirdPartyCookies)
         view.webViewClient = client
-        view.webChromeClient = EngineWebChromeClient(bus) { isLive(view) }
+        view.webChromeClient = EngineWebChromeClient(bus, host) { isLive(view) }
+    }
+
+    private fun applyDesktopMetadata(settings: WebSettings) {
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_METADATA)) {
+            val metadata = UserAgentMetadata.Builder(WebSettingsCompat.getUserAgentMetadata(settings))
+                .setMobile(false)
+                .setPlatform("Linux")
+                .setPlatformVersion("")
+                .setModel("")
+                .setArchitecture("x86")
+                .setBitness(DESKTOP_BITNESS)
+                .build()
+            WebSettingsCompat.setUserAgentMetadata(settings, metadata)
+        } else {
+            logger.log(LogLevel.Warn, TAG, "User-Agent Client Hints metadata override unsupported")
+        }
     }
 
     // §5.1 sets both to false explicitly; the setters are deprecated since API 30 but still apply on API 26-29.
@@ -104,5 +126,11 @@ class WebViewFactory @Inject constructor(
 
     private companion object {
         const val TAG = "WebViewFactory"
+        const val DESKTOP_BITNESS = 64
     }
+}
+
+/** WebSettings exposes a setter but no public getter; this seam is tested and applied only by the factory. */
+internal fun configureCursorInitialFocus(setNeedInitialFocus: (Boolean) -> Unit) {
+    setNeedInitialFocus(false)
 }

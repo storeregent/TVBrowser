@@ -15,6 +15,15 @@ class HudReducerTest {
     private val url = "https://example.com/"
 
     @Test
+    fun lostHudFocusHidesChromeAndClosesTheMenu() {
+        val state = home.copy(screen = Screen.Page, hudVisible = true, hudFocused = true, hudMenuOpen = true)
+        val result = BrowserReducer.reduce(state, BrowserIntent.HudFocusLost)
+        assertFalse(result.state.hudVisible)
+        assertFalse(result.state.hudFocused)
+        assertFalse(result.state.hudMenuOpen)
+    }
+
+    @Test
     fun submissionShowsRequestedUrlAndPassiveLoadingImmediately() {
         val page = BrowserReducer.reduce(home, BrowserIntent.SubmitAddress(UrlDecision.Allowed(url))).state
         assertEquals(url, page.pageUrl)

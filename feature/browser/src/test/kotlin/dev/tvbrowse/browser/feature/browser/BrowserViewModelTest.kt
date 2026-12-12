@@ -2,6 +2,7 @@ package dev.tvbrowse.browser.feature.browser
 
 import dev.tvbrowse.browser.core.engine.EngineCommand
 import dev.tvbrowse.browser.core.engine.EngineEvent
+import dev.tvbrowse.browser.core.engine.PageInputMode
 import dev.tvbrowse.browser.core.engine.RefusalReason
 import dev.tvbrowse.browser.core.engine.SearchEngine
 import dev.tvbrowse.browser.core.engine.TabManager
@@ -45,6 +46,19 @@ class BrowserViewModelTest {
     @Test
     fun startsOnHomeWithTheSingleTab() = runTest(dispatcher) {
         assertEquals(UiState(screen = Screen.Home, openTabs = 1), viewModel().state.value)
+    }
+
+    @Test
+    fun scrollModeIsTemporaryAndOkReturnsToCursor() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        viewModel.togglePageInputMode()
+        assertEquals(PageInputMode.Scroll, viewModel.state.value.pageInputMode)
+        assertEquals(PageInputMode.Cursor, preferences.values.value.pageInputMode)
+        viewModel.exitScrollMode()
+        assertEquals(PageInputMode.Cursor, viewModel.state.value.pageInputMode)
+        viewModel.togglePageInputMode()
+        viewModel.onIntent(BrowserIntent.Engine(EngineEvent.PageStarted("https://example.com/", 1)))
+        assertEquals(PageInputMode.Cursor, viewModel.state.value.pageInputMode)
     }
 
     @Test

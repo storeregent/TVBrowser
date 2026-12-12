@@ -11,8 +11,20 @@ capture="$5"
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 mkdir -p "$out"
 
+cleanup_density() {
+  local status=$?
+  if [ "$api" = 36 ] && ! bash "$script_dir/reset_emulator_density.sh"; then
+    echo 'BLOCKED: emulator density cleanup failed' >&2
+    status=1
+  fi
+  exit "$status"
+}
+trap cleanup_density EXIT
+
 bash "$script_dir/emulator_smoke.sh" "$apk_dir" "$out"
 smoke=$?
+# Restore the display before P5 and cold-run follow-ups even if instrumentation stopped mid-trial.
+if [ "$api" = 36 ] && ! bash "$script_dir/reset_emulator_density.sh"; then smoke=1; fi
 echo "$smoke" >"$out/smoke-exit.txt"
 if [ "$api" = 36 ]; then
   gms="$(find "$apk_dir" -name '*-gms-debug.apk' -print -quit)"

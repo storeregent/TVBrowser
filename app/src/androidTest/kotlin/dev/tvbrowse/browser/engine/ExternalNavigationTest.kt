@@ -29,7 +29,7 @@ class ExternalNavigationTest {
             robot.typeAddress(robot.pageUrl("w13-scheme.html"))
             robot.waitForPageText("External link test page")
             compose.waitUntil(PAGE_TIMEOUT_MS) { !robot.exists(BrowserTestTags.LOADING_PANEL) }
-            robot.focusPageElementWithDpad("to-next")
+            robot.moveCursorToElementWithDpad("to-next")
             robot.pressKey("DPAD_CENTER")
             robot.waitUntilFocused(BrowserTestTags.EXTERNAL_CANCEL)
             robot.pressKey("DPAD_RIGHT")
@@ -46,7 +46,7 @@ class ExternalNavigationTest {
             robot.typeAddress(robot.pageUrl("w13-scheme.html"))
             robot.waitForPageText("External link test page")
             compose.waitUntil(PAGE_TIMEOUT_MS) { !robot.exists(BrowserTestTags.LOADING_PANEL) }
-            robot.focusPageElementWithDpad("to-next")
+            robot.moveCursorToElementWithDpad("to-next")
             robot.pressKey("DPAD_CENTER")
             compose.waitUntil(PAGE_TIMEOUT_MS) { robot.exists(BrowserTestTags.EXTERNAL_DIALOG) }
             robot.waitUntilFocused(BrowserTestTags.EXTERNAL_CANCEL)

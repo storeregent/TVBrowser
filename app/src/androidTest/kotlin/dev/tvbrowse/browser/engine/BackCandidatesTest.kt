@@ -252,7 +252,7 @@ class BackCandidatesTest {
     }
 
     private fun openFocusedLink() {
-        robot.focusPageElementWithDpad("to-next")
+        robot.moveCursorToElementWithDpad("to-next")
         robot.pressKey("DPAD_CENTER")
     }
 
@@ -278,7 +278,7 @@ class BackCandidatesTest {
     private fun openLink(kind: String) {
         robot.typeAddress(robot.pageUrl("i1-start-$kind.html"))
         robot.waitForPageText("I-1 $kind start")
-        robot.focusPageElementWithDpad("to-next")
+        robot.moveCursorToElementWithDpad("to-next")
         robot.pressKey("DPAD_CENTER")
     }
 

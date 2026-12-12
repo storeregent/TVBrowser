@@ -38,7 +38,7 @@ class LocationRequestTest {
             robot.waitForPageText("Location request test")
             compose.waitUntil(PAGE_TIMEOUT_MS) { !robot.exists(BrowserTestTags.LOADING_PANEL) }
             assertEquals("localhost must be a secure context", "true", robot.evaluate("window.isSecureContext"))
-            robot.focusPageElementWithDpad("to-next")
+            robot.moveCursorToElementWithDpad("to-next")
             robot.pressKey("DPAD_CENTER")
             compose.waitUntil(PAGE_TIMEOUT_MS) { robot.evaluate("window.geoResult") != "\"not-requested\"" }
             compose.waitUntil(PAGE_TIMEOUT_MS) { robot.evaluate("window.geoResult") != "\"pending\"" }

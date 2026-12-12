@@ -7,11 +7,14 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.tvbrowse.browser.MainActivity
+import dev.tvbrowse.browser.core.engine.desktopUserAgent
 import dev.tvbrowse.browser.debug.DebugHooks
 import dev.tvbrowse.browser.engine.BrowserRobot.Companion.PAGE_A_TEXT
+import dev.tvbrowse.browser.engine.webview.debug.DesktopSettingsReadback
 import dev.tvbrowse.browser.engine.webview.debug.SecurityReadback
 import dev.tvbrowse.browser.feature.browser.BrowserTestTags
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -62,6 +65,22 @@ class SecurityReadbackTest {
             acceptThirdPartyCookies = defaults.acceptThirdPartyCookies,
         )
         assertEquals(expected, readback.get())
+    }
+
+    @Test
+    fun factoryUsesInstalledChromeVersionAndKeepsDeviceViewportDefaults() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val readback = AtomicReference<DesktopSettingsReadback>()
+        instrumentation.runOnMainSync {
+            val hooks = DebugHooks.from(instrumentation.targetContext).webViewTestHooks()
+            readback.set(hooks.readDesktopSettings(instrumentation.targetContext))
+        }
+        val settings = readback.get()
+        assertEquals(desktopUserAgent(settings.defaultUserAgent), settings.appliedUserAgent)
+        assertTrue(settings.appliedUserAgent.contains("X11; Linux x86_64"))
+        assertFalse(settings.wideViewport)
+        assertFalse(settings.overviewMode)
+        assertEquals(100, settings.textZoom)
     }
 
     @Test

@@ -24,6 +24,9 @@ interface DiagnosticsOverlay {
      */
     fun onKeyEvent(event: KeyEvent)
 
+    /** Debug-only observer of the input owner's idle scheduler; release has no binding. */
+    fun onCursorIdleTrace(event: String, deadline: Long?, posted: Boolean)
+
     /** The strip. Plain text inside the safe area: it never takes focus from the page. */
     @Composable
     fun Strip(modifier: Modifier)

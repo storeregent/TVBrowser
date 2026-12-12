@@ -42,6 +42,7 @@ object BrowserReducer {
         BrowserIntent.DismissSignIn -> Reduction(state.copy(signInDialog = false))
         BrowserIntent.CancelExternal -> Reduction(state.copy(externalTarget = null))
         BrowserIntent.FocusHud -> Reduction(state.copy(hudVisible = true, hudFocused = true, hudMenuOpen = false))
+        BrowserIntent.HudFocusLost -> closeMenu(state)
         BrowserIntent.OpenHudMenu -> if (state.hudMenuOpen) {
             closeMenu(state)
         } else {

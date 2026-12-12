@@ -1,5 +1,6 @@
 package dev.tvbrowse.browser.engine
 
+import android.graphics.Rect
 import android.os.ParcelFileDescriptor
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -11,23 +12,29 @@ import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.core.net.toUri
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
+import dev.tvbrowse.browser.MainActivity
 import dev.tvbrowse.browser.core.engine.WebViewStatus
 import dev.tvbrowse.browser.core.engine.WebViewVersionPolicy
+import dev.tvbrowse.browser.debug.BrowserInputDiagnostics
+import dev.tvbrowse.browser.debug.BrowserInputTestHooks
 import dev.tvbrowse.browser.debug.DebugHooks
 import dev.tvbrowse.browser.engine.webview.debug.NavigationTraceEvent
 import dev.tvbrowse.browser.engine.webview.debug.TestHistorySnapshot
 import dev.tvbrowse.browser.feature.browser.BrowserTestTags
+import org.json.JSONObject
 import org.junit.Assume.assumeTrue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.math.abs
 
 /** Page loads on the emulator can be slow (W0 L8); every wait is for a condition, never a fixed time (M-6). */
 internal const val PAGE_TIMEOUT_MS = 30_000L
 private const val SCRIPT_TIMEOUT_S = 10L
-private const val KEY_SETTLE_TIMEOUT_MS = 3_000L
-private const val MAX_DPAD_PRESSES = 3
-private const val ACTIVE_ELEMENT_ID = "document.activeElement ? document.activeElement.id : ''"
+private const val MAX_CURSOR_STEPS = 200
+private const val CURSOR_STEP_TOLERANCE_PX = 6.5f
 
 /**
  * What a user does with the remote, for the instrumented engine tests (T-1…T-7). The test pages come from the
@@ -37,6 +44,8 @@ private const val ACTIVE_ELEMENT_ID = "document.activeElement ? document.activeE
 internal class BrowserRobot(private val compose: ComposeTestRule) {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     val hooks: DebugHooks = DebugHooks.from(instrumentation.targetContext)
+    private var inputHooks: BrowserInputTestHooks? = null
+    private var inputHooksActivity: MainActivity? = null
 
     val webViewVersion: String? get() = hooks.processOwner().currentWebViewVersion()
 
@@ -119,7 +128,19 @@ internal class BrowserRobot(private val compose: ComposeTestRule) {
 
     /** A real key event through the input pipeline, as from the remote ("BACK", "DPAD_CENTER", ...). */
     fun pressKey(name: String) {
+        instrumentation.runOnMainSync { ensureInputHooks() }
         shell("input keyevent $name")
+    }
+
+    private fun ensureInputHooks() {
+        val activities = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
+        val activity = activities.filterIsInstance<MainActivity>().firstOrNull() ?: return
+        if (activity !== inputHooksActivity) {
+            inputHooks = BrowserInputTestHooks(activity) { key, consumed ->
+                CursorInputInspector.snapshot(activity, key, consumed)
+            }
+            inputHooksActivity = activity
+        }
     }
 
     /** UiAutomation executes whitespace-split arguments directly, not a shell: no quoting or expansion. */
@@ -144,25 +165,68 @@ internal class BrowserRobot(private val compose: ComposeTestRule) {
 
     /** Waits until the live page's text contains [text]: the page is really displayed, not only loaded. */
     fun waitForPageText(text: String) {
-        await("page text '$text'") { evaluate(BODY_TEXT)?.contains(text) == true }
+        try {
+            await("page text '$text'") { evaluate(BODY_TEXT)?.contains(text) == true }
+        } catch (error: AssertionError) {
+            val input = runCatching { cursorDiagnostics().toString() }.getOrElse { "unavailable: $it" }
+            val history = runCatching { historySnapshot().toString() }.getOrElse { "unavailable: $it" }
+            val trace = runCatching { describeNavigationTrace() }.getOrElse { "unavailable: $it" }
+            throw AssertionError("${error.message}; input=$input; history=$history; navigation=$trace", error)
+        }
     }
 
-    /**
-     * Moves the page's focus to the element with [id] with DPAD_DOWN presses, as a user does with the remote.
-     * Android WebView turns spatial navigation on when the device has no touchscreen (`AwSettings`), so the
-     * arrow keys move between links. Each press waits for the focus to arrive, never for a fixed time.
-     */
-    fun focusPageElementWithDpad(id: String) {
-        val expected = "\"$id\""
-        repeat(MAX_DPAD_PRESSES) {
-            if (evaluate(ACTIVE_ELEMENT_ID) == expected) return
-            pressKey("DPAD_DOWN")
-            runCatching { compose.waitUntil(KEY_SETTLE_TIMEOUT_MS) { evaluate(ACTIVE_ELEMENT_ID) == expected } }
+    /** Move the cursor using remote short presses, then leave OK to the test; never script-click the page. */
+    fun moveCursorToElementWithDpad(id: String) {
+        if (!exists(BrowserTestTags.CURSOR)) {
+            pressKey("DPAD_RIGHT") // Wake only: the first key never moves the hidden cursor.
+            await("visible cursor") { exists(BrowserTestTags.CURSOR) }
         }
-        check(evaluate(ACTIVE_ELEMENT_ID) == expected) {
-            "$MAX_DPAD_PRESSES DPAD_DOWN presses did not focus #$id; focused: ${evaluate(ACTIVE_ELEMENT_ID)}, " +
-                "page has focus: ${evaluate("document.hasFocus()")}; Compose focus: ${focusedDescription()}"
+        val target = cursorTarget(id)
+        moveCursorAxis(target, horizontal = true)
+        moveCursorAxis(target, horizontal = false)
+    }
+
+    private fun cursorTarget(id: String): Pair<Float, Float> {
+        val script = "JSON.stringify((()=>{const r=document.getElementById('$id').getBoundingClientRect();" +
+            "return {x:r.left+r.width/2,y:r.top+r.height/2,w:innerWidth,h:innerHeight}})())"
+        val raw = checkNotNull(evaluate(script)) { "Target #$id has no page" }
+        val target = JSONObject(JSONObject("{\"v\":$raw}").getString("v"))
+        val bounds = AtomicReference<Rect?>()
+        instrumentation.runOnMainSync { bounds.set(hooks.webViewTestHooks().livePageBounds()) }
+        val page = checkNotNull(bounds.get()) { "Target #$id has no laid-out WebView" }
+        return (page.left + target.getDouble("x") * page.width() / target.getDouble("w")).toFloat() to
+            (page.top + target.getDouble("y") * page.height() / target.getDouble("h")).toFloat()
+    }
+
+    /** Physical screen coordinates come from the input owner, not a layout node's untransformed bounds. */
+    fun cursorDiagnostics(): BrowserInputDiagnostics {
+        val snapshot = AtomicReference<BrowserInputDiagnostics?>()
+        instrumentation.runOnMainSync {
+            ensureInputHooks()
+            snapshot.set(inputHooks?.snapshot())
         }
+        return checkNotNull(snapshot.get()) { "No resumed MainActivity for cursor diagnostics" }
+    }
+
+    private fun moveCursorAxis(target: Pair<Float, Float>, horizontal: Boolean) {
+        val coordinate = if (horizontal) target.first else target.second
+        var lastKey = "none"
+        repeat(MAX_CURSOR_STEPS) {
+            val snapshot = cursorDiagnostics()
+            val current = if (horizontal) snapshot.cursor.x.toFloat() else snapshot.cursor.y.toFloat()
+            val delta = coordinate - current
+            if (abs(delta) <= CURSOR_STEP_TOLERANCE_PX) return
+            lastKey = if (horizontal) {
+                if (delta > 0) "DPAD_RIGHT" else "DPAD_LEFT"
+            } else {
+                if (delta > 0) "DPAD_DOWN" else "DPAD_UP"
+            }
+            pressKey(lastKey)
+        }
+        error(
+            "Cursor could not reach target after $MAX_CURSOR_STEPS short presses: " +
+                "target=$target axis=${if (horizontal) "x" else "y"} lastAttempt=$lastKey ${cursorDiagnostics()}",
+        )
     }
 
     /** The live WebView's `canGoBack()`: what the app's Back decides on (null without a live WebView). */

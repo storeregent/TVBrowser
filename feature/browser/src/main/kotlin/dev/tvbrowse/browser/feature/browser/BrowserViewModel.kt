@@ -7,6 +7,7 @@ import dev.tvbrowse.browser.core.engine.BrowserEngine
 import dev.tvbrowse.browser.core.engine.BrowserPreferences
 import dev.tvbrowse.browser.core.engine.EngineCommand
 import dev.tvbrowse.browser.core.engine.EngineEvent
+import dev.tvbrowse.browser.core.engine.PageInputMode
 import dev.tvbrowse.browser.core.engine.SearchEngine
 import dev.tvbrowse.browser.core.engine.SearchInput
 import dev.tvbrowse.browser.core.engine.SearchInputPolicy
@@ -28,6 +29,7 @@ import javax.inject.Inject
  * returns, if any, runs right after the state update. Main thread only.
  */
 @HiltViewModel
+@Suppress("TooManyFunctions") // The browser view model owns intents, preferences and the transient input mode.
 class BrowserViewModel @Inject constructor(
     tabManager: TabManager,
     private val engine: BrowserEngine,
@@ -44,6 +46,30 @@ class BrowserViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             engine.events.collect { event -> onIntent(BrowserIntent.Engine(event)) }
+        }
+        viewModelScope.launch {
+            try {
+                preferences.values.collect { values ->
+                    if (mutableState.value.pageInputMode != PageInputMode.Scroll) {
+                        mutableState.value = mutableState.value.copy(pageInputMode = values.pageInputMode)
+                    }
+                }
+            } catch (_: IOException) {
+                mutableState.value = mutableState.value.copy(message = UserMessage.PreferenceStorageError)
+            }
+        }
+    }
+
+    /** Scroll is a temporary reading mode; it is never written to preferences. */
+    fun togglePageInputMode() {
+        val mode = if (state.value.pageInputMode == PageInputMode.Cursor) PageInputMode.Scroll else PageInputMode.Cursor
+        mutableState.value = mutableState.value.copy(pageInputMode = mode)
+        onIntent(BrowserIntent.HudFocusLost)
+    }
+
+    fun exitScrollMode() {
+        if (state.value.pageInputMode == PageInputMode.Scroll) {
+            mutableState.value = mutableState.value.copy(pageInputMode = PageInputMode.Cursor)
         }
     }
 
@@ -100,6 +126,7 @@ class BrowserViewModel @Inject constructor(
 
     fun onIntent(intent: BrowserIntent) {
         if (intent == BrowserIntent.Back || intent == BrowserIntent.GoHome) submissionGeneration += 1
+        if (intent is BrowserIntent.Engine && intent.event is EngineEvent.PageStarted) exitScrollMode()
         val before = mutableState.value
         val reduction = BrowserReducer.reduce(before, intent)
         val after = if (!before.hudVisible && reduction.state.hudVisible) {

@@ -228,6 +228,33 @@ class EmulatorSmokeScriptTest(unittest.TestCase):
         self.assertIn("PASS cold start A/B later", summary)
         self.assertFalse(any("uninstall dev.tvbrowse.browser" == call for call in calls), calls)
 
+    def test_invalid_launch_retries_once_for_both_variants(self) -> None:
+        code, summary = self.run_smoke(
+            FAKE_ADB_BASELINE_COLD_START_MS_SERIES="0,500,500,500,500,500,500,500,500,500,500",
+            FAKE_ADB_COLD_START_MS_SERIES="0,600,600,600,600,600,600,600,600,600,600",
+        )
+        self.assertEqual(0, code, summary)
+        self.assertIn("first main sample 1 invalid; retrying once", summary)
+        self.assertIn("first head sample 1 invalid; retrying once", summary)
+        self.assertIn("PASS cold start A/B first", summary)
+        self.assertIn("PASS cold start A/B later", summary)
+        calls = (self.state / "calls.txt").read_text().splitlines()
+        starts = [line for line in calls if "am start -S -W" in line]
+        self.assertEqual(22, len(starts), starts)
+        self.assertEqual(2, sum(".baseline/" in call for call in starts[:2]))
+        self.assertFalse(any(".baseline/" in call for call in starts[2:4]))
+        self.assertTrue((self.out / "cold-start-first-main-1-1.txt").exists())
+        self.assertTrue((self.out / "cold-start-first-main-1-2.txt").exists())
+
+    def test_two_invalid_attempts_do_not_relax_five_valid_samples(self) -> None:
+        code, summary = self.run_smoke(
+            FAKE_ADB_BASELINE_COLD_START_MS_SERIES="0,0,500,500,500,500,500,500,500,500,500",
+        )
+        self.assertEqual(1, code, summary)
+        self.assertIn("first main sample 1 invalid; retrying once", summary)
+        self.assertIn("**FAIL** cold start A/B first: valid launches main 4/5", summary)
+        self.assertFalse((self.out / "cold-start-first-main-1-3.txt").exists())
+
     def test_cold_start_ratio_failure_and_invalid_samples_are_not_passed(self) -> None:
         for head in ("601", "0", "invalid"):
             with self.subTest(head=head):

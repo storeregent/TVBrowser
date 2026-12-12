@@ -1,5 +1,6 @@
 package dev.tvbrowse.browser.feature.browser
 
+import android.view.KeyEvent
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -28,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -46,6 +48,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.tv.material3.Text
+import dev.tvbrowse.browser.core.engine.PageInputMode
 import dev.tvbrowse.browser.core.ui.TvAction
 import dev.tvbrowse.browser.core.ui.theme.TvColors
 import dev.tvbrowse.browser.core.ui.theme.TvLayout
@@ -61,50 +64,100 @@ internal fun Hud(
     onIntent: (BrowserIntent) -> Unit,
     onSubmit: (String) -> Unit,
     onSettings: () -> Unit,
+    onToggleInputMode: () -> Unit,
 ) {
     val backFocus = remember { FocusRequester() }
+    var hadFocus by remember { mutableStateOf(false) }
+    var wasFocused by remember { mutableStateOf(false) }
     val homeFocus = remember { FocusRequester() }
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .testTag(BrowserTestTags.HUD)
+            .hudFocusExit(state, onIntent)
+            .onFocusChanged { focus ->
+                hadFocus = focus.hasFocus
+                if (focus.hasFocus) wasFocused = true
+            }
             .background(TvColors.SurfaceElevated, RoundedCornerShape(TvLayout.RadiusTile))
             .padding(TvLayout.Space2),
     ) {
         HudRow(state, onIntent, onSubmit, backFocus)
-        if (state.loading) {
-            Box(Modifier.fillMaxWidth().height(TvLayout.ProgressThickness).background(TvColors.Accent))
-        }
-        if (state.notSecure) {
-            Text(
-                stringResource(R.string.label_not_secure),
-                color = TvColors.Warning,
-                style = TvType.Caption,
-                modifier = Modifier.testTag(BrowserTestTags.NOT_SECURE),
-            )
-        }
-        if (state.hudRevealCount <= MAX_HINT_REVEALS) {
-            Text(
-                stringResource(R.string.hud_hint),
-                color = TvColors.TextSecondary,
-                style = TvType.Caption,
-                modifier = Modifier.testTag(BrowserTestTags.HUD_HINT),
-            )
-        }
-        if (state.hudMenuOpen) {
-            TvAction(
-                onClick = { onIntent(BrowserIntent.GoHome) },
-                modifier = Modifier.focusRequester(homeFocus).testTag(BrowserTestTags.HUD_HOME),
-            ) { Text(stringResource(R.string.hud_home), color = TvColors.TextPrimary, style = TvType.Body) }
-            TvAction(onSettings, Modifier.testTag("hud_settings")) {
-                Text(stringResource(R.string.hud_settings), color = TvColors.TextPrimary, style = TvType.Body)
-            }
+        HudStatus(state)
+        if (state.hudMenuOpen) HudMenu(state, homeFocus, onIntent, onSettings, onToggleInputMode)
+    }
+    LaunchedEffect(hadFocus, state.hudFocused) {
+        if (wasFocused && !hadFocus && state.hudFocused) {
+            withFrameNanos { _ -> Unit }
+            if (!hadFocus) onIntent(BrowserIntent.HudFocusLost)
         }
     }
-    LaunchedEffect(state.hudFocused, state.hudMenuOpen) {
-        if (state.hudFocused) {
+    val modalVisible = state.hasBlockingModal()
+    LaunchedEffect(state.hudFocused, state.hudMenuOpen, modalVisible) {
+        if (state.hudFocused && !modalVisible) {
             if (state.hudMenuOpen) homeFocus.requestFocus() else backFocus.requestFocus()
         }
+    }
+}
+
+private fun Modifier.hudFocusExit(state: UiState, onIntent: (BrowserIntent) -> Unit): Modifier =
+    onPreviewKeyEvent { event ->
+        val native = event.nativeKeyEvent
+        if (native.keyCode == KeyEvent.KEYCODE_DPAD_DOWN && !state.hudMenuOpen && state.hudFocused) {
+            if (native.action == KeyEvent.ACTION_DOWN && native.repeatCount == 0) {
+                onIntent(BrowserIntent.HudFocusLost)
+            }
+            true
+        } else {
+            false
+        }
+    }
+
+@Composable
+private fun HudStatus(state: UiState) {
+    if (state.loading) {
+        Box(Modifier.fillMaxWidth().height(TvLayout.ProgressThickness).background(TvColors.Accent))
+    }
+    if (state.notSecure) {
+        Text(
+            stringResource(R.string.label_not_secure),
+            color = TvColors.Warning,
+            style = TvType.Caption,
+            modifier = Modifier.testTag(BrowserTestTags.NOT_SECURE),
+        )
+    }
+    if (state.hudRevealCount <= MAX_HINT_REVEALS) {
+        Text(
+            stringResource(R.string.hud_hint),
+            color = TvColors.TextSecondary,
+            style = TvType.Caption,
+            modifier = Modifier.testTag(BrowserTestTags.HUD_HINT),
+        )
+    }
+}
+
+@Composable
+private fun HudMenu(
+    state: UiState,
+    homeFocus: FocusRequester,
+    onIntent: (BrowserIntent) -> Unit,
+    onSettings: () -> Unit,
+    onToggleInputMode: () -> Unit,
+) {
+    TvAction(
+        onClick = { onIntent(BrowserIntent.GoHome) },
+        modifier = Modifier.focusRequester(homeFocus).testTag(BrowserTestTags.HUD_HOME),
+    ) { Text(stringResource(R.string.hud_home), color = TvColors.TextPrimary, style = TvType.Body) }
+    TvAction(onToggleInputMode, Modifier.testTag("hud_input_mode")) {
+        val label = if (state.pageInputMode == PageInputMode.Cursor) {
+            R.string.hud_switch_to_scroll
+        } else {
+            R.string.hud_switch_to_cursor
+        }
+        Text(stringResource(label), color = TvColors.TextPrimary, style = TvType.Body)
+    }
+    TvAction(onSettings, Modifier.testTag("hud_settings")) {
+        Text(stringResource(R.string.hud_settings), color = TvColors.TextPrimary, style = TvType.Body)
     }
 }
 

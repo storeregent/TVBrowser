@@ -340,7 +340,7 @@ adb shell input keyevent KEYCODE_WAKEUP || true
 # A fresh preference file on each first-launch sample; later samples reuse a completed setup.
 # Both phases are compared against the isolated Part A build on this same emulator.
 measure_cold_phase() {
-  local phase="$1" run variant component force_stop expected_pkg output t main_median head_median ratio result
+  local phase="$1" run variant component force_stop expected_pkg output t main_median head_median ratio result attempt
   local -a main_times=() head_times=()
   for run in 1 2 3 4 5; do
     for variant in main head; do
@@ -348,30 +348,37 @@ measure_cold_phase() {
         component="$baseline_activity"; force_stop="$pkg"; expected_pkg="$baseline_pkg"
       else
         component="$activity"; force_stop="$baseline_pkg"; expected_pkg="$pkg"
-        if [ "$phase" = first ]; then
-          if ! adb shell pm clear "$pkg" >"$out/cold-start-clear-$run.txt" 2>&1 \
-            || ! grep -q '^Success' "$out/cold-start-clear-$run.txt"; then
-            fail "cold start A/B first: failed to clear app data for sample $run"
+      fi
+      for attempt in 1 2; do
+        if [ "$variant" = head ] && [ "$phase" = first ]; then
+          if ! adb shell pm clear "$pkg" >"$out/cold-start-clear-$run-$attempt.txt" 2>&1 \
+            || ! grep -q '^Success' "$out/cold-start-clear-$run-$attempt.txt"; then
+            fail "cold start A/B first: failed to clear app data for sample $run attempt $attempt"
             return
           fi
         fi
-      fi
-      adb shell am force-stop "$force_stop" >/dev/null 2>&1 || true
-      output="$out/cold-start-$phase-$variant-$run.txt"
-      draw_log="$out/cold-start-$phase-$variant-$run-logcat.txt"
-      draw_time="$out/cold-start-$phase-$variant-$run-fully-drawn.txt"
-      draw_component="$component"
-      adb logcat -c || true
-      adb shell am start -S -W -n "$component" >"$output" 2>&1 || true
-      if wait_for "$wait_ceiling_s" fully_drawn_ready; then
-        t="$(cat "$draw_time")"
-      else
-        t=""
-      fi
-      if grep -q '^Status: ok' "$output" && grep -q "^Activity: $expected_pkg/" "$output" \
-        && [[ "$t" =~ ^[0-9]+$ ]] && [ "$t" -gt 0 ]; then
-        if [ "$variant" = main ]; then main_times+=("$t"); else head_times+=("$t"); fi
-      fi
+        adb shell am force-stop "$force_stop" >/dev/null 2>&1 || true
+        output="$out/cold-start-$phase-$variant-$run-$attempt.txt"
+        draw_log="$out/cold-start-$phase-$variant-$run-$attempt-logcat.txt"
+        draw_time="$out/cold-start-$phase-$variant-$run-$attempt-fully-drawn.txt"
+        draw_component="$component"
+        adb logcat -c || true
+        adb shell am start -S -W -n "$component" >"$output" 2>&1 || true
+        if wait_for "$wait_ceiling_s" fully_drawn_ready; then
+          t="$(cat "$draw_time")"
+        else
+          t=""
+        fi
+        if grep -q '^Status: ok' "$output" && grep -q "^Activity: $expected_pkg/" "$output" \
+          && [[ "$t" =~ ^[0-9]+$ ]] && [ "$t" -gt 0 ]; then
+          if [ "$variant" = main ]; then main_times+=("$t"); else head_times+=("$t"); fi
+          break
+        fi
+        if [ "$attempt" -eq 1 ]; then
+          note "- INFO cold start A/B $phase $variant sample $run invalid; retrying once"
+          sleep "$cold_start_spacing_s"
+        fi
+      done
       sleep "$cold_start_spacing_s"
     done
   done

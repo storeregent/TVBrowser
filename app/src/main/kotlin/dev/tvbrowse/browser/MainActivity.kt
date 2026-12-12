@@ -66,10 +66,19 @@ class MainActivity : ComponentActivity() {
     private val inputController by lazy {
         InputController(
             onBack = {
-                if (settingsOpen) settingsBack?.invoke() else viewModel.onIntent(BrowserIntent.Back)
+                when {
+                    settingsOpen -> settingsBack?.invoke()
+                    fullscreenBackAllowed() -> engineSurface.exitFullscreen()
+                    else -> viewModel.onIntent(BrowserIntent.Back)
+                }
             },
             onInput = viewModel::onUserInput,
             onMenu = { viewModel.onIntent(BrowserIntent.OpenHudMenu) },
+            onFocusHud = { viewModel.onIntent(BrowserIntent.FocusHud) },
+            onExitScroll = viewModel::exitScrollMode,
+            onIdleTrace = { event, deadline, posted ->
+                diagnostics.orElse(null)?.onCursorIdleTrace(event, deadline, posted)
+            },
         )
     }
 
@@ -88,18 +97,23 @@ class MainActivity : ComponentActivity() {
         // The WebView is created later, on the first navigation, with this Activity as its context.
         processOwner.attachHost(this, lifecycle)
         val overlay = diagnostics.orElse(null)
-        window.callback = ObservingWindowCallback(window.callback, inputController) {
+        window.callback = ObservingWindowCallback(
+            window.callback,
+            inputController,
+            ::cursorInputAllowed,
+        ) {
             val state = viewModel.state.value
             val dialogVisible = state.signInDialog || state.externalTarget != null ||
                 state.recoveryLimitShown || state.pendingSearch != null
             val modalVisible = dialogVisible || state.pageError != null
-            val pageOrHudFocused = engineSurface.hasPageFocus() || state.hudFocused
             val keyboardVisible = ViewCompat.getRootWindowInsets(window.decorView)
                 ?.isVisible(WindowInsetsCompat.Type.ime()) == true
-            !settingsOpen && state.screen == Screen.Page && !modalVisible && pageOrHudFocused && !keyboardVisible
+            !settingsOpen && state.screen == Screen.Page && !modalVisible && !keyboardVisible
         }
         ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { _, insets ->
-            if (insets.isVisible(WindowInsetsCompat.Type.ime())) inputController.onUserInput()
+            val imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime())
+            inputController.updateImeVisibility(imeVisible)
+            if (imeVisible) inputController.onUserInput()
             insets
         }
         setContent {
@@ -109,6 +123,24 @@ class MainActivity : ComponentActivity() {
                 settings = SettingsHost(settings, settingsOpen, { settingsOpen = it }, { settingsBack = it }),
             )
         }
+    }
+
+    private fun fullscreenBackAllowed(): Boolean {
+        val state = viewModel.state.value
+        val modal = state.signInDialog || state.externalTarget != null || state.recoveryLimitShown ||
+            state.pendingSearch != null || state.pageError != null
+        return engineSurface.isFullscreen() && !state.hudFocused && !modal
+    }
+
+    private fun cursorInputAllowed(): Boolean {
+        val state = viewModel.state.value
+        val modal = state.signInDialog || state.externalTarget != null || state.recoveryLimitShown ||
+            state.pendingSearch != null || state.pageError != null
+        val keyboard = ViewCompat.getRootWindowInsets(window.decorView)
+            ?.isVisible(WindowInsetsCompat.Type.ime()) == true
+        val browserPage = !settingsOpen && state.screen == Screen.Page
+        val unobstructed = !modal && !keyboard
+        return browserPage && !state.hudFocused && unobstructed
     }
 }
 
@@ -194,11 +226,17 @@ private fun AppContent(
 private class ObservingWindowCallback(
     private val original: Window.Callback,
     private val input: InputController,
+    private val cursorFocused: () -> Boolean,
     private val pageFocused: () -> Boolean,
 ) : Window.Callback by original {
+    @Suppress("ReturnCount") // Each input owner consumes independently before the original dispatcher.
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN) input.onUserInput()
-        return if (input.handlePageKey(event, pageFocused) { original.dispatchKeyEvent(it) }) {
+        val page = cursorFocused()
+        if (input.handleScrollKey(event, page)) return true
+        if (input.handleCursorWake(event, page)) return true
+        if (input.handleCursorKey(event, page)) return true
+        return if (input.handlePageKey(event, pageFocused, cursorFocused) { original.dispatchKeyEvent(it) }) {
             true
         } else {
             original.dispatchKeyEvent(event)
@@ -206,12 +244,12 @@ private class ObservingWindowCallback(
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        input.onUserInput()
+        input.onPointerEvent(event)
         return original.dispatchTouchEvent(event)
     }
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
-        input.onUserInput()
+        input.onPointerEvent(event)
         return original.dispatchGenericMotionEvent(event)
     }
 }

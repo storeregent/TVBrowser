@@ -8,18 +8,32 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionOnScreen
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
 import androidx.tv.material3.Text
+import dev.tvbrowse.browser.core.engine.PageInputMode
 import dev.tvbrowse.browser.core.ui.EngineSurface
 import dev.tvbrowse.browser.core.ui.TvSafeArea
 import dev.tvbrowse.browser.core.ui.theme.TvColors
 import dev.tvbrowse.browser.core.ui.theme.TvLayout
+import dev.tvbrowse.browser.core.ui.theme.TvMotion
 import dev.tvbrowse.browser.core.ui.theme.TvType
+import kotlinx.coroutines.delay
 
 /** The WebView remains mounted; an opaque loading panel prevents stale pixels from being mistaken for a new page. */
 @Composable
@@ -27,12 +41,27 @@ import dev.tvbrowse.browser.core.ui.theme.TvType
 internal fun PageContent(
     state: UiState,
     engineSurface: EngineSurface,
+    inputController: InputController,
     onIntent: (BrowserIntent) -> Unit,
     onSubmit: (String) -> Unit,
     onSettings: () -> Unit,
+    onToggleInputMode: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier = modifier.fillMaxSize().background(TvColors.BgBase)) {
+    var overlayOrigin by remember { mutableStateOf(Offset.Unspecified) }
+    var showScrollLabel by remember { mutableStateOf(false) }
+    LaunchedEffect(state.pageInputMode) {
+        showScrollLabel = state.pageInputMode == PageInputMode.Scroll
+        if (showScrollLabel) {
+            delay(TvMotion.ScrollModeLabelMillis)
+            showScrollLabel = false
+        }
+    }
+    ConfigureCursorPage(state, engineSurface, inputController, overlayOrigin)
+    Box(
+        modifier = modifier.fillMaxSize().background(TvColors.BgBase)
+            .onGloballyPositioned { overlayOrigin = it.positionOnScreen() },
+    ) {
         engineSurface.Content(modifier = Modifier.fillMaxSize())
         if (state.loading) {
             Box(
@@ -43,9 +72,15 @@ internal fun PageContent(
                 Text(stringResource(R.string.loading_host, host), color = TvColors.TextPrimary, style = TvType.Caption)
             }
         }
+        if (inputController.cursorVisible) {
+            CursorOverlay(position = inputController::cursorOverlayPosition)
+        }
         TvSafeArea {
             Column(modifier = Modifier.align(Alignment.TopCenter)) {
-                if (state.hudVisible) Hud(state, onIntent, onSubmit, onSettings)
+                if (state.hudVisible) Hud(state, onIntent, onSubmit, onSettings, onToggleInputMode)
+                if (showScrollLabel) {
+                    PageLabel(stringResource(R.string.scroll_mode_label), BrowserTestTags.SCROLL_MODE_LABEL)
+                }
                 state.message?.let { message ->
                     Spacer(modifier = Modifier.height(TvLayout.Gap))
                     PageLabel(text = stringResource(message.textRes()), tag = BrowserTestTags.MESSAGE)
@@ -57,6 +92,46 @@ internal fun PageContent(
         val modalVisible = state.signInDialog || state.externalTarget != null ||
             state.pageError != null || state.pendingSearch != null
         if (!state.hudFocused && !modalVisible) engineSurface.requestPageFocus()
+    }
+}
+
+@Composable
+private fun ConfigureCursorPage(
+    state: UiState,
+    engineSurface: EngineSurface,
+    inputController: InputController,
+    overlayOrigin: Offset,
+) {
+    val density = LocalDensity.current
+    val minimumInset = with(density) { TvLayout.CursorWallInset.toPx() }
+    // Read during composition: a delegated read inside SideEffect would not subscribe to focus/fullscreen updates.
+    val surfaceState = engineSurface.pageState.value
+    val imeVisible = inputController.imeVisible
+    SideEffect {
+        val page = surfaceState.bounds
+        val geometry = if (page == null || !overlayOrigin.isSpecified) {
+            null
+        } else {
+            CursorPageGeometry(
+                CursorScreenRect(
+                    page.left.toDouble(),
+                    page.top.toDouble(),
+                    page.right.toDouble(),
+                    page.bottom.toDouble(),
+                ),
+                0.0,
+                minimumInset.toDouble(),
+                CursorPoint(overlayOrigin.x.toDouble(), overlayOrigin.y.toDouble()),
+            )
+        }
+        val modalVisible = state.signInDialog || state.externalTarget != null ||
+            state.pageError != null || state.pendingSearch != null
+        val active = !state.loading && !state.hudFocused && !modalVisible &&
+            surfaceState.focused && !imeVisible
+        inputController.updateCursorPage(engineSurface, geometry, active, state.pageInputMode, surfaceState.fullscreen)
+    }
+    DisposableEffect(inputController) {
+        onDispose { inputController.endCursorPage() }
     }
 }
 

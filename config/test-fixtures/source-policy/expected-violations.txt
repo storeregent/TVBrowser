@@ -20,3 +20,4 @@ feature-ui-literals@feature/browser/src/main/kotlin/fixture/UiLiterals.kt
 feature-depends-on-core-data@feature/settings/build.gradle.kts
 feature-depends-on-engine-webview@feature/settings/build.gradle.kts
 core-data-depends-on-implementation@core/data/build.gradle.kts
+evaluate-javascript-outside-page-script@app/src/main/kotlin/fixture/UnsafeScript.kt

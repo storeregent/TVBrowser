@@ -8,6 +8,16 @@ class SourcePolicyTest {
     private fun keys(vararg files: SourceFile) = SourcePolicy.scan(files.toList()).map { it.key }.toSet()
 
     @Test
+    fun pageScriptIsTheOnlyMainSourceJavascriptEvaluator() {
+        val body = "view.evaluateJavascript(script, callback)\n"
+        val leak = SourceFile("app/src/main/kotlin/a/Leak.kt", body)
+        val owner = SourceFile("engine/webview/src/main/kotlin/dev/tvbrowse/browser/engine/webview/PageScript.kt", body)
+        val debug = SourceFile("engine/webview/src/debug/kotlin/a/Probe.kt", body)
+        val test = SourceFile("app/src/androidTest/kotlin/a/Probe.kt", body)
+        assertEquals(setOf("evaluate-javascript-outside-page-script@${leak.path}"), keys(leak, owner, debug, test))
+    }
+
+    @Test
     fun webkitImportOutsideEngineWebViewIsReported() {
         val file = SourceFile("feature/browser/src/test/kotlin/a/Leak.kt", "import android.webkit.WebView\n")
         assertEquals(setOf("webkit-outside-engine-webview@${file.path}"), keys(file))

@@ -4,6 +4,7 @@ import dev.tvbrowse.browser.core.engine.CertificateFailure
 import dev.tvbrowse.browser.core.engine.EngineCommand
 import dev.tvbrowse.browser.core.engine.EngineEvent
 import dev.tvbrowse.browser.core.engine.NetworkFailure
+import dev.tvbrowse.browser.core.engine.PageInputMode
 import dev.tvbrowse.browser.core.engine.RefusalReason
 import dev.tvbrowse.browser.core.engine.UrlDecision
 
@@ -80,6 +81,7 @@ data class UiState(
     val hudRevealCount: Int = 0,
     val hudFocused: Boolean = false,
     val hudMenuOpen: Boolean = false,
+    val pageInputMode: PageInputMode = PageInputMode.Cursor,
     /** A new page is hidden until the engine reports its first visual commit. */
     val loading: Boolean = false,
     /** The engine-assigned generation of the active main-frame navigation. */
@@ -122,6 +124,8 @@ sealed interface BrowserIntent {
     data object CancelSearchPicker : BrowserIntent
 
     data object FocusHud : BrowserIntent
+
+    data object HudFocusLost : BrowserIntent
 
     data object OpenHudMenu : BrowserIntent
 

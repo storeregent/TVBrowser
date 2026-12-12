@@ -50,7 +50,7 @@ class SettingsIntegrationTest {
             compose.waitUntil(PAGE_TIMEOUT_MS) { !robot.exists(BrowserTestTags.LOADING_PANEL) }
             robot.pressKey("MENU")
             robot.waitUntilFocused(BrowserTestTags.HUD_HOME)
-            robot.pressKey("DPAD_DOWN")
+            repeat(2) { robot.pressKey("DPAD_DOWN") }
             robot.waitUntilFocused("hud_settings")
             robot.pressKey("DPAD_CENTER")
             robot.waitUntilFocused("settings_engine")
@@ -104,7 +104,7 @@ class SettingsIntegrationTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             robot.typeAddress(robot.pageUrl("settings-video.html"))
             robot.waitForPageText("Settings video test")
-            robot.focusPageElementWithDpad("play")
+            robot.moveCursorToElementWithDpad("play")
             robot.pressKey("DPAD_CENTER")
             compose.waitUntil(PAGE_TIMEOUT_MS) { videoTime() > 0.5 }
             val viewId = robot.liveWebViewId()
@@ -112,7 +112,7 @@ class SettingsIntegrationTest {
             robot.clearNavigationTrace()
             robot.pressKey("MENU")
             robot.waitUntilFocused(BrowserTestTags.HUD_HOME)
-            robot.pressKey("DPAD_DOWN")
+            repeat(2) { robot.pressKey("DPAD_DOWN") }
             robot.waitUntilFocused("hud_settings")
             robot.pressKey("DPAD_CENTER")
             robot.waitUntilFocused("settings_engine")

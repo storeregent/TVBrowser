@@ -4,12 +4,13 @@ TVBrowse is a web browser for Android TV and Google TV, built for the remote con
 the system WebView. This repository holds the production app (W1 onwards), its specs and the frozen W0
 prototype.
 
-**Status: W1.3b in progress (draft; validation pending).** Fresh installs show Welcome after the WebView
-version guard. An engine can be selected explicitly or left unselected; search without an engine opens the picker.
-Home and the HUD lead to Settings. Search suggestions are stored but do not make requests in this milestone.
-The five search templates remain **UNVERIFIED** until the founder opens each results page on the Haier. Current
-work and missing emulator / physical-device evidence are tracked in PR #70. "TVBrowse" and the package name
-`dev.tvbrowse.browser` remain placeholders until FD-9.
+**Status: W3–4 Input Part 1 in progress (draft; validation pending).** Fresh installs show Welcome after the
+WebView version guard. An engine can be selected explicitly or left unselected; search without an engine opens the
+picker. Home and the HUD lead to Settings. Search suggestions are stored but do not make requests in this milestone.
+The five search templates remain **UNVERIFIED** until the founder opens each results page on the Haier. Cursor,
+scroll mode and desktop-layout work and missing emulator / physical-device evidence are tracked in PR #73. Inline
+playing-video detection is out of scope; the fullscreen-custom-view timeout needs emulator validation. "TVBrowse" and
+the package name `dev.tvbrowse.browser` remain placeholders until FD-9.
 
 ## Module map
 
@@ -20,9 +21,9 @@ TECH_SPEC §3.2 and §3.3 define the modules and their dependency rules.
 | `:app` | `@HiltAndroidApp` application, the single `MainActivity` (Compose), DI wiring, manifest, signing | all modules |
 | `:feature:settings` | Search engine, suggestions, Safe Browsing, privacy and About / licences | `:core:engine`, `:core:ui` |
 | `:core:data` | Preferences DataStore implementation; private storage behind `BrowserPreferences` | `:core:engine` |
-| `:feature:browser` | `BrowserViewModel` and `BrowserReducer` (MVI), `BrowserScreen` with Home (address field) and the page, `InputController` (the Back callback stack) | `:core:engine`, `:core:ui` (**never** `:engine:webview`) |
+| `:feature:browser` | `BrowserViewModel` and `BrowserReducer` (MVI), `BrowserScreen` with Home (address field) and the page, `InputController` (Back, page input and cursor owner) | `:core:engine`, `:core:ui` (**never** `:engine:webview`) |
 | `:core:ui` | TV theme (type scale, colour tokens), overscan safe area, `EngineSurface`, strings | Compose |
-| `:core:engine` | Pure Kotlin/JVM: `BrowserEngine`, `EngineCommand`, `EngineEvent`, `TabManager`, `NavMirror`, `UrlPolicy`, `CrashLoopGuard`, `WebViewVersionPolicy`, `SecurityDefaults`, the `Logger` interface; `FakeEngine` in `testFixtures` | coroutines only |
+| `:core:engine` | Pure Kotlin/JVM: `BrowserEngine`, `EngineCommand`, `EngineEvent`, `TabManager`, `NavMirror`, `UrlPolicy`, `CrashLoopGuard`, `WebViewVersionPolicy`, `SecurityDefaults`, cursor physics, desktop-UA builder, the `Logger` interface; `FakeEngine` in `testFixtures` | coroutines only |
 | `:engine:webview` | `SystemWebViewEngine`, `WebViewFactory` (the only WebView constructor), `WebViewProcessOwner` (timers, renderer recovery, version guard), `WebViewEngineSurface`; debug-only `WebViewTestHooks`. The **only** module allowed to use `android.webkit` / `androidx.webkit` | `:core:engine`, `:core:ui` |
 
 The shared build settings live in the `build-logic/` convention plugins (`tvbrowse.android.application`,
