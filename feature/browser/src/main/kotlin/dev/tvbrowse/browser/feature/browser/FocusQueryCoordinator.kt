@@ -35,7 +35,8 @@ internal class FocusQueryCoordinator<T>(
     }
 
     private fun schedule() {
-        if (!enabled || inFlight || scheduled || !pending) return
+        val unavailable = !enabled || !pending
+        if (unavailable || inFlight || scheduled) return
         scheduled = true
         postFrame {
             scheduled = false

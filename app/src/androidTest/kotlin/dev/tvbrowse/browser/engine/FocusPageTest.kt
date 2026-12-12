@@ -19,6 +19,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.math.abs
 
 /** Focus tests exercise the real WebView, native key path, and the browser-owned indication. */
 @RunWith(AndroidJUnit4::class)
@@ -187,14 +188,28 @@ class FocusPageTest {
             it.window.decorView.getLocationOnScreen(origin)
         }
         val bounds = checkNotNull(page.get())
-        val values = JSONArray(checkNotNull(robot.evaluate(
+        val raw = robot.evaluate(
             "(()=>{const r=$expression.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom,innerWidth]})()",
-        )))
+        )
+        val values = JSONArray(checkNotNull(raw))
         val scale = bounds.width() / values.getDouble(4)
-        val rect = compose.onNodeWithTag(BrowserTestTags.FOCUS_INDICATION).fetchSemanticsNode().boundsInRoot
-        assertEquals(bounds.left + values.getDouble(0) * scale - origin[0], rect.left.toDouble(), 3.0)
-        assertEquals(bounds.top + values.getDouble(1) * scale - origin[1], rect.top.toDouble(), 3.0)
-        assertEquals(bounds.left + values.getDouble(2) * scale - origin[0], rect.right.toDouble(), 3.0)
-        assertEquals(bounds.top + values.getDouble(3) * scale - origin[1], rect.bottom.toDouble(), 3.0)
+        val expected = listOf(
+            bounds.left + values.getDouble(0) * scale - origin[0],
+            bounds.top + values.getDouble(1) * scale - origin[1],
+            bounds.left + values.getDouble(2) * scale - origin[0],
+            bounds.top + values.getDouble(3) * scale - origin[1],
+        )
+        compose.waitUntil(PAGE_TIMEOUT_MS) {
+            runCatching {
+                val rect = compose.onNodeWithTag(BrowserTestTags.FOCUS_INDICATION).fetchSemanticsNode().boundsInRoot
+                listOf(rect.left, rect.top, rect.right, rect.bottom).zip(expected).all { (actual, wanted) ->
+                    abs(actual - wanted) <= RECT_TOLERANCE_PX
+                }
+            }.getOrDefault(false)
+        }
+    }
+
+    private companion object {
+        const val RECT_TOLERANCE_PX = 3.0
     }
 }

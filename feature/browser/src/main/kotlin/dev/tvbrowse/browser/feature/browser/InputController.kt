@@ -22,6 +22,14 @@ import dev.tvbrowse.browser.core.ui.PageFocusRect
 import dev.tvbrowse.browser.core.ui.PageFocusResult
 import dev.tvbrowse.browser.core.ui.PageScrollUp
 
+/** Callbacks used by the page-focus coordinator without coupling it to the ViewModel. */
+data class FocusCallbacks(
+    val fallback: () -> Unit = {},
+    val requestValid: (Long) -> Boolean = { true },
+)
+
+internal data class PageTargetContext(val fullscreen: Boolean, val pageId: Long)
+
 /**
  * Owns the Back callback stack on the OnBackPressedDispatcher (TECH_SPEC §3.4, §3.5, FD-7).
  * No other class registers Back callbacks. W1.1 has one callback, derived from [BackDecision]:
@@ -35,8 +43,7 @@ class InputController(
     private val onMenu: () -> Unit = {},
     private val onFocusHud: () -> Unit = {},
     private val onExitScroll: () -> Unit = {},
-    private val onFocusFallback: () -> Unit = {},
-    private val focusRequestValid: (Long) -> Boolean = { true },
+    private val focusCallbacks: FocusCallbacks = FocusCallbacks(),
     private val onIdleTrace: (String, Long?, Boolean) -> Unit = { _, _, _ -> },
 ) {
     private val handler by lazy { Handler(Looper.getMainLooper()) }
@@ -107,9 +114,9 @@ class InputController(
         geometry: CursorPageGeometry?,
         active: Boolean,
         mode: PageInputMode,
-        fullscreen: Boolean,
-        pageId: Long,
+        target: PageTargetContext,
     ) {
+        val fullscreen = target.fullscreen
         if (this.fullscreen != fullscreen) {
             this.fullscreen = fullscreen
             idlePolicy.setFullscreen(fullscreen)
@@ -118,9 +125,9 @@ class InputController(
         pageMode = mode
         val wasVisible = cursor.visible
         cursorSurface = surface
-        focusPageId = pageId
+        focusPageId = target.pageId
         val focusActive = active && mode == PageInputMode.Focus && !fullscreen
-        focusQuery.configure(focusActive, pageId)
+        focusQuery.configure(focusActive, target.pageId)
         if (!focusActive) focusRect = null
         cursor.layout(geometry)
         cursor.setActive(active && mode == PageInputMode.Cursor)
@@ -141,9 +148,8 @@ class InputController(
 
     /** Called after native dispatch so Chromium chooses focus itself. */
     fun onNativePageKey(event: KeyEvent, allowed: Boolean) {
-        if (allowed && pageKeyOwner(pageMode, PageKey.Direction) == PageKeyOwner.NativePage &&
-            event.action == KeyEvent.ACTION_DOWN && event.keyCode in DIRECTION_KEYS
-        ) {
+        val nativePage = allowed && pageKeyOwner(pageMode, PageKey.Direction) == PageKeyOwner.NativePage
+        if (nativePage && event.action == KeyEvent.ACTION_DOWN && event.keyCode in DIRECTION_KEYS) {
             focusQuery.invalidate(fromKey = true)
         }
     }
@@ -153,14 +159,14 @@ class InputController(
     }
 
     private fun onFocusBounds(result: PageFocusResult, fromKey: Boolean) {
-        if (!focusRequestValid(focusPageId)) return
+        if (!focusCallbacks.requestValid(focusPageId)) return
         when (result) {
             is PageFocusResult.Visible -> focusRect = result.rect
             PageFocusResult.None -> {
                 focusRect = null
                 if (fromKey) {
                     cursor.recenter()
-                    onFocusFallback()
+                    focusCallbacks.fallback()
                 }
             }
             PageFocusResult.Invalid -> Unit
@@ -274,7 +280,9 @@ class InputController(
         if (event.keyCode in scrollKeys) return true
         if (!allowed || pageKeyOwner(pageMode, PageKey.Direction) != PageKeyOwner.Scroll ||
             event.keyCode !in DIRECTION_KEYS
-        ) return false
+        ) {
+            return false
+        }
         if (event.repeatCount != 0) return true
         val horizontal = event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT
         val direction = if (event.keyCode == KeyEvent.KEYCODE_DPAD_UP || event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {

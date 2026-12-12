@@ -25,7 +25,7 @@ private fun parseFocusRect(match: MatchResult): FocusBoundsResult {
         val left = values[0]
         val top = values[1]
         val right = values[2]
-        val bottom = values[3]
+        val bottom = values.last()
         if (right <= left || bottom <= top) {
             FocusBoundsResult.Invalid
         } else {

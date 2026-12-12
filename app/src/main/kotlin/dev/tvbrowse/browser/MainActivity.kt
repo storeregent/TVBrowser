@@ -26,6 +26,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
+import dev.tvbrowse.browser.core.engine.PageInputMode
 import dev.tvbrowse.browser.core.engine.WebViewStatus
 import dev.tvbrowse.browser.core.ui.EngineSurface
 import dev.tvbrowse.browser.core.ui.theme.TvBrowseTheme
@@ -36,6 +37,7 @@ import dev.tvbrowse.browser.feature.browser.BackDecision
 import dev.tvbrowse.browser.feature.browser.BrowserIntent
 import dev.tvbrowse.browser.feature.browser.BrowserScreen
 import dev.tvbrowse.browser.feature.browser.BrowserViewModel
+import dev.tvbrowse.browser.feature.browser.FocusCallbacks
 import dev.tvbrowse.browser.feature.browser.InputController
 import dev.tvbrowse.browser.feature.browser.Screen
 import dev.tvbrowse.browser.feature.browser.StartupMessage
@@ -76,12 +78,14 @@ class MainActivity : ComponentActivity() {
             onMenu = { viewModel.onIntent(BrowserIntent.OpenHudMenu) },
             onFocusHud = { viewModel.onIntent(BrowserIntent.FocusHud) },
             onExitScroll = viewModel::exitScrollMode,
-            onFocusFallback = viewModel::fallbackFromFocus,
-            focusRequestValid = { pageId ->
-                val state = viewModel.state.value
-                cursorInputAllowed() && !state.loading && state.navigationId == pageId &&
-                    state.pageInputMode == dev.tvbrowse.browser.core.engine.PageInputMode.Focus
-            },
+            focusCallbacks = FocusCallbacks(
+                fallback = viewModel::fallbackFromFocus,
+                requestValid = { pageId ->
+                    val state = viewModel.state.value
+                    cursorInputAllowed() && !state.loading && state.navigationId == pageId &&
+                        state.pageInputMode == PageInputMode.Focus
+                },
+            ),
             onIdleTrace = { event, deadline, posted ->
                 diagnostics.orElse(null)?.onCursorIdleTrace(event, deadline, posted)
             },

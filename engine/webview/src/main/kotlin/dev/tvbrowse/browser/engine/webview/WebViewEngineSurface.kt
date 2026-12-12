@@ -51,13 +51,19 @@ class WebViewEngineSurface @Inject constructor(private val owner: WebViewProcess
 
     @Suppress("DEPRECATION") // WebView's public scale converts physical input pixels and CSS pixels.
     private fun coordinateConverter(): PageCoordinateConverter? {
-        val bounds = pageScreenBounds() ?: return null
-        val scale = owner.liveWebView?.scale ?: return null
-        val converter = PageCoordinateConverter(
-            bounds.left.toFloat(), bounds.top.toFloat(),
-            (bounds.right - bounds.left).toFloat(), (bounds.bottom - bounds.top).toFloat(), scale,
-        )
-        return converter.takeIf { it.valid }
+        val bounds = pageScreenBounds()
+        val scale = owner.liveWebView?.scale
+        return if (bounds == null || scale == null) {
+            null
+        } else {
+            PageCoordinateConverter(
+                bounds.left.toFloat(),
+                bounds.top.toFloat(),
+                (bounds.right - bounds.left).toFloat(),
+                (bounds.bottom - bounds.top).toFloat(),
+                scale,
+            ).takeIf { it.valid }
+        }
     }
 
     override fun canScrollUpAt(x: Float, y: Float, callback: (PageScrollUp) -> Unit) {
@@ -86,8 +92,11 @@ class WebViewEngineSurface @Inject constructor(private val owner: WebViewProcess
             return
         }
         PageScript(view).focusedElementBounds { result ->
-            val converted = if (result is FocusBoundsResult.Visible) coordinateConverter()?.screenBounds(result.bounds)
-            else null
+            val converted = if (result is FocusBoundsResult.Visible) {
+                coordinateConverter()?.screenBounds(result.bounds)
+            } else {
+                null
+            }
             callback(
                 when {
                     result == FocusBoundsResult.None -> PageFocusResult.None
