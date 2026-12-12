@@ -12,6 +12,7 @@ internal class SurfaceObserver(
     View.OnAttachStateChangeListener,
     ViewTreeObserver.OnPreDrawListener,
     ViewTreeObserver.OnGlobalFocusChangeListener,
+    ViewTreeObserver.OnGlobalLayoutListener,
     ViewTreeObserver.OnScrollChangedListener {
     private var tree: ViewTreeObserver? = null
 
@@ -39,6 +40,8 @@ internal class SurfaceObserver(
 
     override fun onScrollChanged() = onScroll()
 
+    override fun onGlobalLayout() = onScroll()
+
     override fun onGlobalFocusChanged(oldFocus: View?, newFocus: View?) = update()
 
     private fun subscribe() {
@@ -46,6 +49,7 @@ internal class SurfaceObserver(
         tree = view.viewTreeObserver.also {
             it.addOnPreDrawListener(this)
             it.addOnScrollChangedListener(this)
+            it.addOnGlobalLayoutListener(this)
             it.addOnGlobalFocusChangeListener(this)
         }
         update()
@@ -56,6 +60,7 @@ internal class SurfaceObserver(
             if (it.isAlive) {
                 it.removeOnPreDrawListener(this)
                 it.removeOnScrollChangedListener(this)
+                it.removeOnGlobalLayoutListener(this)
                 it.removeOnGlobalFocusChangeListener(this)
             }
         }

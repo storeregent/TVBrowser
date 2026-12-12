@@ -75,6 +75,20 @@ class FocusPageTest {
     }
 
     @Test
+    fun indicationFollowsScrollAndNativeLayoutChanges() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            load("focus-links.html", "Focus links test")
+            startNativeFocus()
+            robot.evaluate("window.scrollBy(0,20)")
+            compose.waitUntil(PAGE_TIMEOUT_MS) { robot.evaluate("window.scrollY > 0") == "true" }
+            assertIndicationMatches(scenario, "document.activeElement")
+            robot.evaluate("document.activeElement.style.marginLeft = '120px'")
+            scenario.onActivity { it.window.decorView.viewTreeObserver.dispatchOnGlobalLayout() }
+            assertIndicationMatches(scenario, "document.activeElement")
+        }
+    }
+
+    @Test
     fun t38ShadowAndCrossOriginFrameAreIndicated() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             load("focus-shadow-frame.html", "Focus shadow and frame test")
