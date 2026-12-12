@@ -104,7 +104,8 @@ private fun ConfigureCursorPage(
 ) {
     val density = LocalDensity.current
     val minimumInset = with(density) { TvLayout.CursorWallInset.toPx() }
-    val surfaceState by engineSurface.pageState
+    // Read during composition: a delegated read inside SideEffect would not subscribe to focus/fullscreen updates.
+    val surfaceState = engineSurface.pageState.value
     val imeVisible = inputController.imeVisible
     SideEffect {
         val page = surfaceState.bounds

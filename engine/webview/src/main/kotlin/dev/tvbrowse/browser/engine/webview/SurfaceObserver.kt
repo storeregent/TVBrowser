@@ -5,7 +5,9 @@ import android.view.ViewTreeObserver
 
 /** Tracks layout and native focus even when Compose itself has no reason to recompose. */
 internal class SurfaceObserver(private val view: View, private val update: () -> Unit) :
-    View.OnAttachStateChangeListener, ViewTreeObserver.OnPreDrawListener {
+    View.OnAttachStateChangeListener,
+    ViewTreeObserver.OnPreDrawListener,
+    ViewTreeObserver.OnGlobalFocusChangeListener {
     private var tree: ViewTreeObserver? = null
 
     fun start() {
@@ -30,14 +32,24 @@ internal class SurfaceObserver(private val view: View, private val update: () ->
         return true
     }
 
+    override fun onGlobalFocusChanged(oldFocus: View?, newFocus: View?) = update()
+
     private fun subscribe() {
         unsubscribe()
-        tree = view.viewTreeObserver.also { it.addOnPreDrawListener(this) }
+        tree = view.viewTreeObserver.also {
+            it.addOnPreDrawListener(this)
+            it.addOnGlobalFocusChangeListener(this)
+        }
         update()
     }
 
     private fun unsubscribe() {
-        tree?.let { if (it.isAlive) it.removeOnPreDrawListener(this) }
+        tree?.let {
+            if (it.isAlive) {
+                it.removeOnPreDrawListener(this)
+                it.removeOnGlobalFocusChangeListener(this)
+            }
+        }
         tree = null
     }
 }

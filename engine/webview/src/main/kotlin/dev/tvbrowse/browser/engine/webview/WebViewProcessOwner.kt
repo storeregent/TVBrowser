@@ -68,6 +68,9 @@ class WebViewProcessOwner @Inject constructor(
     val inputTargetView: android.view.View? get() = host.inputTargetView
     val isFullscreen: Boolean get() = host.isFullscreen
     val pageHasFocus: Boolean get() = host.pageHasFocus
+    internal var onInputTargetChanged: (() -> Unit)?
+        get() = host.onTargetChanged
+        set(value) { host.onTargetChanged = value }
 
     fun exitFullscreen() = host.hideFullscreen()
 

@@ -11,6 +11,7 @@ internal class CursorIdlePolicy {
     fun setFullscreen(value: Boolean) {
         fullscreen = value
     }
+    fun deadline(): Long? = lastInput?.let { it + timeout }
     fun remaining(now: Long): Long? = lastInput?.let { last ->
         (timeout - (now - last).coerceAtLeast(0L)).coerceAtLeast(0L)
     }

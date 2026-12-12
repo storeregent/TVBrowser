@@ -181,7 +181,13 @@ class CursorPageTest {
                 priorCallbacks = hooks.testFullscreenHiddenCallbacks()
                 hooks.showTestFullscreenView()
             }
-            compose.waitUntil(PAGE_TIMEOUT_MS) { robot.exists(BrowserTestTags.CURSOR) }
+            waitForCursorCondition("fullscreen surface state", PAGE_TIMEOUT_MS) {
+                robot.cursorDiagnostics().activation.observedFullscreen
+            }
+            waitForCursorCondition("fullscreen cursor idle scheduling", PAGE_TIMEOUT_MS) {
+                val snapshot = robot.cursorDiagnostics()
+                snapshot.cursor.visible && snapshot.idle.posted && snapshot.idle.deadline != null
+            }
             waitForCursorCondition("fullscreen cursor idle hide", FULLSCREEN_TIMEOUT_MS) {
                 !robot.exists(BrowserTestTags.CURSOR)
             }
@@ -374,6 +380,35 @@ class CursorPageTest {
     }
 
     @Test
+    fun nativeFocusReturnUpdatesSurfaceObserverWithoutAnotherDraw() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            robot.typeAddress(robot.pageUrl("a.html"))
+            robot.waitForPageText(PAGE_A_TEXT)
+            waitForCursorCondition("page focus before observer probe", PAGE_TIMEOUT_MS) {
+                robot.cursorDiagnostics().activation.observedPageFocused
+            }
+            var observed = false
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                observed = robot.hooks.webViewTestHooks().focusObserverSeesReturnWithoutDraw()
+            }
+            assertTrue("focus return must notify synchronously without a pre-draw", observed)
+            scenario.onActivity { it.engineSurface.setPageFocusable(false) }
+            waitForCursorCondition("inactive after native focus loss", PAGE_TIMEOUT_MS) {
+                val snapshot = robot.cursorDiagnostics()
+                !snapshot.activation.observedPageFocused && !snapshot.cursor.active
+            }
+            scenario.onActivity {
+                it.engineSurface.setPageFocusable(true)
+                it.engineSurface.requestPageFocus()
+            }
+            waitForCursorCondition("cursor after native focus return", PAGE_TIMEOUT_MS) {
+                val snapshot = robot.cursorDiagnostics()
+                snapshot.activation.observedPageFocused && snapshot.cursor.active
+            }
+        }
+    }
+
+    @Test
     fun downOnPageWithPassiveHudMovesCursorRatherThanBeingCaptured() {
         ActivityScenario.launch(MainActivity::class.java).use {
             robot.typeAddress(robot.pageUrl("a.html"))
@@ -439,16 +474,32 @@ class CursorPageTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             robot.typeAddress(robot.pageUrl("cursor-echo-ua").replace("10.0.2.2", "127.0.0.1"))
             compose.waitUntil(PAGE_TIMEOUT_MS) { robot.evaluate("!!document.getElementById('ua')") == "true" }
+            var metadata: Pair<Boolean, String?>? = null
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                metadata = robot.hooks.webViewTestHooks().userAgentMetadata()
+            }
             val mobile = robot.evaluate("document.getElementById('ch-mobile').textContent")
             val platform = robot.evaluate("document.getElementById('ch-platform').textContent")
             val jsHints = robot.evaluate("document.getElementById('js-ch').textContent")
+            val support = metadata?.toString() ?: "UNSUPPORTED: metadata override is an open limitation"
             InstrumentationRegistry.getInstrumentation().sendStatus(
                 0,
-                Bundle().apply { putString("ua_ch_result", "mobile=$mobile platform=$platform js=$jsHints") },
+                Bundle().apply {
+                    putString("ua_ch_result", "mobile=$mobile platform=$platform js=$jsHints metadata=$support")
+                },
             )
             assertEquals("true", robot.evaluate("isSecureContext"))
             assertEquals("true", robot.evaluate("document.getElementById('ua').textContent === navigator.userAgent"))
             assertEquals("true", robot.evaluate("navigator.userAgent.includes('X11; Linux x86_64')"))
+            val readback = metadata
+            if (readback != null) {
+                assertEquals(false, readback.first)
+                assertEquals("Linux", readback.second)
+                assertEquals("\"?0\"", mobile)
+                assertEquals("\"\\\"Linux\\\"\"", platform)
+                assertEquals("true", robot.evaluate("navigator.userAgentData.mobile === false"))
+                assertEquals("true", robot.evaluate("navigator.userAgentData.platform === 'Linux'"))
+            }
         }
     }
 

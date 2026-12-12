@@ -36,6 +36,8 @@ data class BrowserInputDiagnostics(
     val hud: HudDiagnostics,
     val page: PageDiagnostics,
     val key: KeyDiagnostics,
+    val activation: ActivationDiagnostics,
+    val idle: CursorIdleTrace,
 ) {
     val hudFocused: Boolean get() = hud.focused
 }
@@ -43,3 +45,12 @@ data class BrowserInputDiagnostics(
 data class HudDiagnostics(val focused: Boolean, val visible: Boolean, val menuOpen: Boolean, val loading: Boolean)
 data class PageDiagnostics(val focused: Boolean, val fullscreen: Boolean)
 data class KeyDiagnostics(val lastKey: String, val consumed: Boolean)
+
+data class ActivationDiagnostics(
+    val loading: Boolean,
+    val hudFocused: Boolean,
+    val modal: Boolean,
+    val observedPageFocused: Boolean,
+    val observedFullscreen: Boolean,
+    val imeVisible: Boolean,
+)

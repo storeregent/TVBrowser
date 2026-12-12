@@ -1,6 +1,7 @@
 package dev.tvbrowse.browser.debug
 
 import android.content.Context
+import android.os.SystemClock
 import android.view.KeyEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
@@ -55,6 +56,8 @@ class DebugDiagnostics @Inject constructor(
     private val webViewVersion = MutableStateFlow<String?>(null)
     private val lastKey = MutableStateFlow<String?>(null)
     private val backState = MutableStateFlow<EngineEvent.HistoryChanged?>(null)
+    var cursorIdleTrace = CursorIdleTrace("none", "none", null, false, 0L, 0L)
+        private set
 
     override fun start() {
         scope.launch {
@@ -76,6 +79,11 @@ class DebugDiagnostics @Inject constructor(
 
     override fun onKeyEvent(event: KeyEvent) {
         lastKey.value = KeyEventDescription.describe(event)
+    }
+
+    override fun onCursorIdleTrace(event: String, deadline: Long?, posted: Boolean) {
+        val restart = if (event.startsWith("restart:")) event else cursorIdleTrace.lastRestartReason
+        cursorIdleTrace = CursorIdleTrace(event, restart, deadline, posted, SystemClock.uptimeMillis(), 0L)
     }
 
     @Composable
@@ -121,6 +129,15 @@ class DebugDiagnostics @Inject constructor(
         }
     }
 }
+
+data class CursorIdleTrace(
+    val event: String,
+    val lastRestartReason: String,
+    val deadline: Long?,
+    val posted: Boolean,
+    val eventUptime: Long,
+    val snapshotUptime: Long,
+)
 
 @Module
 @InstallIn(SingletonComponent::class)

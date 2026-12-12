@@ -76,6 +76,9 @@ class MainActivity : ComponentActivity() {
             onMenu = { viewModel.onIntent(BrowserIntent.OpenHudMenu) },
             onFocusHud = { viewModel.onIntent(BrowserIntent.FocusHud) },
             onExitScroll = viewModel::exitScrollMode,
+            onIdleTrace = { event, deadline, posted ->
+                diagnostics.orElse(null)?.onCursorIdleTrace(event, deadline, posted)
+            },
         )
     }
 

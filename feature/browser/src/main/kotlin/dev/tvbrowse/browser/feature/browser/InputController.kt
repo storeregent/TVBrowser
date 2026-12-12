@@ -32,6 +32,7 @@ class InputController(
     private val onMenu: () -> Unit = {},
     private val onFocusHud: () -> Unit = {},
     private val onExitScroll: () -> Unit = {},
+    private val onIdleTrace: (String, Long?, Boolean) -> Unit = { _, _, _ -> },
 ) {
     private val handler by lazy { Handler(Looper.getMainLooper()) }
     private val longPressMillis by lazy { ViewConfiguration.getLongPressTimeout().toLong() }
@@ -45,13 +46,15 @@ class InputController(
     private var fullscreen = false
     private val idlePolicy = CursorIdlePolicy()
     private val hideCursor = Runnable {
+        onIdleTrace("fired", idlePolicy.deadline(), false)
         if (idlePolicy.isExpired(SystemClock.uptimeMillis()) && cursor.hasHeldKeys) {
-            restartIdleTimer()
+            restartIdleTimer("held")
         } else if (idlePolicy.isExpired(SystemClock.uptimeMillis())) {
             cursor.hideForIdle()
             idlePolicy.deactivate()
+            onIdleTrace("hidden", null, false)
         } else {
-            scheduleCursorHide()
+            scheduleCursorHide("early-fire")
         }
     }
     private var cursorSurface: EngineSurface? = null
@@ -91,14 +94,14 @@ class InputController(
         if (this.fullscreen != fullscreen) {
             this.fullscreen = fullscreen
             idlePolicy.setFullscreen(fullscreen)
-            if (cursor.visible) scheduleCursorHide()
+            if (cursor.visible) scheduleCursorHide("fullscreen-change")
         }
         pageMode = mode
         val wasVisible = cursor.visible
         cursorSurface = surface
         cursor.layout(geometry)
         cursor.setActive(active && mode == PageInputMode.Cursor)
-        if (!wasVisible && cursor.visible) restartIdleTimer()
+        if (!wasVisible && cursor.visible) restartIdleTimer("visible")
         if (!cursor.visible && wasVisible) cancelIdleTimer()
     }
 
@@ -179,7 +182,7 @@ class InputController(
         if (event.repeatCount != 0 || event.keyCode !in DPAD_KEYS) return false
         if (!cursor.wake()) return false
         wakeKeys.add(event.keyCode)
-        restartIdleTimer()
+        restartIdleTimer("wake")
         return true
     }
 
@@ -192,19 +195,22 @@ class InputController(
         }
     }
 
-    private fun restartIdleTimer() {
+    private fun restartIdleTimer(reason: String) {
         idlePolicy.activate(SystemClock.uptimeMillis())
-        scheduleCursorHide()
+        scheduleCursorHide("restart:$reason")
     }
 
-    private fun scheduleCursorHide() {
+    private fun scheduleCursorHide(reason: String) {
         handler.removeCallbacks(hideCursor)
-        idlePolicy.remaining(SystemClock.uptimeMillis())?.let { handler.postDelayed(hideCursor, it) }
+        val delay = idlePolicy.remaining(SystemClock.uptimeMillis())
+        val posted = delay != null && handler.postDelayed(hideCursor, delay)
+        onIdleTrace(reason, idlePolicy.deadline(), posted)
     }
 
     private fun cancelIdleTimer() {
         idlePolicy.deactivate()
         handler.removeCallbacks(hideCursor)
+        onIdleTrace("cancel", null, false)
     }
 
     /** Scroll mode uses one viewport-relative step per fresh key press; repeat events never duplicate it. */
@@ -344,7 +350,7 @@ class InputController(
         onInput()
         if (cursor.visible) {
             idlePolicy.input(SystemClock.uptimeMillis())
-            scheduleCursorHide()
+            scheduleCursorHide("restart:input")
         }
     }
 

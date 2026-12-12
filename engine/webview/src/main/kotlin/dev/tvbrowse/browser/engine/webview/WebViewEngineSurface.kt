@@ -100,13 +100,14 @@ class WebViewEngineSurface @Inject constructor(private val owner: WebViewProcess
             onDispose { owner.onSurfaceHidden() }
         }
         DisposableEffect(container) {
-            val observer = container?.let { view ->
-                SurfaceObserver(view) {
-                    mutablePageState.value = PageSurfaceState(pageScreenBounds(), hasPageFocus(), owner.isFullscreen)
-                }
+            val update = {
+                mutablePageState.value = PageSurfaceState(pageScreenBounds(), hasPageFocus(), owner.isFullscreen)
             }
+            val observer = container?.let { view -> SurfaceObserver(view, update) }
+            owner.onInputTargetChanged = update
             observer?.start()
             onDispose {
+                owner.onInputTargetChanged = null
                 observer?.stop()
                 mutablePageState.value = PageSurfaceState()
             }

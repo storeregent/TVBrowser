@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Rect
 import android.net.Uri
 import android.view.View
+import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
@@ -12,8 +13,11 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.core.net.toUri
+import androidx.webkit.WebSettingsCompat
+import androidx.webkit.WebViewFeature
 import dev.tvbrowse.browser.core.engine.EngineEvent
 import dev.tvbrowse.browser.engine.webview.EngineEventBus
+import dev.tvbrowse.browser.engine.webview.SurfaceObserver
 import dev.tvbrowse.browser.engine.webview.WebViewFactory
 import dev.tvbrowse.browser.engine.webview.WebViewProcessOwner
 import kotlinx.coroutines.CoroutineScope
@@ -127,6 +131,43 @@ class WebViewTestHooks @Inject constructor(
     fun testFullscreenActive(): Boolean = owner.isFullscreen
 
     fun testFullscreenHiddenCallbacks(): Int = testFullscreenHiddenCount
+
+    /** Transfer focus twice on one main-thread turn; no pre-draw can occur during this probe. */
+    fun focusObserverSeesReturnWithoutDraw(): Boolean {
+        val target = owner.inputTargetView ?: return false
+        val root = target.parent as? ViewGroup ?: return false
+        val other = View(target.context).apply { isFocusableInTouchMode = true }
+        root.addView(other, ViewGroup.LayoutParams(1, 1))
+        var updates = 0
+        var observedTarget = false
+        val observer = SurfaceObserver(target) {
+            updates += 1
+            observedTarget = target.hasFocus()
+        }
+        observer.start()
+        return try {
+            other.requestFocus()
+            val afterLoss = updates
+            target.requestFocus()
+            val afterReturn = updates
+            val notified = afterReturn > afterLoss && observedTarget && target.hasFocus()
+            observer.stop()
+            other.requestFocus()
+            notified && updates == afterReturn
+        } finally {
+            observer.stop()
+            root.removeView(other)
+            target.requestFocus()
+        }
+    }
+
+    /** Null means this WebView does not support the metadata override. */
+    fun userAgentMetadata(): Pair<Boolean, String?>? {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_METADATA)) return null
+        val settings = owner.liveWebView?.settings ?: return null
+        val metadata = WebSettingsCompat.getUserAgentMetadata(settings)
+        return metadata.isMobile to metadata.platform
+    }
 
     /** The live view's actual Safe Browsing setting, or null if no WebView exists. */
     fun liveSafeBrowsingEnabled(): Boolean? = owner.liveWebView?.settings?.safeBrowsingEnabled

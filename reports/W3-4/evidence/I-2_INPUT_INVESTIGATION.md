@@ -95,3 +95,15 @@ Run 3 ([48896584817](https://github.com/storeregent/TVBrowser/actions/runs/48896
 - The secure-origin UA-CH annotation now has its own workflow step, separate from I-2 and cursor measurements, with a per-step notice-limit test. T-17 now reaches the wall and sends a fresh UP; both observations remain **NOT TESTED** until run 4.
 
 No FR-14b media-key behavior is included. The founder's physical-device APK/commit remains unknown; Haier acceptance is **NOT TESTED**.
+
+## Run 4 follow-up (run 5 candidate)
+
+Run 4 ([48931883346](https://github.com/storeregent/TVBrowser/actions/runs/48931883346)) passed R-5 fullscreen cursor click/wheel/Back, T-34, T-17, API 26 and P5. It failed R-1, R-2, R-4 and the later cold-start comparison: the baseline had 4/5 valid launches. R-2 and R-4 both showed live page focus true but cursor inactive after the HUD closed. Physical Haier behavior remains **NOT TESTED**.
+
+The code supplied two concrete routes for stale cursor activation: the surface observer only published native focus on pre-draw, and `ConfigureCursorPage` used a delegated `pageState` read inside `SideEffect`, rather than reading the state during composition so that changes trigger recomposition. The observer now listens to global focus changes and is unsubscribed on detach; `pageState.value` is read during composition. Fullscreen target changes are also published immediately. A static-page instrumented probe tests focus loss and return, including a listener notification before any subsequent draw. Whether these changes resolve the run-4 failures remains **UNVERIFIED** until run 5.
+
+R-1 may have the same stale surface-state cause: a live fullscreen flag can differ from the last observed Compose surface state. Debug snapshots now include observed focus/fullscreen, activation inputs, idle deadline in uptime milliseconds, posting status and last restart/event reason. The visibility/fullscreen transition and timer still need emulator verification; the exact run-4 scheduling trace was unavailable.
+
+Run 4's secure-origin hints were `Sec-CH-UA-Mobile: ?1`, `Sec-CH-UA-Platform: "Android"`, and JS `mobile: true, platform: "Android"`. The approved correction uses feature-gated `WebSettingsCompat.setUserAgentMetadata` in the factory, preserving existing metadata except `mobile=false` and `platform=Linux`. The instrumented test reads back the metadata and validates the headers/JS when supported; unsupported is explicitly reported as an open limitation. Corrected device values are **NOT TESTED**.
+
+The cold-start script now retries each invalid launch once for either variant, retains both attempts, reports retries and still requires five valid samples per side. For a first-launch head retry it clears data again. The retry and non-relaxation cases have CI-script tests; emulator measurement remains **NOT TESTED**.

@@ -7,6 +7,7 @@ import android.webkit.CookieManager
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.webkit.UserAgentMetadata
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
@@ -92,10 +93,23 @@ class WebViewFactory @Inject constructor(
             setSupportMultipleWindows(defaults.supportMultipleWindows)
             mediaPlaybackRequiresUserGesture = defaults.mediaPlaybackRequiresUserGesture
         }
+        applyDesktopMetadata(view.settings)
         applySafeBrowsing(view)
         CookieManager.getInstance().setAcceptThirdPartyCookies(view, defaults.acceptThirdPartyCookies)
         view.webViewClient = client
         view.webChromeClient = EngineWebChromeClient(bus, host) { isLive(view) }
+    }
+
+    private fun applyDesktopMetadata(settings: WebSettings) {
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_METADATA)) {
+            val metadata = UserAgentMetadata.Builder(WebSettingsCompat.getUserAgentMetadata(settings))
+                .setMobile(false)
+                .setPlatform("Linux")
+                .build()
+            WebSettingsCompat.setUserAgentMetadata(settings, metadata)
+        } else {
+            logger.log(LogLevel.Warn, TAG, "User-Agent Client Hints metadata override unsupported")
+        }
     }
 
     // §5.1 sets both to false explicitly; the setters are deprecated since API 30 but still apply on API 26-29.

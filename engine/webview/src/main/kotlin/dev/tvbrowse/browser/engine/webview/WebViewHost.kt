@@ -21,6 +21,7 @@ class WebViewHost @Inject constructor() {
     private var container: FrameLayout? = null
     private var fullscreenView: View? = null
     private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
+    internal var onTargetChanged: (() -> Unit)? = null
 
     val isFullscreen: Boolean get() = fullscreenView != null
     val pageHasFocus: Boolean get() = inputTargetView?.hasFocus() == true
@@ -89,6 +90,7 @@ class WebViewHost @Inject constructor() {
         parent.addView(view, FrameLayout.LayoutParams(fill, fill))
         view.isFocusableInTouchMode = true
         view.requestFocus()
+        onTargetChanged?.invoke()
     }
 
     fun hideFullscreen(restoreFocus: Boolean = true) {
@@ -99,6 +101,7 @@ class WebViewHost @Inject constructor() {
         (view.parent as? ViewGroup)?.removeView(view)
         callback?.onCustomViewHidden()
         if (restoreFocus) webView?.let(::focus)
+        onTargetChanged?.invoke()
     }
 
     fun focusFullscreen(): Boolean {

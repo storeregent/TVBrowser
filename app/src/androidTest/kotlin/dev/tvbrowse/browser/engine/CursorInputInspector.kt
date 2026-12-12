@@ -1,10 +1,13 @@
 package dev.tvbrowse.browser.engine
 
+import android.os.SystemClock
 import androidx.lifecycle.ViewModelProvider
 import dev.tvbrowse.browser.MainActivity
 import dev.tvbrowse.browser.core.engine.CursorState
 import dev.tvbrowse.browser.core.engine.PageInputMode
+import dev.tvbrowse.browser.debug.ActivationDiagnostics
 import dev.tvbrowse.browser.debug.BrowserInputDiagnostics
+import dev.tvbrowse.browser.debug.DebugHooks
 import dev.tvbrowse.browser.debug.HudDiagnostics
 import dev.tvbrowse.browser.debug.KeyDiagnostics
 import dev.tvbrowse.browser.debug.PageDiagnostics
@@ -26,11 +29,24 @@ internal object CursorInputInspector {
             held = cursor.javaClass.getMethod("getHasHeldKeys").invoke(cursor) as Boolean,
         )
         val state = ViewModelProvider(activity)[BrowserViewModel::class.java].state.value
+        val observed = activity.engineSurface.pageState.value
         return BrowserInputDiagnostics(
             cursor = details,
             hud = HudDiagnostics(state.hudFocused, state.hudVisible, state.hudMenuOpen, state.loading),
             page = PageDiagnostics(activity.engineSurface.hasPageFocus(), activity.engineSurface.isFullscreen()),
             key = KeyDiagnostics(key, consumed),
+            activation = ActivationDiagnostics(
+                state.loading,
+                state.hudFocused,
+                state.signInDialog || state.externalTarget != null || state.recoveryLimitShown ||
+                    state.pageError != null || state.pendingSearch != null,
+                observed.focused,
+                observed.fullscreen,
+                input.javaClass.getMethod("getImeVisible").invoke(input) as Boolean,
+            ),
+            idle = DebugHooks.from(activity).diagnostics().cursorIdleTrace.copy(
+                snapshotUptime = SystemClock.uptimeMillis(),
+            ),
         )
     }
 

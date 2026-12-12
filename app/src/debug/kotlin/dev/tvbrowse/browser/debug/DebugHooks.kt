@@ -21,6 +21,8 @@ import dev.tvbrowse.browser.feature.browser.debug.SearchUrlTestOverride
 interface DebugHooks {
     fun processOwner(): WebViewProcessOwner
 
+    fun diagnostics(): DebugDiagnostics
+
     fun webViewTestHooks(): WebViewTestHooks
 
     fun i2Probe(): I2Probe
