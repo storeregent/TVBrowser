@@ -105,6 +105,33 @@ class DataStoreBrowserPreferencesTest {
     }
 
     @Test
+    fun focusChoiceSurvivesReopeningAndScrollDoesNotOverwriteIt() = runBlocking {
+        val file = File(temp.root, "focus-mode.preferences_pb")
+        val firstJob = SupervisorJob()
+        try {
+            val prefs = DataStoreBrowserPreferences.create(
+                { file }, CoroutineScope(firstJob + Dispatchers.IO), Distribution.Gms,
+            )
+            prefs.setPageInputMode(PageInputMode.Focus)
+            prefs.setPageInputMode(PageInputMode.Scroll)
+            assertEquals(PageInputMode.Focus, prefs.values.first().pageInputMode)
+        } finally {
+            firstJob.cancelAndJoin()
+        }
+        val secondJob = SupervisorJob()
+        try {
+            val prefs = DataStoreBrowserPreferences.create(
+                { file }, CoroutineScope(secondJob + Dispatchers.IO), Distribution.Gms,
+            )
+            assertEquals(PageInputMode.Focus, prefs.values.first().pageInputMode)
+            prefs.setPageInputMode(PageInputMode.Cursor)
+            assertEquals(PageInputMode.Cursor, prefs.values.first().pageInputMode)
+        } finally {
+            secondJob.cancelAndJoin()
+        }
+    }
+
+    @Test
     fun corruptFileIsReplacedWithDefaultsAndAllowsFirstRunAgain() = runBlocking {
         val file = File(temp.root, "corrupt.preferences_pb")
         file.writeBytes(byteArrayOf(0x80.toByte()))

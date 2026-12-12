@@ -2,8 +2,8 @@ package dev.tvbrowse.browser.core.engine
 
 import kotlinx.coroutines.flow.Flow
 
-/** Page input choices available in Part 1; browser chrome always uses D-pad focus. */
-enum class PageInputMode { Cursor, Scroll }
+/** Browser chrome always uses D-pad focus; Scroll is a transient page-only mode. */
+enum class PageInputMode { Cursor, Focus, Scroll }
 
 /** Immutable, application-owned preferences. No default search engine is selected (FD-15). */
 data class BrowserPreferenceValues(

@@ -60,7 +60,7 @@ class DataStoreBrowserPreferences(
     }
 
     override suspend fun setPageInputMode(mode: PageInputMode) {
-        store.edit { it[PAGE_INPUT_MODE] = if (mode == PageInputMode.Scroll) PageInputMode.Cursor.name else mode.name }
+        if (mode != PageInputMode.Scroll) store.edit { it[PAGE_INPUT_MODE] = mode.name }
     }
 
     companion object {
