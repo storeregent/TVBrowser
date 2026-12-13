@@ -236,18 +236,28 @@ class InputController(
             val queryDue = topQueryDue(topLastQuery, SystemClock.uptimeMillis())
             if (!freshTopPending && queryDue) queryTop(x, y, fresh = false)
         }
+        dispatchEdgeWheels(page, x, y, edge, verticalWheel)
+    }
+
+    private fun dispatchEdgeWheels(
+        page: EngineSurface,
+        x: Float,
+        y: Float,
+        edge: CursorEdgeScroll,
+        verticalWheel: Int,
+    ) {
         val direction = horizontalCanScrollDirection(edge.horizontal, wheelSign)
         // Root canScroll cannot report nested carousels; an unconsumed wheel at a wall is a no-op.
         val rootCanScroll = if (onEdgeTrace != null && edge.horizontal != 0) page.canScroll(true, direction) else null
-        val horizontal = horizontalWheelDispatch(edge, rootCanScroll)
+        val horizontal = edge.horizontal
         if (onEdgeTrace != null) {
             onEdgeTrace.invoke(
-                "edge=$edge wheel=(${horizontal.wheel},$verticalWheel) " +
-                    "canScrollDir=$direction canScroll=${horizontal.rootCanScroll ?: "not-queried"}",
+                "edge=$edge wheel=($horizontal,$verticalWheel) " +
+                    "canScrollDir=$direction canScroll=${rootCanScroll ?: "not-queried"}",
             )
         }
-        if (horizontal.wheel != 0 || edge.vertical < 0) {
-            page.cursorScroll(x, y, horizontal.wheel.toFloat(), minOf(edge.vertical, 0).toFloat())
+        if (horizontal != 0 || edge.vertical < 0) {
+            page.cursorScroll(x, y, horizontal.toFloat(), minOf(edge.vertical, 0).toFloat())
         }
     }
 

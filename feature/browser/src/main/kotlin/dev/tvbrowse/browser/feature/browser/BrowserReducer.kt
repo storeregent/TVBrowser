@@ -41,6 +41,10 @@ object BrowserReducer {
         BrowserIntent.DismissRecoveryLimit -> Reduction(state.copy(recoveryLimitShown = false))
         BrowserIntent.DismissSignIn -> Reduction(state.copy(signInDialog = false))
         BrowserIntent.CancelExternal -> Reduction(state.copy(externalTarget = null))
+        else -> hud(state, intent)
+    }
+
+    private fun hud(state: UiState, intent: BrowserIntent): Reduction = when (intent) {
         BrowserIntent.FocusHud -> Reduction(requestHudFocus(state, menuOpen = false))
         is BrowserIntent.HudFocusLost -> if (state.hudFocused && intent.request == state.hudFocusRequest) {
             closeMenu(state)

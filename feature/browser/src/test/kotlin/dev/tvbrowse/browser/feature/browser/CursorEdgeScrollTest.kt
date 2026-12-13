@@ -31,14 +31,10 @@ class CursorEdgeScrollTest {
     }
 
     @Test
-    fun rightWallDispatchesEitherWheelSignRegardlessOfRootScrollability() {
-        listOf(false, true).forEach { rootCanScroll ->
-            listOf(-1, 1).forEach { sign ->
-                val edge = edgeScroll(900.0, 500.0, bounds, CursorDirection(1, 0), sign)
-                val dispatch = horizontalWheelDispatch(edge, rootCanScroll)
-                assertEquals(sign, dispatch.wheel)
-                assertEquals(rootCanScroll, dispatch.rootCanScroll)
-            }
+    fun rightWallProducesEitherHorizontalWheelSign() {
+        listOf(-1, 1).forEach { sign ->
+            val edge = edgeScroll(900.0, 500.0, bounds, CursorDirection(1, 0), sign)
+            assertEquals(sign, edge.horizontal)
         }
     }
 }
