@@ -1,6 +1,7 @@
 package dev.tvbrowse.browser.engine
 
 import android.graphics.Rect
+import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -17,6 +18,8 @@ import androidx.test.runner.lifecycle.Stage
 import dev.tvbrowse.browser.MainActivity
 import dev.tvbrowse.browser.core.engine.WebViewStatus
 import dev.tvbrowse.browser.core.engine.WebViewVersionPolicy
+import dev.tvbrowse.browser.core.engine.horizontalWheelSign
+import dev.tvbrowse.browser.core.engine.webViewMajor
 import dev.tvbrowse.browser.debug.BrowserInputDiagnostics
 import dev.tvbrowse.browser.debug.BrowserInputTestHooks
 import dev.tvbrowse.browser.debug.DebugHooks
@@ -24,7 +27,9 @@ import dev.tvbrowse.browser.engine.webview.debug.NavigationTraceEvent
 import dev.tvbrowse.browser.engine.webview.debug.TestHistorySnapshot
 import dev.tvbrowse.browser.feature.browser.BrowserTestTags
 import org.json.JSONObject
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
+import java.lang.ref.WeakReference
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -33,6 +38,7 @@ import kotlin.math.abs
 /** Page loads on the emulator can be slow (W0 L8); every wait is for a condition, never a fixed time (M-6). */
 internal const val PAGE_TIMEOUT_MS = 30_000L
 private const val SCRIPT_TIMEOUT_S = 10L
+private const val REQUIRED_HORIZONTAL_OVERFLOW_PX = 100
 private const val MAX_CURSOR_STEPS = 200
 private const val CURSOR_STEP_TOLERANCE_PX = 6.5f
 
@@ -45,7 +51,8 @@ internal class BrowserRobot(private val compose: ComposeTestRule) {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     val hooks: DebugHooks = DebugHooks.from(instrumentation.targetContext)
     private var inputHooks: BrowserInputTestHooks? = null
-    private var inputHooksActivity: MainActivity? = null
+    private var edgeProbe: CursorEdgeProbe? = null
+    private var inputHooksActivity: WeakReference<MainActivity>? = null
 
     val webViewVersion: String? get() = hooks.processOwner().currentWebViewVersion()
 
@@ -68,6 +75,19 @@ internal class BrowserRobot(private val compose: ComposeTestRule) {
 
     /** Enter an address through the same key path as the remote and keyboard (W1.3). */
     fun typeAddress(text: String) {
+        if (text.endsWith("/cursor-horizontal.html")) {
+            instrumentation.runOnMainSync {
+                ensureInputHooks()
+                val activity = inputHooksActivity?.get()
+                if (activity != null) {
+                    edgeProbe = CursorEdgeProbe(activity, hooks, instrumentation) { inputHooks?.snapshot() }
+                }
+            }
+            val major = webViewMajor(webViewVersion)
+            val message = "F-10 horizontal wheel WebView major=$major sign=${horizontalWheelSign(major)}"
+            val status = Bundle().apply { putString("cursor_result", message) }
+            instrumentation.sendStatus(0, status)
+        }
         typeText(text)
         pressKey("ENTER")
     }
@@ -107,8 +127,15 @@ internal class BrowserRobot(private val compose: ComposeTestRule) {
     fun exists(tag: String): Boolean = compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
 
     fun waitUntilFocused(tag: String, timeoutMillis: Long = PAGE_TIMEOUT_MS) {
-        await("focus on '$tag'", timeoutMillis) {
-            runCatching { compose.onNodeWithTag(tag).assertIsFocused() }.isSuccess
+        try {
+            await("focus on '$tag'", timeoutMillis) {
+                runCatching { compose.onNodeWithTag(tag).assertIsFocused() }.isSuccess
+            }
+        } catch (error: AssertionError) {
+            val input = runCatching { cursorDiagnostics().toString() }.getOrElse { "unavailable: $it" }
+            val trace = AtomicReference<List<String>>()
+            instrumentation.runOnMainSync { trace.set(hooks.diagnostics().inputTraceSnapshot()) }
+            throw AssertionError("${error.message}; input=$input; trace=${trace.get()}", error)
         }
     }
 
@@ -135,11 +162,16 @@ internal class BrowserRobot(private val compose: ComposeTestRule) {
     private fun ensureInputHooks() {
         val activities = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
         val activity = activities.filterIsInstance<MainActivity>().firstOrNull() ?: return
-        if (activity !== inputHooksActivity) {
-            inputHooks = BrowserInputTestHooks(activity) { key, consumed ->
-                CursorInputInspector.snapshot(activity, key, consumed)
-            }
-            inputHooksActivity = activity
+        if (activity !== inputHooksActivity?.get()) {
+            val target = WeakReference(activity)
+            inputHooks = BrowserInputTestHooks(
+                activity,
+                readSnapshot = { key, consumed ->
+                    CursorInputInspector.snapshot(checkNotNull(target.get()), key, consumed)
+                },
+                onKey = { event -> edgeProbe?.onKey(event) },
+            )
+            inputHooksActivity = target
         }
     }
 
@@ -167,12 +199,23 @@ internal class BrowserRobot(private val compose: ComposeTestRule) {
     fun waitForPageText(text: String) {
         try {
             await("page text '$text'") { evaluate(BODY_TEXT)?.contains(text) == true }
+            if (text == "Cursor horizontal scroll test") assertHorizontalFixtureOverflows()
         } catch (error: AssertionError) {
             val input = runCatching { cursorDiagnostics().toString() }.getOrElse { "unavailable: $it" }
             val history = runCatching { historySnapshot().toString() }.getOrElse { "unavailable: $it" }
             val trace = runCatching { describeNavigationTrace() }.getOrElse { "unavailable: $it" }
             throw AssertionError("${error.message}; input=$input; history=$history; navigation=$trace", error)
         }
+    }
+
+    private fun assertHorizontalFixtureOverflows() {
+        await("horizontal fixture to finish loading") { evaluate("document.readyState === 'complete'") == "true" }
+        val width = checkNotNull(evaluate("document.scrollingElement.scrollWidth")).toDouble()
+        val viewport = checkNotNull(evaluate("window.innerWidth")).toDouble()
+        assertTrue(
+            "fixture does not overflow horizontally: scrollWidth=$width innerWidth=$viewport",
+            width > viewport + REQUIRED_HORIZONTAL_OVERFLOW_PX,
+        )
     }
 
     /** Move the cursor using remote short presses, then leave OK to the test; never script-click the page. */

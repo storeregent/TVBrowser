@@ -40,6 +40,7 @@ import javax.inject.Singleton
 
 /** Length of the commit SHA on the strip, as in the APK names and the versionName. */
 private const val SHORT_SHA_LENGTH = 7
+private const val INPUT_TRACE_LIMIT = 32
 
 /**
  * Debug diagnostics (TECH_SPEC §7.5, brief §4.5): the always-visible strip and the JSONL journal. All file work
@@ -56,6 +57,24 @@ class DebugDiagnostics @Inject constructor(
     private val webViewVersion = MutableStateFlow<String?>(null)
     private val lastKey = MutableStateFlow<String?>(null)
     private val backState = MutableStateFlow<EngineEvent.HistoryChanged?>(null)
+    private val inputTrace = ArrayDeque<String>()
+    var edgeTrace: String = "edge=none wheel=none canScroll=not-queried"
+        private set
+
+    fun inputTraceSnapshot(): List<String> = inputTrace.toList()
+    fun resetEdgeTrace() {
+        edgeTrace = "edge=none wheel=none canScroll=not-queried"
+    }
+
+    override fun onInputTrace(event: String) {
+        if (inputTrace.size == INPUT_TRACE_LIMIT) inputTrace.removeFirst()
+        inputTrace.addLast("${SystemClock.uptimeMillis()} $event")
+    }
+
+    override fun onEdgeTrace(event: String) {
+        edgeTrace = event
+    }
+
     var cursorIdleTrace = CursorIdleTrace("none", "none", null, false, 0L, 0L)
         private set
 

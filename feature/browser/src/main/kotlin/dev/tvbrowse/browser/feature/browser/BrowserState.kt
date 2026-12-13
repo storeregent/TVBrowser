@@ -80,8 +80,12 @@ data class UiState(
     val hudVisible: Boolean = false,
     val hudRevealCount: Int = 0,
     val hudFocused: Boolean = false,
+    /** Distinguishes a new focus request from a stale loss callback after a quick reopen. */
+    val hudFocusRequest: Long = 0L,
     val hudMenuOpen: Boolean = false,
     val pageInputMode: PageInputMode = PageInputMode.Cursor,
+    /** Incremented when a page temporarily falls back from Focus to Cursor. */
+    val focusFallbackNotice: Int = 0,
     /** A new page is hidden until the engine reports its first visual commit. */
     val loading: Boolean = false,
     /** The engine-assigned generation of the active main-frame navigation. */
@@ -125,7 +129,10 @@ sealed interface BrowserIntent {
 
     data object FocusHud : BrowserIntent
 
-    data object HudFocusLost : BrowserIntent
+    data class HudFocusLost(val request: Long) : BrowserIntent
+
+    /** An explicit user or mode-change request to close the HUD. */
+    data object CloseHud : BrowserIntent
 
     data object OpenHudMenu : BrowserIntent
 

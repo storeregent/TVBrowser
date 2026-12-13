@@ -53,6 +53,7 @@ class SecurityReadbackTest {
 
         val expected = SecurityReadback(
             javaScriptEnabled = defaults.javaScriptEnabled,
+            domStorageEnabled = defaults.domStorageEnabled,
             allowFileAccess = defaults.allowFileAccess,
             allowContentAccess = defaults.allowContentAccess,
             allowFileAccessFromFileUrls = defaults.allowFileAccessFromFileUrls,
@@ -65,6 +66,26 @@ class SecurityReadbackTest {
             acceptThirdPartyCookies = defaults.acceptThirdPartyCookies,
         )
         assertEquals(expected, readback.get())
+    }
+
+    @Test
+    fun domStorageWorksAndSurvivesReloadInSameSession() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            robot.typeAddress(robot.pageUrl("dom-storage.html"))
+            robot.waitForPageText("DOM storage test")
+            val written = robot.evaluate(
+                "localStorage.setItem('d5','local-value');sessionStorage.setItem('d5','session-value');" +
+                    "localStorage.getItem('d5')+':'+sessionStorage.getItem('d5')",
+            )
+            assertEquals("\"local-value:session-value\"", written)
+            robot.evaluate("location.reload()")
+            compose.waitUntil(PAGE_TIMEOUT_MS) {
+                robot.evaluate("performance.getEntriesByType('navigation')[0].type") == "\"reload\""
+            }
+            val restored = robot.evaluate("localStorage.getItem('d5')+':'+sessionStorage.getItem('d5')")
+            assertEquals("\"local-value:session-value\"", restored)
+            robot.evaluate("localStorage.removeItem('d5');sessionStorage.removeItem('d5')")
+        }
     }
 
     @Test

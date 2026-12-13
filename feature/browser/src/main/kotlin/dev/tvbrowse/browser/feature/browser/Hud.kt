@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,20 +56,22 @@ import dev.tvbrowse.browser.core.ui.theme.TvLayout
 import dev.tvbrowse.browser.core.ui.theme.TvMotion
 import dev.tvbrowse.browser.core.ui.theme.TvType
 import dev.tvbrowse.browser.core.ui.tvFocus
+import kotlinx.coroutines.flow.first
 import dev.tvbrowse.browser.core.ui.R as UiR
 
 /** Passive until explicitly focused; opening the menu moves focus to Home. */
 @Composable
+@Suppress("LongParameterList") // The HUD owns callbacks for both chrome actions and debug focus observations.
 internal fun Hud(
     state: UiState,
     onIntent: (BrowserIntent) -> Unit,
     onSubmit: (String) -> Unit,
     onSettings: () -> Unit,
+    trace: (String) -> Unit,
     onToggleInputMode: () -> Unit,
 ) {
     val backFocus = remember { FocusRequester() }
     var hadFocus by remember { mutableStateOf(false) }
-    var wasFocused by remember { mutableStateOf(false) }
     val homeFocus = remember { FocusRequester() }
     Column(
         modifier = Modifier
@@ -77,7 +80,7 @@ internal fun Hud(
             .hudFocusExit(state, onIntent)
             .onFocusChanged { focus ->
                 hadFocus = focus.hasFocus
-                if (focus.hasFocus) wasFocused = true
+                trace("hud:focus=${focus.hasFocus}")
             }
             .background(TvColors.SurfaceElevated, RoundedCornerShape(TvLayout.RadiusTile))
             .padding(TvLayout.Space2),
@@ -86,16 +89,21 @@ internal fun Hud(
         HudStatus(state)
         if (state.hudMenuOpen) HudMenu(state, homeFocus, onIntent, onSettings, onToggleInputMode)
     }
-    LaunchedEffect(hadFocus, state.hudFocused) {
-        if (wasFocused && !hadFocus && state.hudFocused) {
-            withFrameNanos { _ -> Unit }
-            if (!hadFocus) onIntent(BrowserIntent.HudFocusLost)
-        }
-    }
     val modalVisible = state.hasBlockingModal()
-    LaunchedEffect(state.hudFocused, state.hudMenuOpen, modalVisible) {
+    LaunchedEffect(state.hudFocused, state.hudMenuOpen, state.hudFocusRequest, modalVisible) {
         if (state.hudFocused && !modalVisible) {
+            val request = state.hudFocusRequest
+            trace("hud:request=${if (state.hudMenuOpen) "home" else "back"} token=$request")
             if (state.hudMenuOpen) homeFocus.requestFocus() else backFocus.requestFocus()
+            // Do not interpret the previous HUD's focus loss as a loss of this new request.
+            withFrameNanos { _ -> Unit }
+            snapshotFlow { hadFocus }.first { it }
+            snapshotFlow { hadFocus }.first { !it }
+            withFrameNanos { _ -> Unit }
+            if (!hadFocus) {
+                trace("hud:loss-dispatch")
+                onIntent(BrowserIntent.HudFocusLost(request))
+            }
         }
     }
 }
@@ -105,7 +113,7 @@ private fun Modifier.hudFocusExit(state: UiState, onIntent: (BrowserIntent) -> U
         val native = event.nativeKeyEvent
         if (native.keyCode == KeyEvent.KEYCODE_DPAD_DOWN && !state.hudMenuOpen && state.hudFocused) {
             if (native.action == KeyEvent.ACTION_DOWN && native.repeatCount == 0) {
-                onIntent(BrowserIntent.HudFocusLost)
+                onIntent(BrowserIntent.CloseHud)
             }
             true
         } else {
@@ -149,10 +157,10 @@ private fun HudMenu(
         modifier = Modifier.focusRequester(homeFocus).testTag(BrowserTestTags.HUD_HOME),
     ) { Text(stringResource(R.string.hud_home), color = TvColors.TextPrimary, style = TvType.Body) }
     TvAction(onToggleInputMode, Modifier.testTag("hud_input_mode")) {
-        val label = if (state.pageInputMode == PageInputMode.Cursor) {
-            R.string.hud_switch_to_scroll
-        } else {
-            R.string.hud_switch_to_cursor
+        val label = when (state.pageInputMode) {
+            PageInputMode.Cursor -> R.string.hud_switch_to_focus
+            PageInputMode.Focus -> R.string.hud_switch_to_scroll
+            PageInputMode.Scroll -> R.string.hud_switch_to_cursor
         }
         Text(stringResource(label), color = TvColors.TextPrimary, style = TvType.Body)
     }

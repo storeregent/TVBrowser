@@ -3,6 +3,7 @@ package dev.tvbrowse.browser.engine
 import android.os.SystemClock
 import androidx.lifecycle.ViewModelProvider
 import dev.tvbrowse.browser.MainActivity
+import dev.tvbrowse.browser.core.engine.CursorBounds
 import dev.tvbrowse.browser.core.engine.CursorState
 import dev.tvbrowse.browser.core.engine.PageInputMode
 import dev.tvbrowse.browser.debug.ActivationDiagnostics
@@ -27,6 +28,11 @@ internal object CursorInputInspector {
             visible = cursor.javaClass.getMethod("getVisible").invoke(cursor) as Boolean,
             pageMode = (input.field("pageMode") as PageInputMode).name,
             held = cursor.javaClass.getMethod("getHasHeldKeys").invoke(cursor) as Boolean,
+            walls = runCatching {
+                cursor.field("geometry")?.let { geometry ->
+                    geometry.javaClass.getMethod("safeBounds").invoke(geometry) as CursorBounds
+                }
+            }.getOrNull(),
         )
         val state = ViewModelProvider(activity)[BrowserViewModel::class.java].state.value
         val observed = activity.engineSurface.pageState.value

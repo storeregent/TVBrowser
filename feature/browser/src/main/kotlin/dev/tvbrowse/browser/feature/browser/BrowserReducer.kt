@@ -41,12 +41,21 @@ object BrowserReducer {
         BrowserIntent.DismissRecoveryLimit -> Reduction(state.copy(recoveryLimitShown = false))
         BrowserIntent.DismissSignIn -> Reduction(state.copy(signInDialog = false))
         BrowserIntent.CancelExternal -> Reduction(state.copy(externalTarget = null))
-        BrowserIntent.FocusHud -> Reduction(state.copy(hudVisible = true, hudFocused = true, hudMenuOpen = false))
-        BrowserIntent.HudFocusLost -> closeMenu(state)
+        else -> hud(state, intent)
+    }
+
+    private fun hud(state: UiState, intent: BrowserIntent): Reduction = when (intent) {
+        BrowserIntent.FocusHud -> Reduction(requestHudFocus(state, menuOpen = false))
+        is BrowserIntent.HudFocusLost -> if (state.hudFocused && intent.request == state.hudFocusRequest) {
+            closeMenu(state)
+        } else {
+            Reduction(state)
+        }
+        BrowserIntent.CloseHud -> closeMenu(state)
         BrowserIntent.OpenHudMenu -> if (state.hudMenuOpen) {
             closeMenu(state)
         } else {
-            Reduction(state.copy(hudVisible = true, hudFocused = true, hudMenuOpen = true))
+            Reduction(requestHudFocus(state, menuOpen = true))
         }
         BrowserIntent.HidePassiveHud -> Reduction(
             if (state.hudFocused || state.loading) state else state.copy(hudVisible = false),
@@ -79,6 +88,13 @@ object BrowserReducer {
         state.screen == Screen.Page -> navigateBack(state)
         else -> Reduction(state)
     }
+
+    private fun requestHudFocus(state: UiState, menuOpen: Boolean): UiState = state.copy(
+        hudVisible = true,
+        hudFocused = true,
+        hudMenuOpen = menuOpen,
+        hudFocusRequest = state.hudFocusRequest + 1,
+    )
 
     private fun closeMenu(state: UiState): Reduction = Reduction(
         state.copy(hudMenuOpen = false, hudFocused = false, hudVisible = false),
@@ -186,13 +202,20 @@ object BrowserReducer {
             message = unavailable(event.reason),
             loading = false,
         )
-        EngineEvent.UnhandledUp -> state.copy(hudVisible = true, hudFocused = true)
+        is EngineEvent.UnhandledDirection -> onUnhandledDirection(state, event)
         EngineEvent.SignInBlocked -> state.copy(
             signInDialog = true,
             loading = false,
             pageUrl = state.committedUrl ?: state.pageUrl,
         )
         else -> onSecurityEvent(state, event)
+    }
+
+    private fun onUnhandledDirection(state: UiState, event: EngineEvent.UnhandledDirection): UiState {
+        val pageEligible = state.screen == Screen.Page && !state.hasBlockingModal()
+        val hudRequested = event.navigationId == state.navigationId &&
+            unhandledDirectionAction(event.direction) == UnhandledDirectionAction.Hud
+        return if (pageEligible && hudRequested) requestHudFocus(state, state.hudMenuOpen) else state
     }
 
     private fun onSecurityEvent(state: UiState, event: EngineEvent): UiState = when (event) {

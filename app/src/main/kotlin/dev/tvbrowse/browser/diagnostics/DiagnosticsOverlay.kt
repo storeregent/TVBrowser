@@ -27,6 +27,12 @@ interface DiagnosticsOverlay {
     /** Debug-only observer of the input owner's idle scheduler; release has no binding. */
     fun onCursorIdleTrace(event: String, deadline: Long?, posted: Boolean)
 
+    /** Debug-only, bounded focus and intent observations; no page data. */
+    fun onInputTrace(event: String)
+
+    /** Debug-only latest edge-wheel observation. */
+    fun onEdgeTrace(event: String)
+
     /** The strip. Plain text inside the safe area: it never takes focus from the page. */
     @Composable
     fun Strip(modifier: Modifier)

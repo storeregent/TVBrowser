@@ -10,6 +10,15 @@ enum class PageScrollUp { Yes, No, Unknown }
 /** Live input target bounds in physical screen pixels. */
 data class PageScreenBounds(val left: Int, val top: Int, val right: Int, val bottom: Int)
 
+/** A focused element's clipped rectangle in physical screen pixels. */
+data class PageFocusRect(val left: Float, val top: Float, val right: Float, val bottom: Float)
+
+sealed interface PageFocusResult {
+    data class Visible(val rect: PageFocusRect, val lines: List<PageFocusRect> = emptyList()) : PageFocusResult
+    data object None : PageFocusResult
+    data object Invalid : PageFocusResult
+}
+
 /** Layout and focus are observed independently of page loads and Compose recompositions. */
 data class PageSurfaceState(
     val bounds: PageScreenBounds? = null,
@@ -39,6 +48,12 @@ interface EngineSurface {
     /** Hit-test in input-target-local physical pixels; callback is delivered on the main thread. */
     fun canScrollUpAt(x: Float, y: Float, callback: (PageScrollUp) -> Unit)
 
+    /** Observe the focused element without changing the document. */
+    fun focusedElementBounds(callback: (PageFocusResult) -> Unit)
+
+    /** Observe native scroll and target geometry changes; null removes the listener. */
+    fun setPageGeometryListener(listener: (() -> Unit)?)
+
     /** Scroll the outer page by approximately four fifths of its viewport. */
     fun scrollPage(horizontal: Boolean, direction: Int)
 
@@ -55,8 +70,8 @@ interface EngineSurface {
     /** Block page focus while a browser-owned error panel is visible. */
     fun setPageFocusable(focusable: Boolean)
 
-    /** Return focus to the live page after browser chrome or a dialog closes. */
-    fun requestPageFocus()
+    /** Return focus to the page only if [stillAllowed] remains true when the request executes. */
+    fun requestPageFocus(stillAllowed: () -> Boolean = { true })
 
     @Composable
     fun Content(modifier: Modifier)
