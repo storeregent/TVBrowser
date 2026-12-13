@@ -171,8 +171,10 @@ def details(out: Path) -> list[str]:
     strict_log = _read(out / "logcat-debug-run.txt")
     for violation in strictmode_scan.app_violations(strict_log.splitlines()):
         frames = [line.strip() for line in violation.lines if line.strip().startswith("at dev.tvbrowse.")][:5]
-        lines.append(f"StrictMode pid {violation.pid}: {violation.header} | " +
-                     (" | ".join(frames) if frames else "no app frames reported"))
+        class_match = re.search(r"[\w.$]+(?:Violation|Exception|Error|Throwable)\b", " ".join(violation.lines))
+        class_name = class_match.group() if class_match else "class not reported"
+        frame_text = " | ".join(frames) if frames else "no app frames reported"
+        lines.append(f"StrictMode pid {violation.pid}: {class_name}; {violation.header} | {frame_text}")
     instrumentation = _read(out / "instrumentation.txt")
     failed = [r for r in parse_instrumentation(instrumentation) if r.outcome in ("FAIL", "ERROR")]
     lines += [f"{r.outcome} {r.name}: {first_cause(r.stack)}" for r in failed]
