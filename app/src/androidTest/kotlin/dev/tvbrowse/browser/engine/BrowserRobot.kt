@@ -1,6 +1,7 @@
 package dev.tvbrowse.browser.engine
 
 import android.graphics.Rect
+import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -17,6 +18,8 @@ import androidx.test.runner.lifecycle.Stage
 import dev.tvbrowse.browser.MainActivity
 import dev.tvbrowse.browser.core.engine.WebViewStatus
 import dev.tvbrowse.browser.core.engine.WebViewVersionPolicy
+import dev.tvbrowse.browser.core.engine.horizontalWheelSign
+import dev.tvbrowse.browser.core.engine.webViewMajor
 import dev.tvbrowse.browser.debug.BrowserInputDiagnostics
 import dev.tvbrowse.browser.debug.BrowserInputTestHooks
 import dev.tvbrowse.browser.debug.DebugHooks
@@ -69,6 +72,13 @@ internal class BrowserRobot(private val compose: ComposeTestRule) {
 
     /** Enter an address through the same key path as the remote and keyboard (W1.3). */
     fun typeAddress(text: String) {
+        if (text.endsWith("/cursor-horizontal.html")) {
+            val major = webViewMajor(webViewVersion)
+            instrumentation.sendStatus(0, Bundle().apply {
+                val message = "F-10 horizontal wheel WebView major=$major sign=${horizontalWheelSign(major)}"
+                putString("cursor_result", message)
+            })
+        }
         typeText(text)
         pressKey("ENTER")
     }

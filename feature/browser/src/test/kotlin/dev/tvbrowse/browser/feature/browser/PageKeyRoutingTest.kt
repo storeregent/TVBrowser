@@ -2,6 +2,8 @@ package dev.tvbrowse.browser.feature.browser
 
 import dev.tvbrowse.browser.core.engine.PageInputMode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PageKeyRoutingTest {
@@ -19,5 +21,15 @@ class PageKeyRoutingTest {
             assertEquals(PageKeyOwner.Hud, pageKeyOwner(mode, PageKey.Menu))
             assertEquals(PageKeyOwner.Back, pageKeyOwner(mode, PageKey.Back))
         }
+    }
+    @Test
+    fun menuWithNoFocusOwnerIsStillRoutedToHudOnUnblockedPage() {
+        // Focus ownership is deliberately not an input to the gate.
+        assertTrue(pageHudKeysAllowed(onPage = true, blocked = false, fullscreen = false))
+        assertEquals(PageKeyOwner.Hud, pageKeyOwner(PageInputMode.Focus, PageKey.Menu))
+        assertEquals(PageKeyOwner.Hud, pageKeyOwner(PageInputMode.Focus, PageKey.LongOk))
+        assertFalse(pageHudKeysAllowed(onPage = false, blocked = false, fullscreen = false))
+        assertFalse(pageHudKeysAllowed(onPage = true, blocked = true, fullscreen = false))
+        assertFalse(pageHudKeysAllowed(onPage = true, blocked = false, fullscreen = true))
     }
 }

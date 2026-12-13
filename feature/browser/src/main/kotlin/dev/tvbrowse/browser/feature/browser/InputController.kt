@@ -39,7 +39,7 @@ internal data class PageTargetContext(val fullscreen: Boolean, val pageId: Long)
  * on Home it is disabled, so the system finishes the Activity.
  */
 // The single input owner coordinates Back, page keys and the cursor's lifecycle.
-@Suppress("TooManyFunctions")
+@Suppress("TooManyFunctions", "LongParameterList")
 class InputController(
     private val onBack: () -> Unit,
     private val onInput: () -> Unit = {},
@@ -47,6 +47,7 @@ class InputController(
     private val onFocusHud: () -> Unit = {},
     private val pageModeCallbacks: PageModeCallbacks = PageModeCallbacks(),
     private val onIdleTrace: (String, Long?, Boolean) -> Unit = { _, _, _ -> },
+    private val horizontalWheelSign: () -> Int = { -1 },
 ) {
     private val handler by lazy { Handler(Looper.getMainLooper()) }
     private val longPressMillis by lazy { ViewConfiguration.getLongPressTimeout().toLong() }
@@ -96,6 +97,7 @@ class InputController(
     fun updateImeVisibility(visible: Boolean) {
         imeVisible = visible
     }
+    private val wheelSign by lazy(horizontalWheelSign)
     private val cursor: CursorMotionSession by lazy {
         CursorMotionSession(
             ChoreographerCursorScheduler(),
@@ -104,6 +106,7 @@ class InputController(
                 cursorSurface?.cursorHover(x, y)
             },
             onEdge = ::scrollAtEdge,
+            horizontalSign = { wheelSign },
             onFreshTop = { x, y -> queryTop(x, y, fresh = true) },
         )
     }
@@ -222,7 +225,8 @@ class InputController(
             val queryDue = topQueryDue(topLastQuery, SystemClock.uptimeMillis())
             if (!freshTopPending && queryDue) queryTop(x, y, fresh = false)
         }
-        val horizontal = if (edge.horizontal != 0 && page.canScroll(true, edge.horizontal)) edge.horizontal else 0
+        val direction = horizontalCanScrollDirection(edge.horizontal, wheelSign)
+        val horizontal = if (edge.horizontal != 0 && page.canScroll(true, direction)) edge.horizontal else 0
         if (horizontal != 0 || edge.vertical < 0) {
             page.cursorScroll(x, y, horizontal.toFloat(), minOf(edge.vertical, 0).toFloat())
         }

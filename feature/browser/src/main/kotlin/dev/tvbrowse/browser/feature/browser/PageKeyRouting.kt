@@ -20,3 +20,7 @@ internal fun pageKeyOwner(mode: PageInputMode, key: PageKey): PageKeyOwner = whe
         PageInputMode.Scroll -> PageKeyOwner.CursorRestore
     }
 }
+
+/** Page HUD shortcuts do not depend on a transient Android or Compose focus owner. */
+fun pageHudKeysAllowed(onPage: Boolean, blocked: Boolean, fullscreen: Boolean): Boolean =
+    onPage && !blocked && !fullscreen

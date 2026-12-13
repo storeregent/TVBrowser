@@ -30,6 +30,8 @@ import dev.tvbrowse.browser.core.engine.LogLevel
 import dev.tvbrowse.browser.core.engine.Logger
 import dev.tvbrowse.browser.core.engine.PageInputMode
 import dev.tvbrowse.browser.core.engine.WebViewStatus
+import dev.tvbrowse.browser.core.engine.horizontalWheelSign
+import dev.tvbrowse.browser.core.engine.webViewMajor
 import dev.tvbrowse.browser.core.ui.EngineSurface
 import dev.tvbrowse.browser.core.ui.theme.TvBrowseTheme
 import dev.tvbrowse.browser.core.ui.theme.TvColors
@@ -46,6 +48,7 @@ import dev.tvbrowse.browser.feature.browser.StartupMessage
 import dev.tvbrowse.browser.feature.browser.StartupRoute
 import dev.tvbrowse.browser.feature.browser.StartupViewModel
 import dev.tvbrowse.browser.feature.browser.WelcomeScreen
+import dev.tvbrowse.browser.feature.browser.pageHudKeysAllowed
 import dev.tvbrowse.browser.feature.settings.SettingsScreen
 import dev.tvbrowse.browser.feature.settings.SettingsViewModel
 import java.util.Optional
@@ -79,6 +82,7 @@ class MainActivity : ComponentActivity() {
             onInput = viewModel::onUserInput,
             onMenu = { viewModel.onIntent(BrowserIntent.OpenHudMenu) },
             onFocusHud = { viewModel.onIntent(BrowserIntent.FocusHud) },
+            horizontalWheelSign = { horizontalWheelSign(webViewMajor(processOwner.currentWebViewVersion())) },
             pageModeCallbacks = PageModeCallbacks(
                 exitScroll = viewModel::exitScrollMode,
                 fallback = viewModel::fallbackFromFocus,
@@ -126,7 +130,11 @@ class MainActivity : ComponentActivity() {
             val modalVisible = dialogVisible || state.pageError != null
             val keyboardVisible = ViewCompat.getRootWindowInsets(window.decorView)
                 ?.isVisible(WindowInsetsCompat.Type.ime()) == true
-            !settingsOpen && state.screen == Screen.Page && !modalVisible && !keyboardVisible
+            pageHudKeysAllowed(
+                onPage = !settingsOpen && state.screen == Screen.Page,
+                blocked = modalVisible || keyboardVisible,
+                fullscreen = engineSurface.isFullscreen(),
+            )
         }
         ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { _, insets ->
             val imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime())

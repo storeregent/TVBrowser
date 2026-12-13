@@ -3,10 +3,12 @@ package dev.tvbrowse.browser.feature.browser
 import dev.tvbrowse.browser.core.engine.CursorBounds
 import dev.tvbrowse.browser.core.engine.CursorDirection
 
-/** Scroll axes follow Android MotionEvent: vertical positive is up; horizontal positive is right. */
+/** Wheel axes: vertical positive is up; horizontal depends on the running WebView. */
 internal data class CursorEdgeScroll(val horizontal: Int, val vertical: Int)
 
-internal fun edgeScroll(x: Double, y: Double, bounds: CursorBounds, held: CursorDirection): CursorEdgeScroll {
+internal fun edgeScroll(
+    x: Double, y: Double, bounds: CursorBounds, held: CursorDirection, horizontalSign: Int,
+): CursorEdgeScroll {
     val horizontal = when {
         x <= bounds.left && held.x < 0 -> -1
         x >= bounds.right && held.x > 0 -> 1
@@ -17,5 +19,8 @@ internal fun edgeScroll(x: Double, y: Double, bounds: CursorBounds, held: Cursor
         y >= bounds.bottom && held.y > 0 -> -1
         else -> 0
     }
-    return CursorEdgeScroll(horizontal, vertical)
+    return CursorEdgeScroll(horizontal * horizontalSign, vertical)
 }
+
+/** Convert the injected wheel axis back to Android View.canScrollHorizontally direction. */
+internal fun horizontalCanScrollDirection(wheel: Int, horizontalSign: Int): Int = wheel * horizontalSign

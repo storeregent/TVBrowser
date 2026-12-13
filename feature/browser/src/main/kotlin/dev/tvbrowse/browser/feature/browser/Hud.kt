@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +56,7 @@ import dev.tvbrowse.browser.core.ui.theme.TvLayout
 import dev.tvbrowse.browser.core.ui.theme.TvMotion
 import dev.tvbrowse.browser.core.ui.theme.TvType
 import dev.tvbrowse.browser.core.ui.tvFocus
+import kotlinx.coroutines.flow.first
 import dev.tvbrowse.browser.core.ui.R as UiR
 
 /** Passive until explicitly focused; opening the menu moves focus to Home. */
@@ -68,7 +70,6 @@ internal fun Hud(
 ) {
     val backFocus = remember { FocusRequester() }
     var hadFocus by remember { mutableStateOf(false) }
-    var wasFocused by remember { mutableStateOf(false) }
     val homeFocus = remember { FocusRequester() }
     Column(
         modifier = Modifier
@@ -77,7 +78,6 @@ internal fun Hud(
             .hudFocusExit(state, onIntent)
             .onFocusChanged { focus ->
                 hadFocus = focus.hasFocus
-                if (focus.hasFocus) wasFocused = true
             }
             .background(TvColors.SurfaceElevated, RoundedCornerShape(TvLayout.RadiusTile))
             .padding(TvLayout.Space2),
@@ -86,16 +86,16 @@ internal fun Hud(
         HudStatus(state)
         if (state.hudMenuOpen) HudMenu(state, homeFocus, onIntent, onSettings, onToggleInputMode)
     }
-    LaunchedEffect(hadFocus, state.hudFocused) {
-        if (wasFocused && !hadFocus && state.hudFocused) {
-            withFrameNanos { _ -> Unit }
-            if (!hadFocus) onIntent(BrowserIntent.HudFocusLost)
-        }
-    }
     val modalVisible = state.hasBlockingModal()
     LaunchedEffect(state.hudFocused, state.hudMenuOpen, modalVisible) {
         if (state.hudFocused && !modalVisible) {
             if (state.hudMenuOpen) homeFocus.requestFocus() else backFocus.requestFocus()
+            // Do not interpret the previous HUD's focus loss as a loss of this new request.
+            withFrameNanos { _ -> Unit }
+            snapshotFlow { hadFocus }.first { it }
+            snapshotFlow { hadFocus }.first { !it }
+            withFrameNanos { _ -> Unit }
+            if (!hadFocus) onIntent(BrowserIntent.HudFocusLost)
         }
     }
 }
