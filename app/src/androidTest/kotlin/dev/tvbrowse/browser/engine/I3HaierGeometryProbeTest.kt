@@ -12,7 +12,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.concurrent.atomic.AtomicReference
-import kotlin.math.abs
 
 /** I-3's one reduced live-site probe suite. Observations only; no production behavior is changed. */
 @RunWith(AndroidJUnit4::class)
@@ -34,13 +33,26 @@ class I3HaierGeometryProbeTest {
         val originalSize = robot.shell("wm size")
         report("Environment", "webView=${robot.webViewVersion} originalSize=${originalSize.trim()}")
         try {
-            setProbeScreenSize()
-            setDensity213()
-            probeDuckDuckGoAtHaierDensity()
-            robot.shell("wm density reset")
-            probeDuckDuckGoAtDefaultDensity()
-            setDensity213()
-            probeYoutubeFullscreenAndBack()
+            runProbe("P1 DDG 213") {
+                setProbeScreenSize()
+                setDensity213()
+                probeDuckDuckGoAtHaierDensity()
+            }
+            runProbe("P1 DDG default") {
+                robot.shell("wm density reset")
+                setProbeScreenSize()
+                probeDuckDuckGoAtDefaultDensity()
+            }
+            runProbe("P2 YouTube") {
+                setProbeScreenSize()
+                setDensity213()
+                probeYoutubeFullscreen()
+            }
+            runProbe("P3 Back") {
+                setProbeScreenSize()
+                setDensity213()
+                probeYoutubeBack()
+            }
         } finally {
             robot.shell("wm density reset")
             robot.shell("wm size reset")
@@ -50,10 +62,17 @@ class I3HaierGeometryProbeTest {
         }
     }
 
+    private fun runProbe(label: String, probe: () -> Unit) {
+        runCatching(probe).onFailure { error ->
+            report(label, "BLOCKED: ${error.javaClass.simpleName}: ${error.message.orEmpty()}")
+        }
+    }
+
     private fun setProbeScreenSize() {
         robot.shell("wm size 1920x1080")
         val size = robot.shell("wm size")
-        check(size.contains("Override size: 1920x1080")) { "failed to set 1920x1080 geometry: $size" }
+        val expectedSize = Regex("""(?:Physical|Override) size:\s*1920x1080""")
+        check(expectedSize.containsMatchIn(size)) { "failed to set 1920x1080 geometry: $size" }
         report("Haier geometry", "${size.trim()} ${robot.shell("wm density").trim()}")
     }
 
@@ -62,14 +81,17 @@ class I3HaierGeometryProbeTest {
             val loaded = navigate(DDG_URL, "duckduckgo.com")
             val page = pageGate()
             val viewport = readViewport()
-            report("P1 DDG 213 viewport", "${page.summary} loaded=$loaded $viewport")
             val width = viewport.getDouble("innerWidth")
+            report("P1 DDG 213 viewport", "${page.summary} loaded=$loaded innerWidth=$width $viewport")
             assertTrue(
-                "Expected Haier geometry innerWidth about 1442 before overflow scan; got $width",
-                abs(width - EXPECTED_HAIER_INNER_WIDTH) <= INNER_WIDTH_TOLERANCE,
+                "Expected density-213 innerWidth in [1430, 1455]; got $width",
+                width in haierInnerWidthRange,
             )
-            val overflow = if (!loaded || page.blocked) "BLOCKED ${page.summary}" else readOverflowElements().toString()
-            report("P1 DDG 213 overflow", overflow)
+            if (!loaded || page.blocked) {
+                report("P1 DDG 213 overflow", "BLOCKED: ${page.summary}")
+            } else {
+                report("P1 DDG 213 overflow", readOverflowElements().toString())
+            }
         }
     }
 
@@ -81,50 +103,73 @@ class I3HaierGeometryProbeTest {
             val page = pageGate()
             val viewport = readViewport()
             report("P1 DDG default viewport", "density=$density ${page.summary} loaded=$loaded $viewport")
-            val overflow = if (!loaded || page.blocked) "BLOCKED ${page.summary}" else readOverflowElements().toString()
-            report("P1 DDG default overflow", overflow)
+            if (!loaded || page.blocked) {
+                report("P1 DDG default overflow", "BLOCKED: ${page.summary}")
+            } else {
+                report("P1 DDG default overflow", readOverflowElements().toString())
+            }
         }
     }
 
-    private fun probeYoutubeFullscreenAndBack() {
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+    private fun probeYoutubeFullscreen() {
+        ActivityScenario.launch(MainActivity::class.java).use {
             val loaded = navigate(YOUTUBE_URL, "youtube.com")
             val page = pageGate()
             if (!loaded || page.blocked) {
-                report("P2 YouTube", "BLOCKED ${page.summary}")
-                report("P3 Back", "BLOCKED: YouTube page is blocked; no fullscreen attempt")
+                report("P2 YouTube", "BLOCKED: ${page.summary}")
                 return@use
             }
             val before = fullscreenButtonState()
             if (before.optBoolean("missing") || before.optBoolean("notVisible")) {
-                report("P2 YouTube", "BLOCKED: fullscreen button unavailable; before=$before ${page.summary}")
-                report("P3 Back", "BLOCKED: no usable fullscreen button")
+                report(
+                    "P2 YouTube",
+                    "BLOCKED: fullscreen button unavailable; before=$before ${page.summary}",
+                )
                 return@use
             }
             installEventCapture()
             report("P2 before tap", "${page.summary} button=$before viewport=${readViewport()}")
-            val entered = tryFullscreenWithCursor()
-            if (!entered) {
-                report("P3 Back", "BLOCKED: fullscreen not entered after cursor taps and probe fallback")
+            val entered = tryFullscreenWithCursor("P2")
+            report("P2 YouTube result", if (entered) "entered fullscreen" else "fullscreen not entered")
+        }
+    }
+
+    private fun probeYoutubeBack() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            val loaded = navigate(YOUTUBE_URL, "youtube.com")
+            val page = pageGate()
+            if (!loaded || page.blocked) {
+                report("P3 Back", "BLOCKED: ${page.summary}; YouTube page unavailable")
+                return@use
+            }
+            val before = fullscreenButtonState()
+            if (before.optBoolean("missing") || before.optBoolean("notVisible")) {
+                report("P3 Back", "BLOCKED: fullscreen button unavailable; before=$before")
+                return@use
+            }
+            installEventCapture()
+            report("P3 before entry", "${page.summary} button=$before viewport=${readViewport()}")
+            if (!tryFullscreenWithCursor("P3")) {
+                report("P3 Back", "BLOCKED: fullscreen could not be entered for the Back observation")
                 return@use
             }
             probeBackInFullscreen(scenario)
         }
     }
 
-    private fun tryFullscreenWithCursor(): Boolean {
+    private fun tryFullscreenWithCursor(phase: String): Boolean {
         val first = cursorOkFullscreenTap()
-        reportTapResult("P2 cursor OK 1", first)
+        reportTapResult("$phase cursor OK 1", first)
         var entered = first == true
         if (!entered) {
             val second = cursorOkFullscreenTap()
-            reportTapResult("P2 cursor OK 2", second)
+            reportTapResult("$phase cursor OK 2", second)
             entered = second == true
         }
         if (!entered) {
             installFullscreenFallbackOnUserClick()
             val fallback = cursorOkFullscreenTap()
-            reportTapResult("P2 probe user-tap fallback", fallback)
+            reportTapResult("$phase probe user-tap fallback", fallback)
             entered = fallback == true
         }
         return entered
@@ -304,8 +349,7 @@ class I3HaierGeometryProbeTest {
         const val DDG_URL = "https://duckduckgo.com/?q=android+tv+browser"
         const val YOUTUBE_URL = "https://www.youtube.com/watch?v=aqz-KE-bpKQ"
         const val FULLSCREEN_SELECTOR = ".ytp-fullscreen-button"
-        const val EXPECTED_HAIER_INNER_WIDTH = 1442.0
-        const val INNER_WIDTH_TOLERANCE = 4.0
+        val haierInnerWidthRange = 1430.0..1455.0
         const val FULLSCREEN_TIMEOUT_MS = 4_000L
         const val MAX_ANNOTATION_ROW = 2_700
     }

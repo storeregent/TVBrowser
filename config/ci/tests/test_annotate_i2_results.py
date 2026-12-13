@@ -179,6 +179,26 @@ class I2AnnotationsTest(unittest.TestCase):
             log.write_text(f"{I3_PREFIX}P1 DDG 213 viewport: only one phase\n")
             self.assertIn("BLOCKED", "\n".join(i3_annotations("36", out)))
 
+    def test_i3_partial_block_keeps_other_probe_results_visible(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory)
+            log = out / "instrumentation.txt"
+            rows = (
+                "P1 DDG 213: BLOCKED: innerWidth was outside the geometry gate",
+                "P1 DDG default viewport: innerWidth=1280",
+                "P1 DDG default overflow: top=[]",
+                "P2 YouTube: cursor OK entered fullscreen",
+                "P3 Back: one BACK exited fullscreen",
+            )
+            log.write_text("".join(f"{I3_PREFIX}{row}\n" for row in rows))
+
+            notices = i3_annotations("36", out)
+            text = "\n".join(notices)
+            self.assertIn("P1 DDG 213: BLOCKED:", text)
+            for row in rows[1:]:
+                self.assertIn(row, text)
+            self.assertFalse(any("Missing observations" in line for line in notices))
+
     def test_i3_api_26_is_not_mislabeled_missing(self):
         self.assertIn("API 36", "\n".join(i3_annotations("26", Path("."))))
 
