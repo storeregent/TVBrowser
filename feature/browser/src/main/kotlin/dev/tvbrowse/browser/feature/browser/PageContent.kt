@@ -74,11 +74,13 @@ internal fun PageContent(
         }
         TvSafeArea {
             Column(modifier = Modifier.align(Alignment.TopCenter)) {
-                if (state.hudVisible) Hud(state, onIntent, onSubmit, onSettings) {
-                    onToggleInputMode()
-                    // A second MENU can arrive before Compose observes the intermediate HUD state.
-                    focusManager.clearFocus(force = true)
-                    engineSurface.requestPageFocus()
+                if (state.hudVisible) {
+                    Hud(state, onIntent, onSubmit, onSettings) {
+                        onToggleInputMode()
+                        // A second MENU can arrive before Compose observes the intermediate HUD state.
+                        focusManager.clearFocus(force = true)
+                        engineSurface.requestPageFocus()
+                    }
                 }
                 PageModeLabels(state)
                 state.message?.let { message ->

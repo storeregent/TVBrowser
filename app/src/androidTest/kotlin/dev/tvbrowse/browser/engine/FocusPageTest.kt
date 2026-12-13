@@ -119,9 +119,11 @@ class FocusPageTest {
             robot.evaluate("document.getElementById('title').focus()")
             scenario.onActivity { it.window.decorView.viewTreeObserver.dispatchOnGlobalLayout() }
             val visibleLines = robot.evaluate(
-                """(()=>{const e=document.getElementById('title'),b=e.getBoundingClientRect(),r=document.createRange();
+                """
+                (()=>{const e=document.getElementById('title'),b=e.getBoundingClientRect(),r=document.createRange();
                 r.selectNodeContents(e.querySelector('span').firstChild);
-                return [...r.getClientRects()].filter(q=>q.top<b.bottom && q.bottom>b.top).length})()""".trimIndent(),
+                return [...r.getClientRects()].filter(q=>q.top<b.bottom && q.bottom>b.top).length})()
+                """.trimIndent(),
             )
             assertEquals("2", visibleLines)
             assertIndicationMatches(scenario, "document.getElementById('title')", 2.0)
@@ -140,6 +142,7 @@ class FocusPageTest {
     }
 
     @Test
+    @Suppress("NestedBlockDepth", "LoopWithTooManyJumpStatements") // Stop on focus or a stalled scroll.
     fun tallHeaderScrollsWithoutFallbackAndEventuallyFocusesFirstLink() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             load("focus-tall.html", "Focus tall page test")
@@ -164,7 +167,8 @@ class FocusPageTest {
             } finally {
                 val message = "F-2: DOWN presses=${steps.size}; scroll steps CSS px=${steps.joinToString(",")}"
                 InstrumentationRegistry.getInstrumentation().sendStatus(
-                    0, Bundle().apply { putString("shell_result", message) },
+                    0,
+                    Bundle().apply { putString("shell_result", message) },
                 )
             }
             assertTrue(
@@ -328,18 +332,22 @@ class FocusPageTest {
         val bounds = checkNotNull(page.get())
         // Independent read-only DOM measurement: Range rectangles are text fragments even for block anchors.
         val raw = robot.evaluate(
-            """(()=>{const e=$expression,r=e.getBoundingClientRect(),d=e.ownerDocument,w=d.createTreeWalker(e,4);
+            """
+            (()=>{const e=$expression,r=e.getBoundingClientRect(),d=e.ownerDocument,w=d.createTreeWalker(e,4);
             let n,lines=[];while((n=w.nextNode())){let g=d.createRange();g.selectNodeContents(n);
             for(const q of g.getClientRects()){let x=[Math.max(q.left,r.left,0),Math.max(q.top,r.top,0),
             Math.min(q.right,r.right,innerWidth),Math.min(q.bottom,r.bottom,innerHeight)];
             if(x[2]>x[0]&&x[3]>x[1])lines.push(x);}}
             return [Math.max(r.left,0),Math.max(r.top,0),Math.min(r.right,innerWidth),
-            Math.min(r.bottom,innerHeight),innerWidth,lines.slice(0,8)]})()""".trimIndent(),
+            Math.min(r.bottom,innerHeight),innerWidth,lines.slice(0,8)]})()
+            """.trimIndent(),
         )
         val chosen = expectedContentBounds(checkNotNull(raw), bounds.width(), density)
         val expected = listOf(
-            bounds.left + chosen[0] - origin[0], bounds.top + chosen[1] - origin[1],
-            bounds.left + chosen[2] - origin[0], bounds.top + chosen[3] - origin[1],
+            bounds.left + chosen[0] - origin[0],
+            bounds.top + chosen[1] - origin[1],
+            bounds.left + chosen[2] - origin[0],
+            bounds.top + chosen[3] - origin[1],
         )
         compose.waitUntil(PAGE_TIMEOUT_MS) {
             runCatching {
@@ -363,7 +371,10 @@ class FocusPageTest {
                 (0..3).map { line.getDouble(it) * scale }
             }
             val union = listOf(
-                rects.minOf { it[0] }, rects.minOf { it[1] }, rects.maxOf { it[2] }, rects.maxOf { it[3] },
+                rects.minOf { it[0] },
+                rects.minOf { it[1] },
+                rects.maxOf { it[2] },
+                rects.maxOf { it[3] },
             )
             if (union[2] - union[0] >= TvLayout.PageFocusMinimumWidth.value * density &&
                 union[3] - union[1] >= TvLayout.PageFocusMinimumHeight.value * density

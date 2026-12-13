@@ -37,7 +37,10 @@ private fun parseFocusRect(raw: String): FocusedElementBounds? {
     if (values.size != RECT_COMPONENTS || values.any { !it.isFinite() || it !in 0.0..MAX_FOCUS_COORDINATE }) {
         return null
     }
-    val (left, top, right, bottom) = values
+    val left = values[0]
+    val top = values[1]
+    val right = values[2]
+    val bottom = values[3]
     return if (right > left && bottom > top) FocusedElementBounds(left, top, right, bottom) else null
 }
 

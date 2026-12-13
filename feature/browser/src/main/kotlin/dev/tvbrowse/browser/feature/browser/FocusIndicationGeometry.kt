@@ -4,6 +4,7 @@ import dev.tvbrowse.browser.core.ui.PageFocusRect
 import dev.tvbrowse.browser.core.ui.PageFocusResult
 
 /** Line bounds already use the shared CSS-to-screen converter and are clipped to the visible element. */
+@Suppress("ReturnCount") // Empty or undersized text uses the element rectangle.
 internal fun focusIndicationRect(
     geometry: PageFocusResult.Visible,
     padding: Float,
