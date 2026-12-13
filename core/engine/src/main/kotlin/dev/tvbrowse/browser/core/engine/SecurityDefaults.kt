@@ -31,6 +31,8 @@ enum class NonWebSchemeHandling { Block }
  */
 data class SecurityDefaults(
     val javaScriptEnabled: Boolean,
+    /** Lead D-5: site DOM storage is enabled for both flavors. */
+    val domStorageEnabled: Boolean,
     val allowFileAccess: Boolean,
     val allowContentAccess: Boolean,
     val allowFileAccessFromFileUrls: Boolean,
@@ -59,6 +61,7 @@ data class SecurityDefaults(
         /** The table values for [distribution] in a debug ([debug] = true) or release-like build. */
         fun of(distribution: Distribution, debug: Boolean) = SecurityDefaults(
             javaScriptEnabled = true,
+            domStorageEnabled = true,
             allowFileAccess = false,
             allowContentAccess = false,
             allowFileAccessFromFileUrls = false,

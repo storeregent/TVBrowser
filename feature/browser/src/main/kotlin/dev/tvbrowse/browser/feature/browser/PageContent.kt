@@ -67,7 +67,8 @@ internal fun PageContent(
             }
         }
         inputController.focusRect?.let { rect ->
-            if (overlayOrigin.isSpecified) FocusIndication(rect, overlayOrigin)
+            val pageBounds = engineSurface.pageState.value.bounds
+            if (overlayOrigin.isSpecified && pageBounds != null) FocusIndication(rect, pageBounds, overlayOrigin)
         }
         if (inputController.cursorVisible) {
             CursorOverlay(position = inputController::cursorOverlayPosition)

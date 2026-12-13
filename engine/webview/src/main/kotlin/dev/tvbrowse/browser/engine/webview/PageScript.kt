@@ -80,24 +80,14 @@ try {
     }
     for(let p=e,n=0;p && n<64;p=parent(p),n++){
       let s=p.ownerDocument.defaultView.getComputedStyle(p);
-      if(s.display==='none' || s.visibility!=='visible' || Number(s.opacity)===0)return false;
+      if(s.display==='none' || (p===e && s.visibility!=='visible') || Number(s.opacity)===0)return false;
     }
     return true;
   }
   function hasBox(e){let r=e.getBoundingClientRect();return e.getClientRects().length && r.width>0 && r.height>0;}
-  function target(e){
-    if(visible(e) && hasBox(e))return e;
-    let label=e.labels && e.labels[0];
-    if(label && visible(label) && hasBox(label))return label;
-    for(let p=parent(e),n=0;p && n<64;p=parent(p),n++)if(visible(p) && hasBox(p))return p;
-    return null;
-  }
   let d=document,e=d.activeElement,ox=0,oy=0;
   let clip=[0,0,window.innerWidth,window.innerHeight];
-  for(let depth=0;depth<16;depth++) {
-    if(!e || e===d.body || e===d.documentElement)return null;
-    if(e.shadowRoot && e.shadowRoot.activeElement){e=e.shadowRoot.activeElement;continue;}
-    let box=target(e);if(!box)return null;
+  function clipped(box){
     let r=box.getBoundingClientRect();
     let rect=[Math.max(r.left+ox,clip[0]),Math.max(r.top+oy,clip[1]),
               Math.min(r.right+ox,clip[2]),Math.min(r.bottom+oy,clip[3])];
@@ -110,6 +100,27 @@ try {
         rect[1]=Math.max(rect[1],pr.top+oy);rect[3]=Math.min(rect[3],pr.bottom+oy);
       }
     }
+    return rect;
+  }
+  function area(r){return Math.max(0,r[2]-r[0])*Math.max(0,r[3]-r[1]);}
+  function target(e){
+    if(visible(e) && hasBox(e))return e;
+    let label=e.labels && e.labels[0];
+    if(label && visible(label) && hasBox(label))return label;
+    for(let p=parent(e),n=0;p && n<64;p=parent(p),n++){
+      if(p===p.ownerDocument.body || p===p.ownerDocument.documentElement)return null;
+      if(visible(p) && hasBox(p)){
+        if(area(clipped(p))>window.innerWidth*window.innerHeight*0.6)return null;
+        return p;
+      }
+    }
+    return null;
+  }
+  for(let depth=0;depth<16;depth++) {
+    if(!e || e===d.body || e===d.documentElement)return null;
+    if(e.shadowRoot && e.shadowRoot.activeElement){e=e.shadowRoot.activeElement;continue;}
+    let box=target(e);if(!box)return null;
+    let r=box.getBoundingClientRect(),rect=clipped(box);
     if(rect[2]<=rect[0] || rect[3]<=rect[1])return null;
     if(e.tagName==='IFRAME' && box===e) {
       let child;try{child=e.contentDocument;}catch(_){return [rect,[]];}
@@ -128,6 +139,20 @@ try {
         let q=rects[i],line=[Math.max(q.left+ox,rect[0]),Math.max(q.top+oy,rect[1]),
                             Math.min(q.right+ox,rect[2]),Math.min(q.bottom+oy,rect[3])];
         if(line[2]>line[0] && line[3]>line[1])lines.push(line);
+      }
+    }
+    if(lines.length){
+      let union=[Math.min(...lines.map(x=>x[0])),Math.min(...lines.map(x=>x[1])),
+                 Math.max(...lines.map(x=>x[2])),Math.max(...lines.map(x=>x[3]))];
+      let textArea=area(union),style=box.ownerDocument.defaultView.getComputedStyle(box);
+      if(style.backgroundImage && style.backgroundImage!=='none' && area(rect)>textArea)return [rect,[]];
+      let elements=box.ownerDocument.createTreeWalker(box,1),item=box;
+      for(let n=0;n<32 && item;n++,item=elements.nextNode()){
+        if(/^(IMG|PICTURE|VIDEO|CANVAS|SVG)$/.test(item.tagName.toUpperCase()) && visible(item)){
+          let m=clipped(item),inside=[Math.max(m[0],rect[0]),Math.max(m[1],rect[1]),
+                                      Math.min(m[2],rect[2]),Math.min(m[3],rect[3])];
+          if(area(inside)>textArea)return [rect,[]];
+        }
       }
     }
     return [rect,lines];

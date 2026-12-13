@@ -95,6 +95,33 @@ class CursorPageTest {
     }
 
     @Test
+    fun heldEdgeScrollMovesHorizontallyBothWaysAndVerticallyStillWorks() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            robot.typeAddress(robot.pageUrl("cursor-horizontal.html"))
+            robot.waitForPageText("Cursor horizontal scroll test")
+            compose.waitUntil(PAGE_TIMEOUT_MS) { robot.exists(BrowserTestTags.CURSOR) }
+            withHeldKey(KeyEvent.KEYCODE_DPAD_RIGHT) {
+                compose.waitUntil(SCROLL_TIMEOUT_MS) { robot.evaluate("window.scrollX > 0") == "true" }
+            }
+            val right = checkNotNull(robot.evaluate("window.scrollX")).toDouble()
+            withHeldKey(KeyEvent.KEYCODE_DPAD_LEFT) {
+                compose.waitUntil(SCROLL_TIMEOUT_MS) {
+                    checkNotNull(robot.evaluate("window.scrollX")).toDouble() < right
+                }
+            }
+            withHeldKey(KeyEvent.KEYCODE_DPAD_DOWN) {
+                compose.waitUntil(SCROLL_TIMEOUT_MS) { robot.evaluate("window.scrollY > 0") == "true" }
+            }
+            val down = checkNotNull(robot.evaluate("window.scrollY")).toDouble()
+            withHeldKey(KeyEvent.KEYCODE_DPAD_UP) {
+                compose.waitUntil(SCROLL_TIMEOUT_MS) {
+                    checkNotNull(robot.evaluate("window.scrollY")).toDouble() < down
+                }
+            }
+        }
+    }
+
+    @Test
     fun t27ShortPressTargetsCloseAndOkGeneratesOneClick() {
         ActivityScenario.launch(MainActivity::class.java).use {
             robot.typeAddress(robot.pageUrl("cursor-controls.html"))

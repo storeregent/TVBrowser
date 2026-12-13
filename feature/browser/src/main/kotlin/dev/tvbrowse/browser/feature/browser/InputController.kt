@@ -198,7 +198,10 @@ class InputController(
                     pageModeCallbacks.fallback()
                 }
             }
-            PageFocusResult.Invalid -> pageModeCallbacks.onInvalidBounds()
+            PageFocusResult.Invalid -> {
+                focusRect = null
+                pageModeCallbacks.onInvalidBounds()
+            }
         }
     }
 
@@ -219,7 +222,7 @@ class InputController(
             val queryDue = topQueryDue(topLastQuery, SystemClock.uptimeMillis())
             if (!freshTopPending && queryDue) queryTop(x, y, fresh = false)
         }
-        val horizontal = if (edge.horizontal != 0 && page.canScroll(true, -edge.horizontal)) edge.horizontal else 0
+        val horizontal = if (edge.horizontal != 0 && page.canScroll(true, edge.horizontal)) edge.horizontal else 0
         if (horizontal != 0 || edge.vertical < 0) {
             page.cursorScroll(x, y, horizontal.toFloat(), minOf(edge.vertical, 0).toFloat())
         }

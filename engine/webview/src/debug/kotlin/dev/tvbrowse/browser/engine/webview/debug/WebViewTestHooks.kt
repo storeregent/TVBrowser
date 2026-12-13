@@ -31,6 +31,7 @@ import javax.inject.Inject
 /** What T-6 reads back from a WebView that [WebViewFactory] created (brief §4.4). */
 data class SecurityReadback(
     val javaScriptEnabled: Boolean,
+    val domStorageEnabled: Boolean,
     val allowFileAccess: Boolean,
     val allowContentAccess: Boolean,
     val allowFileAccessFromFileUrls: Boolean,
@@ -280,6 +281,7 @@ class WebViewTestHooks @Inject constructor(
         val settings = view.settings
         val readback = SecurityReadback(
             javaScriptEnabled = settings.javaScriptEnabled,
+            domStorageEnabled = settings.domStorageEnabled,
             allowFileAccess = settings.allowFileAccess,
             allowContentAccess = settings.allowContentAccess,
             allowFileAccessFromFileUrls = settings.allowFileAccessFromFileURLs,

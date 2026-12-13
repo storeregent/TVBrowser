@@ -113,6 +113,41 @@ class FocusPageTest {
     }
 
     @Test
+    fun imageLinkWithBadgeUsesWholeThumbnail() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            load("focus-title.html", "Focus title test")
+            robot.evaluate("document.querySelector('.thumbnail').focus()")
+            scenario.onActivity { it.window.decorView.viewTreeObserver.dispatchOnGlobalLayout() }
+            assertIndicationMatches(scenario, "document.querySelector('.thumbnail')", 2.0, expectElementBounds = true)
+        }
+    }
+
+    @Test
+    fun hiddenFocusedElementDoesNotPaintFullPage() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            load("focus-shadow-frame.html", "Focus shadow and frame test")
+            focusByFixture("document.getElementById('check-label').querySelector('input')")
+            robot.evaluate("document.getElementById('unlabelled-hidden').focus()")
+            scenario.onActivity { it.window.decorView.viewTreeObserver.dispatchOnGlobalLayout() }
+            compose.waitUntil(PAGE_TIMEOUT_MS) { !robot.exists(BrowserTestTags.FOCUS_INDICATION) }
+            assertNoFallback()
+        }
+    }
+
+    @Test
+    fun invalidGeometryClearsExistingIndicationWithoutFallback() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            load("focus-links.html", "Focus links test")
+            startNativeFocus()
+            // Test-only fault injection: a read-only geometry operation fails in the page environment.
+            robot.evaluate("document.createTreeWalker = function(){ throw new Error('geometry test') }")
+            scenario.onActivity { it.window.decorView.viewTreeObserver.dispatchOnGlobalLayout() }
+            compose.waitUntil(PAGE_TIMEOUT_MS) { !robot.exists(BrowserTestTags.FOCUS_INDICATION) }
+            assertNoFallback()
+        }
+    }
+
+    @Test
     fun clampedTwoLineBlockTitleUsesTextUnionNotCardWidth() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             load("focus-title.html", "Focus title test")
@@ -320,6 +355,7 @@ class FocusPageTest {
         scenario: ActivityScenario<MainActivity>,
         expression: String,
         tolerance: Double = RECT_TOLERANCE_PX,
+        expectElementBounds: Boolean = false,
     ) {
         val page = AtomicReference<android.graphics.Rect?>()
         val origin = IntArray(2)
@@ -342,7 +378,13 @@ class FocusPageTest {
             Math.min(r.bottom,innerHeight),innerWidth,lines.slice(0,8)]})()
             """.trimIndent(),
         )
-        val chosen = expectedContentBounds(checkNotNull(raw), bounds.width(), density)
+        val chosen = expectedContentBounds(
+            checkNotNull(raw),
+            bounds.width(),
+            bounds.height(),
+            density,
+            expectElementBounds,
+        )
         val expected = listOf(
             bounds.left + chosen[0] - origin[0],
             bounds.top + chosen[1] - origin[1],
@@ -359,13 +401,20 @@ class FocusPageTest {
         }
     }
 
-    private fun expectedContentBounds(raw: String, width: Int, density: Float): List<Double> {
+    @Suppress("LongParameterList") // Test expectation uses actual page scale, density and fallback mode.
+    private fun expectedContentBounds(
+        raw: String,
+        width: Int,
+        height: Int,
+        density: Float,
+        expectElementBounds: Boolean,
+    ): List<Double> {
         val values = JSONArray(raw)
         val scale = width / values.getDouble(4)
         val box = (0..3).map { values.getDouble(it) * scale }
         val lines = values.getJSONArray(5)
         var chosen = box
-        if (lines.length() > 0) {
+        if (lines.length() > 0 && !expectElementBounds) {
             val rects = (0 until lines.length()).map { index ->
                 val line = lines.getJSONArray(index)
                 (0..3).map { line.getDouble(it) * scale }
@@ -376,15 +425,15 @@ class FocusPageTest {
                 rects.maxOf { it[2] },
                 rects.maxOf { it[3] },
             )
-            if (union[2] - union[0] >= TvLayout.PageFocusMinimumWidth.value * density &&
-                union[3] - union[1] >= TvLayout.PageFocusMinimumHeight.value * density
-            ) {
-                val padding = TvLayout.PageFocusPadding.value * density
-                chosen = listOf(
-                    maxOf(box[0], union[0] - padding), maxOf(box[1], union[1] - padding),
-                    minOf(box[2], union[2] + padding), minOf(box[3], union[3] + padding),
-                )
-            }
+            val growX = maxOf(0.0, (TvLayout.PageFocusMinimumWidth.value * density - union[2] + union[0]) / 2)
+            val growY = maxOf(0.0, (TvLayout.PageFocusMinimumHeight.value * density - union[3] + union[1]) / 2)
+            val padding = TvLayout.PageFocusPadding.value * density
+            chosen = listOf(
+                maxOf(0.0, maxOf(box[0], union[0] - growX) - padding),
+                maxOf(0.0, maxOf(box[1], union[1] - growY) - padding),
+                minOf(width.toDouble(), minOf(box[2], union[2] + growX) + padding),
+                minOf(height.toDouble(), minOf(box[3], union[3] + growY) + padding),
+            )
         }
         return chosen
     }

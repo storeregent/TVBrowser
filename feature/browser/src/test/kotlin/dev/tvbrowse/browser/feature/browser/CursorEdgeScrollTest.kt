@@ -12,8 +12,8 @@ class CursorEdgeScrollTest {
     fun scrollsOnlyWhenHeldOutwardAgainstAnEdge() {
         assertTrue(CursorEdgeScroll(0, -1) == edgeScroll(500.0, 900.0, bounds, CursorDirection(0, 1)))
         assertTrue(CursorEdgeScroll(0, 1) == edgeScroll(500.0, 100.0, bounds, CursorDirection(0, -1)))
-        assertTrue(CursorEdgeScroll(-1, 0) == edgeScroll(900.0, 500.0, bounds, CursorDirection(1, 0)))
-        assertTrue(CursorEdgeScroll(1, 0) == edgeScroll(100.0, 500.0, bounds, CursorDirection(-1, 0)))
+        assertTrue(CursorEdgeScroll(1, 0) == edgeScroll(900.0, 500.0, bounds, CursorDirection(1, 0)))
+        assertTrue(CursorEdgeScroll(-1, 0) == edgeScroll(100.0, 500.0, bounds, CursorDirection(-1, 0)))
         assertTrue(CursorEdgeScroll(0, 0) == edgeScroll(500.0, 500.0, bounds, CursorDirection(0, 1)))
         assertTrue(CursorEdgeScroll(0, 0) == edgeScroll(500.0, 900.0, bounds, CursorDirection(0, -1)))
     }

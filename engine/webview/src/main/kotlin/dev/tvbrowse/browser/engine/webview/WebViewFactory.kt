@@ -83,6 +83,7 @@ class WebViewFactory @Inject constructor(
             userAgentString = desktopUserAgent(userAgentString)
             configureCursorInitialFocus(::setNeedInitialFocus)
             javaScriptEnabled = defaults.javaScriptEnabled
+            domStorageEnabled = defaults.domStorageEnabled
             allowFileAccess = defaults.allowFileAccess
             allowContentAccess = defaults.allowContentAccess
             applyFileUrlAccess(this)
