@@ -25,6 +25,7 @@ import dev.tvbrowse.browser.engine.webview.debug.TestHistorySnapshot
 import dev.tvbrowse.browser.feature.browser.BrowserTestTags
 import org.json.JSONObject
 import org.junit.Assume.assumeTrue
+import java.lang.ref.WeakReference
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -45,7 +46,7 @@ internal class BrowserRobot(private val compose: ComposeTestRule) {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     val hooks: DebugHooks = DebugHooks.from(instrumentation.targetContext)
     private var inputHooks: BrowserInputTestHooks? = null
-    private var inputHooksActivity: MainActivity? = null
+    private var inputHooksActivity: WeakReference<MainActivity>? = null
 
     val webViewVersion: String? get() = hooks.processOwner().currentWebViewVersion()
 
@@ -135,11 +136,12 @@ internal class BrowserRobot(private val compose: ComposeTestRule) {
     private fun ensureInputHooks() {
         val activities = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
         val activity = activities.filterIsInstance<MainActivity>().firstOrNull() ?: return
-        if (activity !== inputHooksActivity) {
+        if (activity !== inputHooksActivity?.get()) {
+            val target = WeakReference(activity)
             inputHooks = BrowserInputTestHooks(activity) { key, consumed ->
-                CursorInputInspector.snapshot(activity, key, consumed)
+                CursorInputInspector.snapshot(checkNotNull(target.get()), key, consumed)
             }
-            inputHooksActivity = activity
+            inputHooksActivity = target
         }
     }
 

@@ -1,12 +1,15 @@
 package dev.tvbrowse.browser.engine
 
+import android.os.Bundle
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import dev.tvbrowse.browser.MainActivity
 import dev.tvbrowse.browser.core.engine.PageInputMode
+import dev.tvbrowse.browser.core.ui.theme.TvLayout
 import dev.tvbrowse.browser.feature.browser.BrowserTestTags
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -23,6 +26,7 @@ import kotlin.math.abs
 
 /** Focus tests exercise the real WebView, native key path, and the browser-owned indication. */
 @RunWith(AndroidJUnit4::class)
+@Suppress("TooManyFunctions") // The shared robot exercises the complete Focus-mode acceptance suite.
 class FocusPageTest {
     @get:Rule
     val compose = engineComposeRule()
@@ -109,24 +113,64 @@ class FocusPageTest {
     }
 
     @Test
+    fun clampedTwoLineBlockTitleUsesTextUnionNotCardWidth() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            load("focus-title.html", "Focus title test")
+            robot.evaluate("document.getElementById('title').focus()")
+            scenario.onActivity { it.window.decorView.viewTreeObserver.dispatchOnGlobalLayout() }
+            val visibleLines = robot.evaluate(
+                """(()=>{const e=document.getElementById('title'),b=e.getBoundingClientRect(),r=document.createRange();
+                r.selectNodeContents(e.querySelector('span').firstChild);
+                return [...r.getClientRects()].filter(q=>q.top<b.bottom && q.bottom>b.top).length})()""".trimIndent(),
+            )
+            assertEquals("2", visibleLines)
+            assertIndicationMatches(scenario, "document.getElementById('title')", 2.0)
+            val elementWidth = checkNotNull(
+                robot.evaluate("document.getElementById('title').getBoundingClientRect().width"),
+            ).toDouble()
+            val actual = compose.onNodeWithTag(BrowserTestTags.FOCUS_INDICATION).fetchSemanticsNode().boundsInRoot
+            val page = AtomicReference<android.graphics.Rect?>()
+            scenario.onActivity { page.set(robot.hooks.webViewTestHooks().livePageBounds()) }
+            val viewport = checkNotNull(robot.evaluate("innerWidth")).toDouble()
+            val scale = checkNotNull(page.get()).width() / viewport
+            assertTrue("Text indication must be narrower than its block anchor", actual.width < elementWidth * scale)
+            val sameHref = "document.querySelector('.thumbnail').href === document.getElementById('title').href"
+            assertEquals("true", robot.evaluate(sameHref))
+        }
+    }
+
+    @Test
     fun tallHeaderScrollsWithoutFallbackAndEventuallyFocusesFirstLink() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             load("focus-tall.html", "Focus tall page test")
-            val start = checkNotNull(robot.evaluate("window.scrollY")).toDouble()
-            robot.pressKey("DPAD_DOWN")
-            compose.waitUntil(PAGE_TIMEOUT_MS) { checkNotNull(robot.evaluate("window.scrollY")).toDouble() > start }
-            assertNoFallback()
-            for (attempt in 1..12) {
-                if (robot.evaluate("document.activeElement.id") == "\"first-link\"") break
-                val previous = checkNotNull(robot.evaluate("window.scrollY")).toDouble()
-                robot.pressKey("DPAD_DOWN")
-                compose.waitUntil(PAGE_TIMEOUT_MS) {
-                    checkNotNull(robot.evaluate("window.scrollY")).toDouble() > previous ||
-                        robot.evaluate("document.activeElement.id") == "\"first-link\""
+            val steps = mutableListOf<Double>()
+            try {
+                for (attempt in 1..40) {
+                    if (robot.evaluate("document.activeElement.id") == "\"first-link\"") break
+                    val previous = checkNotNull(robot.evaluate("window.scrollY")).toDouble()
+                    robot.pressKey("DPAD_DOWN")
+                    val advanced = runCatching {
+                        compose.waitUntil(2_000) {
+                            checkNotNull(robot.evaluate("window.scrollY")).toDouble() > previous ||
+                                robot.evaluate("document.activeElement.id") == "\"first-link\""
+                        }
+                    }.isSuccess
+                    val current = checkNotNull(robot.evaluate("window.scrollY")).toDouble()
+                    steps.add(current - previous)
+                    assertTrue("No cursor after DOWN attempt $attempt", !robot.exists(BrowserTestTags.CURSOR))
+                    assertNoFallback()
+                    if (!advanced) break
                 }
-                assertTrue("No cursor after DOWN attempt $attempt", !robot.exists(BrowserTestTags.CURSOR))
-                assertNoFallback()
+            } finally {
+                val message = "F-2: DOWN presses=${steps.size}; scroll steps CSS px=${steps.joinToString(",")}"
+                InstrumentationRegistry.getInstrumentation().sendStatus(
+                    0, Bundle().apply { putString("shell_result", message) },
+                )
             }
+            assertTrue(
+                "The first DOWN must scroll the taller-than-viewport header",
+                steps.firstOrNull()?.let { it > 0 } == true,
+            )
             assertEquals("\"first-link\"", robot.evaluate("document.activeElement.id"))
             assertIndicationMatches(scenario, "document.getElementById('first-link')")
             assertNoFallback()
@@ -177,6 +221,26 @@ class FocusPageTest {
             assertEquals(bounds.exactCenterX().toDouble(), cursor.x, 1.0)
             assertEquals(bounds.exactCenterY().toDouble(), cursor.y, 1.0)
             assertEquals(PageInputMode.Focus, runBlocking { robot.hooks.preferences().values.first().pageInputMode })
+        }
+    }
+
+    @Test
+    fun switchingCursorToFocusReturnsPageFocusAndMenuStillWorks() {
+        setMode(PageInputMode.Cursor)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            load("focus-links.html", "Focus links test")
+            compose.waitUntil(PAGE_TIMEOUT_MS) { robot.exists(BrowserTestTags.CURSOR) }
+            selectNextMode()
+            compose.waitUntil(PAGE_TIMEOUT_MS) { robot.cursorDiagnostics().page.focused }
+            assertTrue("HUD must be passive", !robot.cursorDiagnostics().hud.focused)
+            assertTrue("Cursor must be hidden", !robot.exists(BrowserTestTags.CURSOR))
+            startNativeFocus()
+            assertTrue(
+                "native direction should select an element",
+                robot.evaluate("document.activeElement !== document.body") == "true",
+            )
+            robot.pressKey("MENU")
+            robot.waitUntilFocused(BrowserTestTags.HUD_HOME)
         }
     }
 
@@ -248,33 +312,70 @@ class FocusPageTest {
         robot.pressKey("DPAD_CENTER")
     }
 
-    private fun assertIndicationMatches(scenario: ActivityScenario<MainActivity>, expression: String) {
+    private fun assertIndicationMatches(
+        scenario: ActivityScenario<MainActivity>,
+        expression: String,
+        tolerance: Double = RECT_TOLERANCE_PX,
+    ) {
         val page = AtomicReference<android.graphics.Rect?>()
         val origin = IntArray(2)
+        var density = 0f
         scenario.onActivity {
             page.set(robot.hooks.webViewTestHooks().livePageBounds())
             it.window.decorView.getLocationOnScreen(origin)
+            density = it.resources.displayMetrics.density
         }
         val bounds = checkNotNull(page.get())
+        // Independent read-only DOM measurement: Range rectangles are text fragments even for block anchors.
         val raw = robot.evaluate(
-            "(()=>{const r=$expression.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom,innerWidth]})()",
+            """(()=>{const e=$expression,r=e.getBoundingClientRect(),d=e.ownerDocument,w=d.createTreeWalker(e,4);
+            let n,lines=[];while((n=w.nextNode())){let g=d.createRange();g.selectNodeContents(n);
+            for(const q of g.getClientRects()){let x=[Math.max(q.left,r.left,0),Math.max(q.top,r.top,0),
+            Math.min(q.right,r.right,innerWidth),Math.min(q.bottom,r.bottom,innerHeight)];
+            if(x[2]>x[0]&&x[3]>x[1])lines.push(x);}}
+            return [Math.max(r.left,0),Math.max(r.top,0),Math.min(r.right,innerWidth),
+            Math.min(r.bottom,innerHeight),innerWidth,lines.slice(0,8)]})()""".trimIndent(),
         )
-        val values = JSONArray(checkNotNull(raw))
-        val scale = bounds.width() / values.getDouble(4)
+        val chosen = expectedContentBounds(checkNotNull(raw), bounds.width(), density)
         val expected = listOf(
-            bounds.left + values.getDouble(0) * scale - origin[0],
-            bounds.top + values.getDouble(1) * scale - origin[1],
-            bounds.left + values.getDouble(2) * scale - origin[0],
-            bounds.top + values.getDouble(3) * scale - origin[1],
+            bounds.left + chosen[0] - origin[0], bounds.top + chosen[1] - origin[1],
+            bounds.left + chosen[2] - origin[0], bounds.top + chosen[3] - origin[1],
         )
         compose.waitUntil(PAGE_TIMEOUT_MS) {
             runCatching {
                 val rect = compose.onNodeWithTag(BrowserTestTags.FOCUS_INDICATION).fetchSemanticsNode().boundsInRoot
                 listOf(rect.left, rect.top, rect.right, rect.bottom).zip(expected).all { (actual, wanted) ->
-                    abs(actual - wanted) <= RECT_TOLERANCE_PX
+                    abs(actual - wanted) <= tolerance
                 }
             }.getOrDefault(false)
         }
+    }
+
+    private fun expectedContentBounds(raw: String, width: Int, density: Float): List<Double> {
+        val values = JSONArray(raw)
+        val scale = width / values.getDouble(4)
+        val box = (0..3).map { values.getDouble(it) * scale }
+        val lines = values.getJSONArray(5)
+        var chosen = box
+        if (lines.length() > 0) {
+            val rects = (0 until lines.length()).map { index ->
+                val line = lines.getJSONArray(index)
+                (0..3).map { line.getDouble(it) * scale }
+            }
+            val union = listOf(
+                rects.minOf { it[0] }, rects.minOf { it[1] }, rects.maxOf { it[2] }, rects.maxOf { it[3] },
+            )
+            if (union[2] - union[0] >= TvLayout.PageFocusMinimumWidth.value * density &&
+                union[3] - union[1] >= TvLayout.PageFocusMinimumHeight.value * density
+            ) {
+                val padding = TvLayout.PageFocusPadding.value * density
+                chosen = listOf(
+                    maxOf(box[0], union[0] - padding), maxOf(box[1], union[1] - padding),
+                    minOf(box[2], union[2] + padding), minOf(box[3], union[3] + padding),
+                )
+            }
+        }
+        return chosen
     }
 
     private companion object {

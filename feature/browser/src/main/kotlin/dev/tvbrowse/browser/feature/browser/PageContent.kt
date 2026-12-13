@@ -22,6 +22,7 @@ import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
@@ -49,6 +50,7 @@ internal fun PageContent(
     modifier: Modifier = Modifier,
 ) {
     var overlayOrigin by remember { mutableStateOf(Offset.Unspecified) }
+    val focusManager = LocalFocusManager.current
     ConfigureCursorPage(state, engineSurface, inputController, overlayOrigin)
     Box(
         modifier = modifier.fillMaxSize().background(TvColors.BgBase)
@@ -72,7 +74,12 @@ internal fun PageContent(
         }
         TvSafeArea {
             Column(modifier = Modifier.align(Alignment.TopCenter)) {
-                if (state.hudVisible) Hud(state, onIntent, onSubmit, onSettings, onToggleInputMode)
+                if (state.hudVisible) Hud(state, onIntent, onSubmit, onSettings) {
+                    onToggleInputMode()
+                    // A second MENU can arrive before Compose observes the intermediate HUD state.
+                    focusManager.clearFocus(force = true)
+                    engineSurface.requestPageFocus()
+                }
                 PageModeLabels(state)
                 state.message?.let { message ->
                     Spacer(modifier = Modifier.height(TvLayout.Gap))

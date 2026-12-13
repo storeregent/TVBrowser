@@ -14,7 +14,7 @@ data class PageScreenBounds(val left: Int, val top: Int, val right: Int, val bot
 data class PageFocusRect(val left: Float, val top: Float, val right: Float, val bottom: Float)
 
 sealed interface PageFocusResult {
-    data class Visible(val rect: PageFocusRect) : PageFocusResult
+    data class Visible(val rect: PageFocusRect, val lines: List<PageFocusRect> = emptyList()) : PageFocusResult
     data object None : PageFocusResult
     data object Invalid : PageFocusResult
 }

@@ -101,9 +101,6 @@ sealed interface EngineEvent {
         val downTime: Long,
     ) : EngineEvent
 
-    /** The page did not consume the remote's Up key (legacy engine event). */
-    data object UnhandledUp : EngineEvent
-
     /** A main-frame Google Accounts navigation was blocked by FR-56. */
     data object SignInBlocked : EngineEvent
 

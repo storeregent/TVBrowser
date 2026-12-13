@@ -101,6 +101,18 @@ class AnnotateEmulatorResultsTest(unittest.TestCase):
             "::error title=emulator API 36 - BLOCKED (infra)::BLOCKED (infra) adb lost at step 4 (cold start x5)", line
         )
 
+    def test_strictmode_failure_includes_class_and_top_five_app_frames(self) -> None:
+        header = "StrictMode policy violation: android.os.strictmode.DiskReadViolation"
+        log = f"12-05 14:22:01.523  4120  4120 D StrictMode: {header}\n"
+        for number in range(7):
+            log += f"12-05 14:22:01.523  4120  4120 D StrictMode: \tat dev.tvbrowse.F{number}.run(F.kt:{number})\n"
+        (self.out / "logcat-debug-run.txt").write_text(log)
+        text = self.error_text(self.annotate("- **FAIL** StrictMode violation\nResult: 1\n", "failure"))
+        self.assertIn(header, text)
+        for number in range(5):
+            self.assertIn(f"at dev.tvbrowse.F{number}.run", text)
+        self.assertNotIn("at dev.tvbrowse.F5.run", text)
+
     def test_first_run_failure_reports_first_assertion(self) -> None:
         (self.out / "first-run-instrumentation.txt").write_text(
             "INSTRUMENTATION_STATUS: class=dev.tvbrowse.browser.engine.WelcomeFirstRunTest\n"

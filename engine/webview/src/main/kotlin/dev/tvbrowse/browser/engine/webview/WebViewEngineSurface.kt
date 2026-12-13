@@ -92,22 +92,22 @@ class WebViewEngineSurface @Inject constructor(private val owner: WebViewProcess
             return
         }
         PageScript(view).focusedElementBounds { result ->
-            val converted = if (result is FocusBoundsResult.Visible) {
-                coordinateConverter()?.screenBounds(result.bounds)
-            } else {
-                null
+            val converter = coordinateConverter()
+            val bounds = (result as? FocusBoundsResult.Visible)?.bounds?.let { converter?.screenBounds(it) }
+            val lines = (result as? FocusBoundsResult.Visible)?.lines.orEmpty().mapNotNull {
+                converter?.screenBounds(it)?.pageRect()
             }
             callback(
                 when {
                     result == FocusBoundsResult.None -> PageFocusResult.None
-                    converted != null -> PageFocusResult.Visible(
-                        PageFocusRect(converted.left, converted.top, converted.right, converted.bottom),
-                    )
+                    bounds != null -> PageFocusResult.Visible(bounds.pageRect(), lines)
                     else -> PageFocusResult.Invalid
                 },
             )
         }
     }
+
+    private fun ScreenFocusRect.pageRect() = PageFocusRect(left, top, right, bottom)
 
     override fun setPageGeometryListener(listener: (() -> Unit)?) {
         geometryListener = listener

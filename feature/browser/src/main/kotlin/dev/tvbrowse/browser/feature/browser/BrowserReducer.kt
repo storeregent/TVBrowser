@@ -186,7 +186,6 @@ object BrowserReducer {
             message = unavailable(event.reason),
             loading = false,
         )
-        EngineEvent.UnhandledUp -> state.copy(hudVisible = true, hudFocused = true)
         is EngineEvent.UnhandledDirection -> onUnhandledDirection(state, event)
         EngineEvent.SignInBlocked -> state.copy(
             signInDialog = true,
@@ -197,7 +196,7 @@ object BrowserReducer {
     }
 
     private fun onUnhandledDirection(state: UiState, event: EngineEvent.UnhandledDirection): UiState {
-        val pageEligible = state.screen == Screen.Page && !state.loading && !state.hasBlockingModal()
+        val pageEligible = state.screen == Screen.Page && !state.hasBlockingModal()
         val hudRequested = event.navigationId == state.navigationId &&
             unhandledDirectionAction(event.direction) == UnhandledDirectionAction.Hud
         return if (pageEligible && hudRequested) state.copy(hudVisible = true, hudFocused = true) else state

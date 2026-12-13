@@ -20,7 +20,6 @@ import dev.tvbrowse.browser.core.engine.EngineEvent
 import dev.tvbrowse.browser.core.engine.PageDirection
 import dev.tvbrowse.browser.core.engine.PageInputMode
 import dev.tvbrowse.browser.core.ui.EngineSurface
-import dev.tvbrowse.browser.core.ui.PageFocusRect
 import dev.tvbrowse.browser.core.ui.PageFocusResult
 import dev.tvbrowse.browser.core.ui.PageScrollUp
 
@@ -75,7 +74,7 @@ class InputController(
     private var cursorSurface: EngineSurface? = null
     private var focusPageId = 0L
     private var lastNativeDirection: Pair<PageDirection, Long>? = null
-    internal var focusRect by mutableStateOf<PageFocusRect?>(null)
+    internal var focusRect by mutableStateOf<PageFocusResult.Visible?>(null)
         private set
     private val focusQuery by lazy {
         FocusQueryCoordinator<PageFocusResult>(
@@ -191,7 +190,7 @@ class InputController(
     private fun onFocusBounds(result: PageFocusResult, fromUnhandled: Boolean) {
         if (!pageModeCallbacks.requestValid(focusPageId)) return
         when (result) {
-            is PageFocusResult.Visible -> focusRect = result.rect
+            is PageFocusResult.Visible -> focusRect = result
             PageFocusResult.None -> {
                 focusRect = null
                 if (shouldFallbackForFocus(fromUnhandled, result)) {

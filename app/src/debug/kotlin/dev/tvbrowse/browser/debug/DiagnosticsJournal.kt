@@ -56,7 +56,6 @@ internal class DiagnosticsJournal(private val directory: File) {
             EngineEvent.NoExternalApp,
             is EngineEvent.LocationUnsupported,
             EngineEvent.MediaPermissionUnsupported,
-            EngineEvent.UnhandledUp,
             EngineEvent.SignInBlocked,
             EngineEvent.BackLandingReturnCancelled,
             EngineEvent.RecoveryLimitReached,

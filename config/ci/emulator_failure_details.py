@@ -23,6 +23,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit
 
+import strictmode_scan
+
 STACK_LINES = 5
 MAX_FATAL_BLOCKS = 6
 MAX_TEXTS = 8
@@ -166,6 +168,11 @@ def tests_line(out: Path) -> str:
 
 def details(out: Path) -> list[str]:
     lines: list[str] = []
+    strict_log = _read(out / "logcat-debug-run.txt")
+    for violation in strictmode_scan.app_violations(strict_log.splitlines()):
+        frames = [line.strip() for line in violation.lines if line.strip().startswith("at dev.tvbrowse.")][:5]
+        lines.append(f"StrictMode pid {violation.pid}: {violation.header} | " +
+                     (" | ".join(frames) if frames else "no app frames reported"))
     instrumentation = _read(out / "instrumentation.txt")
     failed = [r for r in parse_instrumentation(instrumentation) if r.outcome in ("FAIL", "ERROR")]
     lines += [f"{r.outcome} {r.name}: {first_cause(r.stack)}" for r in failed]
@@ -251,9 +258,9 @@ def shell_results(out: Path) -> list[str]:
     for line in _read(out / "instrumentation.txt").splitlines():
         if line.startswith(prefix):
             case, separator, value = line[len(prefix):].partition(": ")
-            if separator and case in ("T-15 DNS", "T-15 refused", "T-17", "T-18"):
+            if separator and case in ("T-15 DNS", "T-15 refused", "T-17", "T-18", "F-2"):
                 found[case] = value
-    cases = ("T-15 DNS", "T-15 refused", "T-17", "T-18")
+    cases = ("T-15 DNS", "T-15 refused", "T-17", "T-18", "F-2")
     return [line for case in cases for line in split_observation(
         case, found.get(case, "NOT TESTED (no result reported)")
     )]

@@ -64,7 +64,6 @@ class BrowserEngineContractTest {
             EngineEvent.LocationUnsupported(null),
             EngineEvent.MediaPermissionUnsupported,
             EngineEvent.BackLandingReturnCancelled,
-            EngineEvent.UnhandledUp,
             EngineEvent.UnhandledDirection(PageDirection.Right, navigationId = 1L, downTime = 123L),
             EngineEvent.SignInBlocked,
         )

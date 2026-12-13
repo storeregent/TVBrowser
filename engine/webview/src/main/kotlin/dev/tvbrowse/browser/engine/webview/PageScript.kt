@@ -101,15 +101,36 @@ try {
     let r=box.getBoundingClientRect();
     let rect=[Math.max(r.left+ox,clip[0]),Math.max(r.top+oy,clip[1]),
               Math.min(r.right+ox,clip[2]),Math.min(r.bottom+oy,clip[3])];
+    for(let p=parent(box),n=0;p && n<64;p=parent(p),n++){
+      let style=p.ownerDocument.defaultView.getComputedStyle(p),pr=p.getBoundingClientRect();
+      if(/^(hidden|clip|auto|scroll|overlay)$/.test(style.overflowX)){
+        rect[0]=Math.max(rect[0],pr.left+ox);rect[2]=Math.min(rect[2],pr.right+ox);
+      }
+      if(/^(hidden|clip|auto|scroll|overlay)$/.test(style.overflowY)){
+        rect[1]=Math.max(rect[1],pr.top+oy);rect[3]=Math.min(rect[3],pr.bottom+oy);
+      }
+    }
     if(rect[2]<=rect[0] || rect[3]<=rect[1])return null;
     if(e.tagName==='IFRAME' && box===e) {
-      let child;try{child=e.contentDocument;}catch(_){return rect;}
-      if(!child || !child.documentElement)return rect;
+      let child;try{child=e.contentDocument;}catch(_){return [rect,[]];}
+      if(!child || !child.documentElement)return [rect,[]];
       clip=rect;ox+=r.left+e.clientLeft;oy+=r.top+e.clientTop;d=child;e=d.activeElement;
-      if(!e || e===d.body || e===d.documentElement)return rect;
+      if(!e || e===d.body || e===d.documentElement)return [rect,[]];
       continue;
     }
-    return rect;
+    // A block element's client rect is its block, not its wrapped text. Range geometry is read-only;
+    // traverse a bounded number of text nodes without reading or returning their contents.
+    let lines=[],walker=box.ownerDocument.createTreeWalker(box,4),node;
+    for(let n=0;n<128 && lines.length<8 && (node=walker.nextNode());n++){
+      let range=box.ownerDocument.createRange();range.selectNodeContents(node);
+      let rects=range.getClientRects();
+      for(let i=0;i<rects.length && lines.length<8;i++){
+        let q=rects[i],line=[Math.max(q.left+ox,rect[0]),Math.max(q.top+oy,rect[1]),
+                            Math.min(q.right+ox,rect[2]),Math.min(q.bottom+oy,rect[3])];
+        if(line[2]>line[0] && line[3]>line[1])lines.push(line);
+      }
+    }
+    return [rect,lines];
   }
   return 'invalid';
 }catch(_){return 'invalid';}

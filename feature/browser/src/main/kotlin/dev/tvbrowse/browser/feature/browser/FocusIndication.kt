@@ -16,7 +16,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.IntOffset
-import dev.tvbrowse.browser.core.ui.PageFocusRect
+import dev.tvbrowse.browser.core.ui.PageFocusResult
 import dev.tvbrowse.browser.core.ui.theme.TvColors
 import dev.tvbrowse.browser.core.ui.theme.TvLayout
 import dev.tvbrowse.browser.core.ui.theme.TvMotion
@@ -24,10 +24,18 @@ import kotlin.math.roundToInt
 
 /** Fill only; Compose honors the system motion-duration scale for the fade. */
 @Composable
-internal fun FocusIndication(rect: PageFocusRect, origin: Offset) {
+internal fun FocusIndication(geometry: PageFocusResult.Visible, origin: Offset) {
     val alpha = remember { Animatable(0f) }
     LaunchedEffect(Unit) { alpha.animateTo(1f, tween(TvMotion.FocusMillis)) }
     val density = LocalDensity.current
+    val rect = with(density) {
+        focusIndicationRect(
+            geometry,
+            TvLayout.PageFocusPadding.toPx(),
+            TvLayout.PageFocusMinimumWidth.toPx(),
+            TvLayout.PageFocusMinimumHeight.toPx(),
+        )
+    }
     val width = with(density) { (rect.right - rect.left).toDp() }
     val height = with(density) { (rect.bottom - rect.top).toDp() }
     Box(

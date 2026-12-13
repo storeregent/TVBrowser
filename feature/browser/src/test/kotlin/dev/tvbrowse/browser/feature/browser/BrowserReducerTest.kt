@@ -28,6 +28,10 @@ class BrowserReducerTest {
         val up = page.after(engine(EngineEvent.UnhandledDirection(PageDirection.Up, 7L, 10L)))
         assertTrue(up.hudVisible)
         assertTrue(up.hudFocused)
+        val loading = page.copy(loading = true)
+        assertTrue(loading.after(engine(EngineEvent.UnhandledDirection(PageDirection.Up, 7L, 10L))).hudFocused)
+        val modal = page.copy(signInDialog = true)
+        assertEquals(modal, modal.after(engine(EngineEvent.UnhandledDirection(PageDirection.Up, 7L, 10L))))
         assertEquals(page, page.after(engine(EngineEvent.UnhandledDirection(PageDirection.Down, 7L, 10L))))
         assertEquals(page, page.after(engine(EngineEvent.UnhandledDirection(PageDirection.Up, 6L, 10L))))
     }
