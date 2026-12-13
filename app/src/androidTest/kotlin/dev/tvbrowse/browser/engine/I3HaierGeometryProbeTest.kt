@@ -115,14 +115,19 @@ class I3HaierGeometryProbeTest {
     private fun tryFullscreenWithCursor(): Boolean {
         val first = cursorOkFullscreenTap()
         reportTapResult("P2 cursor OK 1", first)
-        if (first == true) return true
-        val second = cursorOkFullscreenTap()
-        reportTapResult("P2 cursor OK 2", second)
-        if (second == true) return true
-        installFullscreenFallbackOnUserClick()
-        val fallback = cursorOkFullscreenTap()
-        reportTapResult("P2 probe user-tap fallback", fallback)
-        return fallback == true
+        var entered = first == true
+        if (!entered) {
+            val second = cursorOkFullscreenTap()
+            reportTapResult("P2 cursor OK 2", second)
+            entered = second == true
+        }
+        if (!entered) {
+            installFullscreenFallbackOnUserClick()
+            val fallback = cursorOkFullscreenTap()
+            reportTapResult("P2 probe user-tap fallback", fallback)
+            entered = fallback == true
+        }
+        return entered
     }
 
     private fun reportTapResult(label: String, entered: Boolean?) {
