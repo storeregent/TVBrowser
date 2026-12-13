@@ -90,9 +90,10 @@ internal fun Hud(
         if (state.hudMenuOpen) HudMenu(state, homeFocus, onIntent, onSettings, onToggleInputMode)
     }
     val modalVisible = state.hasBlockingModal()
-    LaunchedEffect(state.hudFocused, state.hudMenuOpen, modalVisible) {
+    LaunchedEffect(state.hudFocused, state.hudMenuOpen, state.hudFocusRequest, modalVisible) {
         if (state.hudFocused && !modalVisible) {
-            trace("hud:request=${if (state.hudMenuOpen) "home" else "back"}")
+            val request = state.hudFocusRequest
+            trace("hud:request=${if (state.hudMenuOpen) "home" else "back"} token=$request")
             if (state.hudMenuOpen) homeFocus.requestFocus() else backFocus.requestFocus()
             // Do not interpret the previous HUD's focus loss as a loss of this new request.
             withFrameNanos { _ -> Unit }
@@ -101,7 +102,7 @@ internal fun Hud(
             withFrameNanos { _ -> Unit }
             if (!hadFocus) {
                 trace("hud:loss-dispatch")
-                onIntent(BrowserIntent.HudFocusLost)
+                onIntent(BrowserIntent.HudFocusLost(request))
             }
         }
     }
@@ -112,7 +113,7 @@ private fun Modifier.hudFocusExit(state: UiState, onIntent: (BrowserIntent) -> U
         val native = event.nativeKeyEvent
         if (native.keyCode == KeyEvent.KEYCODE_DPAD_DOWN && !state.hudMenuOpen && state.hudFocused) {
             if (native.action == KeyEvent.ACTION_DOWN && native.repeatCount == 0) {
-                onIntent(BrowserIntent.HudFocusLost)
+                onIntent(BrowserIntent.CloseHud)
             }
             true
         } else {

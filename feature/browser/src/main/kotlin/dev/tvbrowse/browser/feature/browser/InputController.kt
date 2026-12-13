@@ -237,17 +237,17 @@ class InputController(
             if (!freshTopPending && queryDue) queryTop(x, y, fresh = false)
         }
         val direction = horizontalCanScrollDirection(edge.horizontal, wheelSign)
-        // WebView's View scroll range can disagree with the DOM root or a nested scroller. Do not
-        // suppress a wheel event merely because that root-only query reports false.
-        val horizontal = edge.horizontal
+        // Root canScroll cannot report nested carousels; an unconsumed wheel at a wall is a no-op.
+        val rootCanScroll = if (onEdgeTrace != null && edge.horizontal != 0) page.canScroll(true, direction) else null
+        val horizontal = horizontalWheelDispatch(edge, rootCanScroll)
         if (onEdgeTrace != null) {
-            val canScroll = if (horizontal != 0) page.canScroll(true, direction).toString() else "not-queried"
             onEdgeTrace.invoke(
-                "edge=$edge wheel=($horizontal,$verticalWheel) canScrollDir=$direction canScroll=$canScroll",
+                "edge=$edge wheel=(${horizontal.wheel},$verticalWheel) " +
+                    "canScrollDir=$direction canScroll=${horizontal.rootCanScroll ?: "not-queried"}",
             )
         }
-        if (horizontal != 0 || edge.vertical < 0) {
-            page.cursorScroll(x, y, horizontal.toFloat(), minOf(edge.vertical, 0).toFloat())
+        if (horizontal.wheel != 0 || edge.vertical < 0) {
+            page.cursorScroll(x, y, horizontal.wheel.toFloat(), minOf(edge.vertical, 0).toFloat())
         }
     }
 

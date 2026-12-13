@@ -27,6 +27,7 @@ import dev.tvbrowse.browser.engine.webview.debug.NavigationTraceEvent
 import dev.tvbrowse.browser.engine.webview.debug.TestHistorySnapshot
 import dev.tvbrowse.browser.feature.browser.BrowserTestTags
 import org.json.JSONObject
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import java.lang.ref.WeakReference
 import java.util.concurrent.CountDownLatch
@@ -37,6 +38,7 @@ import kotlin.math.abs
 /** Page loads on the emulator can be slow (W0 L8); every wait is for a condition, never a fixed time (M-6). */
 internal const val PAGE_TIMEOUT_MS = 30_000L
 private const val SCRIPT_TIMEOUT_S = 10L
+private const val REQUIRED_HORIZONTAL_OVERFLOW_PX = 100
 private const val MAX_CURSOR_STEPS = 200
 private const val CURSOR_STEP_TOLERANCE_PX = 6.5f
 
@@ -197,12 +199,23 @@ internal class BrowserRobot(private val compose: ComposeTestRule) {
     fun waitForPageText(text: String) {
         try {
             await("page text '$text'") { evaluate(BODY_TEXT)?.contains(text) == true }
+            if (text == "Cursor horizontal scroll test") assertHorizontalFixtureOverflows()
         } catch (error: AssertionError) {
             val input = runCatching { cursorDiagnostics().toString() }.getOrElse { "unavailable: $it" }
             val history = runCatching { historySnapshot().toString() }.getOrElse { "unavailable: $it" }
             val trace = runCatching { describeNavigationTrace() }.getOrElse { "unavailable: $it" }
             throw AssertionError("${error.message}; input=$input; history=$history; navigation=$trace", error)
         }
+    }
+
+    private fun assertHorizontalFixtureOverflows() {
+        await("horizontal fixture to finish loading") { evaluate("document.readyState === 'complete'") == "true" }
+        val width = checkNotNull(evaluate("document.scrollingElement.scrollWidth")).toDouble()
+        val viewport = checkNotNull(evaluate("window.innerWidth")).toDouble()
+        assertTrue(
+            "fixture does not overflow horizontally: scrollWidth=$width innerWidth=$viewport",
+            width > viewport + REQUIRED_HORIZONTAL_OVERFLOW_PX,
+        )
     }
 
     /** Move the cursor using remote short presses, then leave OK to the test; never script-click the page. */

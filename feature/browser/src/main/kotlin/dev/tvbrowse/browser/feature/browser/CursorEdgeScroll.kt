@@ -28,3 +28,12 @@ internal fun edgeScroll(
 
 /** Convert the injected wheel axis back to Android View.canScrollHorizontally direction. */
 internal fun horizontalCanScrollDirection(wheel: Int, horizontalSign: Int): Int = wheel * horizontalSign
+
+/**
+ * Root scrollability cannot see a horizontal carousel under the cursor; a wheel at a wall is a no-op if
+ * unconsumed. Keep the root result for diagnostics, never as a condition for sending the wheel.
+ */
+internal data class HorizontalWheelDispatch(val wheel: Int, val rootCanScroll: Boolean?)
+
+internal fun horizontalWheelDispatch(edge: CursorEdgeScroll, rootCanScroll: Boolean?): HorizontalWheelDispatch =
+    HorizontalWheelDispatch(edge.horizontal, rootCanScroll)

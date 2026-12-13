@@ -84,7 +84,10 @@ internal class CursorEdgeProbe(
             "${phase.name} cursor=${phase.beforeCursor}->${phase.afterCursor} ${phase.edge} " +
                 "page=${phase.beforePage}->${phase.afterPage}"
         }
-        instrumentation.sendStatus(0, Bundle().apply { putString("cursor_result", "F-10 phases: $rows") })
+        val status = Bundle().apply { putString("cursor_result", "F-10 phases: $rows") }
+        val report = Thread({ instrumentation.sendStatus(0, status) }, "cursor-edge-report")
+        synchronized(reports) { reports.add(report) }
+        report.start()
     }
 
     private class Phase(val name: String) {
@@ -95,8 +98,16 @@ internal class CursorEdgeProbe(
         var edge = "edge=none wheel=none canScroll=not-queried"
     }
 
-    private companion object {
-        const val PAGE_STATE = "JSON.stringify({scrollX:scrollX,scrollY:scrollY," +
+    companion object {
+        private val reports = mutableListOf<Thread>()
+
+        /** Called on the test thread after the scenario closes, before instrumentation finishes the test. */
+        fun awaitReports() {
+            val pendingReports = synchronized(reports) { reports.toList().also { reports.clear() } }
+            pendingReports.forEach { it.join() }
+        }
+
+        private const val PAGE_STATE = "JSON.stringify({scrollX:scrollX,scrollY:scrollY," +
             "scrollWidth:document.scrollingElement.scrollWidth,innerWidth:innerWidth})"
     }
 }

@@ -30,7 +30,11 @@ internal fun engineComposeRule(): ComposeTestRule {
                         val context = InstrumentationRegistry.getInstrumentation().targetContext
                         runBlocking { DebugHooks.from(context).preferences().completeFirstRun(null, true) }
                     }
-                    base.evaluate()
+                    try {
+                        base.evaluate()
+                    } finally {
+                        CursorEdgeProbe.awaitReports()
+                    }
                 }
             }
             return compose.apply(seeded, description)

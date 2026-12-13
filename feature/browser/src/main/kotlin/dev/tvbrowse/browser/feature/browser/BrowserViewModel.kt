@@ -88,7 +88,7 @@ class BrowserViewModel @Inject constructor(
         temporaryMode = mode == PageInputMode.Scroll
         mutableState.value = mutableState.value.copy(pageInputMode = mode)
         if (!temporaryMode) rememberMode(mode)
-        onIntent(BrowserIntent.HudFocusLost)
+        onIntent(BrowserIntent.CloseHud)
     }
 
     private fun rememberMode(mode: PageInputMode) {

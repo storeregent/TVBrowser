@@ -74,6 +74,18 @@ class BrowserViewModelTest {
     }
 
     @Test
+    fun togglingModeClosesTheOpenHud() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        viewModel.onAddressSubmitted("example.com")
+        viewModel.onIntent(BrowserIntent.OpenHudMenu)
+        assertTrue(viewModel.state.value.hudMenuOpen)
+        viewModel.togglePageInputMode()
+        assertEquals(PageInputMode.Focus, viewModel.state.value.pageInputMode)
+        assertEquals(false, viewModel.state.value.hudMenuOpen)
+        assertEquals(false, viewModel.state.value.hudFocused)
+    }
+
+    @Test
     fun anAddressIsNormalizedAndLoaded() = runTest(dispatcher) {
         val viewModel = viewModel()
 

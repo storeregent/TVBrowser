@@ -17,7 +17,7 @@ class HudReducerTest {
     @Test
     fun lostHudFocusHidesChromeAndClosesTheMenu() {
         val state = home.copy(screen = Screen.Page, hudVisible = true, hudFocused = true, hudMenuOpen = true)
-        val result = BrowserReducer.reduce(state, BrowserIntent.HudFocusLost)
+        val result = BrowserReducer.reduce(state, BrowserIntent.HudFocusLost(state.hudFocusRequest))
         assertFalse(result.state.hudVisible)
         assertFalse(result.state.hudFocused)
         assertFalse(result.state.hudMenuOpen)
@@ -118,5 +118,39 @@ class HudReducerTest {
         assertFalse(stillAllowed())
         state = state.copy(signInDialog = false, screen = Screen.Home)
         assertFalse(stillAllowed())
+    }
+
+    @Test
+    fun reopeningMenuInvalidatesOldFocusLoss() {
+        val page = home.copy(screen = Screen.Page)
+        val first = BrowserReducer.reduce(page, BrowserIntent.OpenHudMenu).state
+        val closed = BrowserReducer.reduce(first, BrowserIntent.HudFocusLost(first.hudFocusRequest)).state
+        val reopened = BrowserReducer.reduce(closed, BrowserIntent.OpenHudMenu).state
+        assertTrue(reopened.hudMenuOpen)
+        assertTrue(reopened.hudFocusRequest > first.hudFocusRequest)
+        val stale = BrowserReducer.reduce(reopened, BrowserIntent.HudFocusLost(first.hudFocusRequest)).state
+        assertEquals(reopened, stale)
+        assertTrue(stale.hudMenuOpen)
+        val current = BrowserReducer.reduce(stale, BrowserIntent.HudFocusLost(stale.hudFocusRequest)).state
+        assertFalse(current.hudMenuOpen)
+    }
+
+    @Test
+    fun explicitModeToggleCloseDoesNotDependOnFocusCallback() {
+        val page = home.copy(screen = Screen.Page)
+        val opened = BrowserReducer.reduce(page, BrowserIntent.OpenHudMenu).state
+        val closed = BrowserReducer.reduce(opened, BrowserIntent.CloseHud).state
+        assertFalse(closed.hudMenuOpen)
+        assertFalse(closed.hudFocused)
+        assertFalse(closed.hudVisible)
+    }
+
+    @Test
+    fun focusHudRequestsAnewGenerationEvenWhenAlreadyFocused() {
+        val page = home.copy(screen = Screen.Page)
+        val first = BrowserReducer.reduce(page, BrowserIntent.FocusHud).state
+        val second = BrowserReducer.reduce(first, BrowserIntent.FocusHud).state
+        assertTrue(second.hudFocusRequest > first.hudFocusRequest)
+        assertEquals(second, BrowserReducer.reduce(second, BrowserIntent.HudFocusLost(first.hudFocusRequest)).state)
     }
 }
