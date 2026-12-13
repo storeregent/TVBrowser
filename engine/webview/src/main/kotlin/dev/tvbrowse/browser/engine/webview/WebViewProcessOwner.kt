@@ -118,13 +118,15 @@ class WebViewProcessOwner @Inject constructor(
     /** Return input focus to the live page when focused browser chrome closes. */
     fun focusPage(stillAllowed: () -> Boolean = { true }) {
         if (pageFocusable && stillAllowed() && !host.focusFullscreen()) {
-            host.webView?.let { view ->
-                if (view.isAttachedToWindow && view.isFocusable) {
-                    if (stillAllowed()) view.requestFocus()
-                } else {
-                    host.focus(view) { pageFocusable && stillAllowed() }
-                }
-            }
+            host.webView?.let { view -> focusPageView(view, stillAllowed) }
+        }
+    }
+
+    private fun focusPageView(view: WebView, stillAllowed: () -> Boolean) {
+        if (view.isAttachedToWindow && view.isFocusable) {
+            if (stillAllowed()) view.requestFocus()
+        } else {
+            host.focus(view) { pageFocusable && stillAllowed() }
         }
     }
 

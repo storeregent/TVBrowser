@@ -58,10 +58,14 @@ internal class CursorEdgeProbe(
     }
 
     private fun cursorSummary(): String {
-        val cursor = snapshot()?.cursor ?: return "unavailable"
-        val walls = cursor.walls ?: return "xy=(${cursor.x.toInt()},${cursor.y.toInt()}) wall=unavailable"
-        return "xy=(${cursor.x.toInt()},${cursor.y.toInt()}) " +
-            "wall=(${walls.left.toInt()},${walls.top.toInt()},${walls.right.toInt()},${walls.bottom.toInt()})"
+        val cursor = snapshot()?.cursor
+        val walls = cursor?.walls
+        return when {
+            cursor == null -> "unavailable"
+            walls == null -> "xy=(${cursor.x.toInt()},${cursor.y.toInt()}) wall=unavailable"
+            else -> "xy=(${cursor.x.toInt()},${cursor.y.toInt()}) " +
+                "wall=(${walls.left.toInt()},${walls.top.toInt()},${walls.right.toInt()},${walls.bottom.toInt()})"
+        }
     }
 
     private fun readPage(receive: (String) -> Unit) {
