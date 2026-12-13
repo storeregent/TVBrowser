@@ -22,6 +22,7 @@ class PageKeyRoutingTest {
             assertEquals(PageKeyOwner.Back, pageKeyOwner(mode, PageKey.Back))
         }
     }
+
     @Test
     fun menuWithNoFocusOwnerIsStillRoutedToHudOnUnblockedPage() {
         // Focus ownership is deliberately not an input to the gate.

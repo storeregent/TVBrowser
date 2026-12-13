@@ -7,7 +7,11 @@ import dev.tvbrowse.browser.core.engine.CursorDirection
 internal data class CursorEdgeScroll(val horizontal: Int, val vertical: Int)
 
 internal fun edgeScroll(
-    x: Double, y: Double, bounds: CursorBounds, held: CursorDirection, horizontalSign: Int,
+    x: Double,
+    y: Double,
+    bounds: CursorBounds,
+    held: CursorDirection,
+    horizontalSign: Int,
 ): CursorEdgeScroll {
     val horizontal = when {
         x <= bounds.left && held.x < 0 -> -1
