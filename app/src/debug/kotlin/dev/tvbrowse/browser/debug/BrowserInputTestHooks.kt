@@ -9,6 +9,7 @@ import dev.tvbrowse.browser.feature.browser.debug.CursorDiagnostics
 class BrowserInputTestHooks(
     activity: MainActivity,
     private val readSnapshot: (String, Boolean) -> BrowserInputDiagnostics,
+    private val onKey: (KeyEvent) -> Unit = {},
 ) {
     private var lastKey = "none"
     private var consumed = false
@@ -18,10 +19,13 @@ class BrowserInputTestHooks(
         activity.window.callback = object : Window.Callback by original {
             override fun dispatchKeyEvent(event: KeyEvent): Boolean {
                 val handled = original.dispatchKeyEvent(event)
-                if (event.keyCode in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_CENTER) {
+                if (event.keyCode in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_CENTER ||
+                    event.keyCode == KeyEvent.KEYCODE_MENU
+                ) {
                     lastKey = "${KeyEvent.keyCodeToString(event.keyCode)}:${event.action}"
                     consumed = handled
                 }
+                onKey(event)
                 return handled
             }
         }

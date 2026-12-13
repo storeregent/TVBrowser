@@ -14,6 +14,7 @@ class SecurityDefaultsTest {
     private fun assertTable(defaults: SecurityDefaults, safeBrowsing: Boolean, debug: Boolean) {
         val rows = mapOf(
             "javaScriptEnabled" to (defaults.javaScriptEnabled to true),
+            "domStorageEnabled" to (defaults.domStorageEnabled to true),
             "allowFileAccess" to (defaults.allowFileAccess to false),
             "allowContentAccess" to (defaults.allowContentAccess to false),
             "allowFileAccessFromFileURLs" to (defaults.allowFileAccessFromFileUrls to false),

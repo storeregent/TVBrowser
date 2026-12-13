@@ -100,7 +100,7 @@ class WebViewHost @Inject constructor() {
         fullscreenCallback = null
         (view.parent as? ViewGroup)?.removeView(view)
         callback?.onCustomViewHidden()
-        if (restoreFocus) webView?.let(::focus)
+        if (restoreFocus) webView?.let { focus(it) }
         onTargetChanged?.invoke()
     }
 
@@ -111,9 +111,9 @@ class WebViewHost @Inject constructor() {
     }
 
     /** D-pad focus goes to the page once the container is laid out (posted, never a sleep). */
-    fun focus(view: WebView) {
+    fun focus(view: WebView, stillAllowed: () -> Boolean = { true }) {
         view.post {
-            if (view === webView && view.isFocusable) view.requestFocus()
+            if (view === webView && view.isFocusable && stillAllowed()) view.requestFocus()
         }
     }
 }

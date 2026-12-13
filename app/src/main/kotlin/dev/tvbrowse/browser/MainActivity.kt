@@ -26,7 +26,12 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
+import dev.tvbrowse.browser.core.engine.LogLevel
+import dev.tvbrowse.browser.core.engine.Logger
+import dev.tvbrowse.browser.core.engine.PageInputMode
 import dev.tvbrowse.browser.core.engine.WebViewStatus
+import dev.tvbrowse.browser.core.engine.horizontalWheelSign
+import dev.tvbrowse.browser.core.engine.webViewMajor
 import dev.tvbrowse.browser.core.ui.EngineSurface
 import dev.tvbrowse.browser.core.ui.theme.TvBrowseTheme
 import dev.tvbrowse.browser.core.ui.theme.TvColors
@@ -37,11 +42,14 @@ import dev.tvbrowse.browser.feature.browser.BrowserIntent
 import dev.tvbrowse.browser.feature.browser.BrowserScreen
 import dev.tvbrowse.browser.feature.browser.BrowserViewModel
 import dev.tvbrowse.browser.feature.browser.InputController
+import dev.tvbrowse.browser.feature.browser.PageModeCallbacks
 import dev.tvbrowse.browser.feature.browser.Screen
 import dev.tvbrowse.browser.feature.browser.StartupMessage
 import dev.tvbrowse.browser.feature.browser.StartupRoute
 import dev.tvbrowse.browser.feature.browser.StartupViewModel
 import dev.tvbrowse.browser.feature.browser.WelcomeScreen
+import dev.tvbrowse.browser.feature.browser.pageHudKeysAllowed
+import dev.tvbrowse.browser.feature.browser.pageKeysAllowed
 import dev.tvbrowse.browser.feature.settings.SettingsScreen
 import dev.tvbrowse.browser.feature.settings.SettingsViewModel
 import java.util.Optional
@@ -75,12 +83,29 @@ class MainActivity : ComponentActivity() {
             onInput = viewModel::onUserInput,
             onMenu = { viewModel.onIntent(BrowserIntent.OpenHudMenu) },
             onFocusHud = { viewModel.onIntent(BrowserIntent.FocusHud) },
-            onExitScroll = viewModel::exitScrollMode,
+            horizontalWheelSign = { horizontalWheelSign(webViewMajor(processOwner.currentWebViewVersion())) },
+            onTrace = diagnostics.orElse(null)?.let { overlay -> { event -> overlay.onInputTrace(event) } },
+            onEdgeTrace = diagnostics.orElse(null)?.let { overlay -> { event -> overlay.onEdgeTrace(event) } },
+            pageModeCallbacks = PageModeCallbacks(
+                exitScroll = viewModel::exitScrollMode,
+                fallback = viewModel::fallbackFromFocus,
+                onInvalidBounds = {
+                    logger.log(LogLevel.Debug, "PageFocus", "Focus bounds unavailable")
+                },
+                requestValid = { pageId ->
+                    val state = viewModel.state.value
+                    cursorInputAllowed() && !state.loading && state.navigationId == pageId &&
+                        state.pageInputMode == PageInputMode.Focus
+                },
+            ),
             onIdleTrace = { event, deadline, posted ->
                 diagnostics.orElse(null)?.onCursorIdleTrace(event, deadline, posted)
             },
         )
     }
+
+    @Inject
+    lateinit var logger: Logger
 
     @Inject
     lateinit var processOwner: WebViewProcessOwner
@@ -97,10 +122,12 @@ class MainActivity : ComponentActivity() {
         // The WebView is created later, on the first navigation, with this Activity as its context.
         processOwner.attachHost(this, lifecycle)
         val overlay = diagnostics.orElse(null)
+        viewModel.traceIntent = overlay?.let { debug -> { event -> debug.onInputTrace(event) } }
         window.callback = ObservingWindowCallback(
             window.callback,
             inputController,
             ::cursorInputAllowed,
+            { engineSurface.isFullscreen() },
         ) {
             val state = viewModel.state.value
             val dialogVisible = state.signInDialog || state.externalTarget != null ||
@@ -108,7 +135,10 @@ class MainActivity : ComponentActivity() {
             val modalVisible = dialogVisible || state.pageError != null
             val keyboardVisible = ViewCompat.getRootWindowInsets(window.decorView)
                 ?.isVisible(WindowInsetsCompat.Type.ime()) == true
-            !settingsOpen && state.screen == Screen.Page && !modalVisible && !keyboardVisible
+            pageKeysAllowed(
+                onPage = !settingsOpen && state.screen == Screen.Page,
+                blocked = modalVisible || keyboardVisible,
+            )
         }
         ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { _, insets ->
             val imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime())
@@ -227,6 +257,7 @@ private class ObservingWindowCallback(
     private val original: Window.Callback,
     private val input: InputController,
     private val cursorFocused: () -> Boolean,
+    private val inputFullscreen: () -> Boolean,
     private val pageFocused: () -> Boolean,
 ) : Window.Callback by original {
     @Suppress("ReturnCount") // Each input owner consumes independently before the original dispatcher.
@@ -236,9 +267,14 @@ private class ObservingWindowCallback(
         if (input.handleScrollKey(event, page)) return true
         if (input.handleCursorWake(event, page)) return true
         if (input.handleCursorKey(event, page)) return true
-        return if (input.handlePageKey(event, pageFocused, cursorFocused) { original.dispatchKeyEvent(it) }) {
+        val hudAllowed = { pageHudKeysAllowed(pageFocused(), blocked = false, fullscreen = inputFullscreen()) }
+        val handled = input.handlePageKey(event, pageFocused, hudAllowed, cursorFocused) {
+            original.dispatchKeyEvent(it)
+        }
+        return if (handled) {
             true
         } else {
+            input.onNativePageKey(event, page)
             original.dispatchKeyEvent(event)
         }
     }

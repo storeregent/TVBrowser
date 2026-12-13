@@ -1,0 +1,37 @@
+const fs = require('fs'), vm = require('vm'), assert = require('assert');
+const source=fs.readFileSync('engine/webview/src/main/kotlin/dev/tvbrowse/browser/engine/webview/PageScript.kt','utf8');
+const script=source.match(/private const val FOCUSED_ELEMENT_BOUNDS = """([\s\S]*?)"""/)[1];
+const window={innerWidth:100,innerHeight:100,getComputedStyle:e=>e.style};
+const rect=(l,t,r,b)=>({left:l,top:t,right:r,bottom:b,width:r-l,height:b-t});
+const document={defaultView:window,createTreeWalker:()=>({nextNode:()=>null})};
+const node=(tag,r,style={},parent=null)=>({tagName:tag,ownerDocument:document,parentElement:parent,style:{display:'block',visibility:'visible',opacity:'1',...style},getBoundingClientRect:()=>r,getClientRects:()=>r.width&&r.height?[r]:[],getRootNode:()=>document});
+document.documentElement=node('HTML',rect(0,0,100,100)); document.body=node('BODY',rect(0,0,100,100),{},document.documentElement);
+const run=()=>JSON.stringify(vm.runInNewContext(`(${script})()`,{document,window,Math,Number}));
+const equal=(expected)=>assert.strictEqual(run(),JSON.stringify(expected));
+let label=node('LABEL',rect(10,10,80,30),{},document.body);let input=node('INPUT',rect(10,10,20,20),{opacity:'0'},label);input.labels=[label];input.checkVisibility=()=>true;document.activeElement=input;equal([[10,10,80,30],[]]);
+let hidden=node('DIV',rect(5,5,40,40),{visibility:'hidden'},document.body);let button=node('BUTTON',rect(10,10,20,20),{visibility:'hidden'},hidden);button.checkVisibility=()=>true;document.activeElement=button;equal(null);
+let override=node('BUTTON',rect(10,10,20,20),{visibility:'visible'},hidden);document.activeElement=override;equal([[10,10,20,20],[]]);
+let huge=node('DIV',rect(0,0,90,90),{},document.body);let invisible=node('INPUT',rect(5,5,10,10),{opacity:'0'},huge);document.activeElement=invisible;equal(null);
+let wrapper=node('DIV',rect(0,0,0,0),{display:'contents'},document.body);document.activeElement=wrapper;equal(null);
+let shadow=node('DIV',rect(0,0,50,50),{},document.body);shadow.shadowRoot={activeElement:node('BUTTON',rect(5,6,20,21),{},shadow)};document.activeElement=shadow;equal([[5,6,20,21],[]]);
+let frame=node('IFRAME',rect(20,20,90,80),{},document.body);Object.defineProperty(frame,'contentDocument',{get(){throw Error('cross origin')}});document.activeElement=frame;equal([[20,20,90,80],[]]);
+console.log('JS visibility mock PASS: label, hidden ancestor, display contents, shadow, cross-origin frame');
+// Block anchors need text range rectangles, not the one full-width element box.
+document.createTreeWalker=(e,type)=>{let pending=type===4?(e.textRects?[{rects:e.textRects}]:[]):(e.children||[]);return {nextNode:()=>pending.shift()||null}};
+document.createRange=()=>({selectNodeContents(n){this.node=n},getClientRects(){return this.node.rects}});
+let container=node('DIV',rect(0,0,70,80),{overflowX:'hidden',overflowY:'hidden'},document.body);
+let title=node('A',rect(10,10,95,70),{},container);
+title.textRects=[rect(12,12,60,28),rect(12,30,66,46),rect(12,82,80,98)];
+document.activeElement=title;equal([[10,10,70,70],[[12,12,60,28],[12,30,66,46]]]);
+title.textRects=Array.from({length:12},()=>rect(12,12,60,28));
+equal([[10,10,70,70],Array.from({length:8},()=>[12,12,60,28])]);
+console.log('JS geometry mock PASS: bounded text fragments and overflow clipping');
+
+let thumbnail=node('A',rect(10,10,95,80),{},document.body);
+thumbnail.textRects=[rect(65,60,90,75)];
+thumbnail.children=[node('IMG',rect(10,10,95,80),{},thumbnail)];
+document.activeElement=thumbnail;equal([[10,10,95,80],[]]);
+thumbnail.children=[node('IMG',rect(10,10,15,15),{},thumbnail)];
+equal([[10,10,95,80],[[65,60,90,75]]]);
+thumbnail.children=[];thumbnail.style.backgroundImage='url(image)';equal([[10,10,95,80],[]]);
+console.log('JS media mock PASS: large image/background fallback and small media keeps text');

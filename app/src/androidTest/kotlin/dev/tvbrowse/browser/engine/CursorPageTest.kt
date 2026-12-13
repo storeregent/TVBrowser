@@ -19,10 +19,12 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.tvbrowse.browser.MainActivity
+import dev.tvbrowse.browser.core.engine.PageInputMode
 import dev.tvbrowse.browser.debug.DebugHooks
 import dev.tvbrowse.browser.engine.BrowserRobot.Companion.PAGE_A_TEXT
 import dev.tvbrowse.browser.engine.webview.debug.UserAgentMetadataReadback
 import dev.tvbrowse.browser.feature.browser.BrowserTestTags
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -89,6 +91,33 @@ class CursorPageTest {
                 "hot spot remains inside vertical cursor wall",
                 moved.y >= bounds.top + inset && moved.y <= bounds.bottom - inset,
             )
+        }
+    }
+
+    @Test
+    fun heldEdgeScrollMovesHorizontallyBothWaysAndVerticallyStillWorks() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            robot.typeAddress(robot.pageUrl("cursor-horizontal.html"))
+            robot.waitForPageText("Cursor horizontal scroll test")
+            compose.waitUntil(PAGE_TIMEOUT_MS) { robot.exists(BrowserTestTags.CURSOR) }
+            withHeldKey(KeyEvent.KEYCODE_DPAD_RIGHT) {
+                compose.waitUntil(SCROLL_TIMEOUT_MS) { robot.evaluate("window.scrollX > 0") == "true" }
+            }
+            val right = checkNotNull(robot.evaluate("window.scrollX")).toDouble()
+            withHeldKey(KeyEvent.KEYCODE_DPAD_LEFT) {
+                compose.waitUntil(SCROLL_TIMEOUT_MS) {
+                    checkNotNull(robot.evaluate("window.scrollX")).toDouble() < right
+                }
+            }
+            withHeldKey(KeyEvent.KEYCODE_DPAD_DOWN) {
+                compose.waitUntil(SCROLL_TIMEOUT_MS) { robot.evaluate("window.scrollY > 0") == "true" }
+            }
+            val down = checkNotNull(robot.evaluate("window.scrollY")).toDouble()
+            withHeldKey(KeyEvent.KEYCODE_DPAD_UP) {
+                compose.waitUntil(SCROLL_TIMEOUT_MS) {
+                    checkNotNull(robot.evaluate("window.scrollY")).toDouble() < down
+                }
+            }
         }
     }
 
@@ -460,28 +489,39 @@ class CursorPageTest {
 
     @Test
     fun scrollModeShowsLabelAndOkRestoresCursorAtLastPosition() {
-        ActivityScenario.launch(MainActivity::class.java).use {
-            robot.typeAddress(robot.pageUrl("cursor-controls.html"))
-            robot.waitForPageText("Cursor controls test")
-            compose.waitUntil(PAGE_TIMEOUT_MS) { robot.exists(BrowserTestTags.CURSOR) }
-            val before = compose.onNodeWithTag(BrowserTestTags.CURSOR).fetchSemanticsNode().boundsInRoot
-            robot.pressKey("MENU")
-            robot.waitUntilFocused(BrowserTestTags.HUD_HOME)
-            compose.onNodeWithTag("hud_input_mode").performSemanticsAction(SemanticsActions.RequestFocus)
-            robot.pressKey("DPAD_CENTER")
-            waitForCursorCondition("Scroll mode label", PAGE_TIMEOUT_MS) {
-                robot.exists(BrowserTestTags.SCROLL_MODE_LABEL)
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use {
+                robot.typeAddress(robot.pageUrl("cursor-controls.html"))
+                robot.waitForPageText("Cursor controls test")
+                compose.waitUntil(PAGE_TIMEOUT_MS) { robot.exists(BrowserTestTags.CURSOR) }
+                val before = compose.onNodeWithTag(BrowserTestTags.CURSOR).fetchSemanticsNode().boundsInRoot
+                openInputModeMenu()
+                robot.pressKey("DPAD_CENTER") // Cursor -> Focus
+                openInputModeMenu()
+                robot.pressKey("DPAD_CENTER") // Focus -> Scroll
+                waitForCursorCondition("Scroll mode label", PAGE_TIMEOUT_MS) {
+                    robot.exists(BrowserTestTags.SCROLL_MODE_LABEL)
+                }
+                assertTrue("Scroll mode hides cursor", !robot.exists(BrowserTestTags.CURSOR))
+                robot.pressKey("DPAD_CENTER")
+                waitForCursorCondition("cursor after leaving Scroll mode", PAGE_TIMEOUT_MS) {
+                    robot.exists(BrowserTestTags.CURSOR)
+                }
+                val after = compose.onNodeWithTag(BrowserTestTags.CURSOR).fetchSemanticsNode().boundsInRoot
+                assertEquals(before.center.x, after.center.x, 0.5f)
+                assertEquals(before.center.y, after.center.y, 0.5f)
+                assertEquals("0", robot.evaluate("window.cursorEvents.filter(e => e.type === 'click').length"))
             }
-            assertTrue("Scroll mode hides cursor", !robot.exists(BrowserTestTags.CURSOR))
-            robot.pressKey("DPAD_CENTER")
-            waitForCursorCondition("cursor after leaving Scroll mode", PAGE_TIMEOUT_MS) {
-                robot.exists(BrowserTestTags.CURSOR)
-            }
-            val after = compose.onNodeWithTag(BrowserTestTags.CURSOR).fetchSemanticsNode().boundsInRoot
-            assertEquals(before.center.x, after.center.x, 0.5f)
-            assertEquals(before.center.y, after.center.y, 0.5f)
-            assertEquals("0", robot.evaluate("window.cursorEvents.filter(e => e.type === 'click').length"))
+        } finally {
+            runBlocking { robot.hooks.preferences().setPageInputMode(PageInputMode.Cursor) }
         }
+    }
+
+    private fun openInputModeMenu() {
+        robot.pressKey("MENU")
+        robot.waitUntilFocused(BrowserTestTags.HUD_HOME)
+        compose.onNodeWithTag("hud_input_mode").performSemanticsAction(SemanticsActions.RequestFocus)
+        robot.waitUntilFocused("hud_input_mode")
     }
 
     @Test

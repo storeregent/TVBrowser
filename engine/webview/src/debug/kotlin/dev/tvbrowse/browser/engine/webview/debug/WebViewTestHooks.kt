@@ -31,6 +31,7 @@ import javax.inject.Inject
 /** What T-6 reads back from a WebView that [WebViewFactory] created (brief §4.4). */
 data class SecurityReadback(
     val javaScriptEnabled: Boolean,
+    val domStorageEnabled: Boolean,
     val allowFileAccess: Boolean,
     val allowContentAccess: Boolean,
     val allowFileAccessFromFileUrls: Boolean,
@@ -154,10 +155,10 @@ class WebViewTestHooks @Inject constructor(
         root.addView(other, ViewGroup.LayoutParams(1, 1))
         var updates = 0
         var observedTarget = false
-        val observer = SurfaceObserver(target) {
+        val observer = SurfaceObserver(target, update = {
             updates += 1
             observedTarget = target.hasFocus()
-        }
+        })
         observer.start()
         return try {
             other.requestFocus()
@@ -280,6 +281,7 @@ class WebViewTestHooks @Inject constructor(
         val settings = view.settings
         val readback = SecurityReadback(
             javaScriptEnabled = settings.javaScriptEnabled,
+            domStorageEnabled = settings.domStorageEnabled,
             allowFileAccess = settings.allowFileAccess,
             allowContentAccess = settings.allowContentAccess,
             allowFileAccessFromFileUrls = settings.allowFileAccessFromFileURLs,

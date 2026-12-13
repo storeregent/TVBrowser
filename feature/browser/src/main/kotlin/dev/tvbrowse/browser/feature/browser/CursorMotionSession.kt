@@ -14,6 +14,7 @@ internal class CursorMotionSession(
     scheduler: CursorFrameScheduler,
     private val onMove: (Float, Float) -> Unit = { _, _ -> },
     private val onEdge: (Float, Float, CursorEdgeScroll) -> Unit = { _, _, _ -> },
+    private val horizontalSign: () -> Int = { -1 },
     private val onFreshTop: (Float, Float) -> Unit = { _, _ -> },
     private val nowNanos: () -> Long = System::nanoTime,
 ) {
@@ -69,6 +70,16 @@ internal class CursorMotionSession(
             if (visible) notifyPosition()
         } else {
             hide()
+        }
+    }
+
+    fun recenter() {
+        val current = geometry ?: return
+        userHidden = false
+        position = current.center()
+        if (active) {
+            visible = true
+            notifyPosition()
         }
     }
 
@@ -149,7 +160,7 @@ internal class CursorMotionSession(
 
     private fun scrollAtEdge(nanos: Long) {
         val current = geometry ?: return
-        val edge = edgeScroll(position.x, position.y, current.safeBounds(), keys.direction)
+        val edge = edgeScroll(position.x, position.y, current.safeBounds(), keys.direction, horizontalSign())
         if (edge == CursorEdgeScroll(0, 0)) {
             lastEdgeNanos = null
             return

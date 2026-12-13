@@ -25,6 +25,9 @@ enum class CertificateFailure {
     Other,
 }
 
+/** Native D-pad directions reported by the engine without Android key-code dependencies. */
+enum class PageDirection { Up, Down, Left, Right }
+
 /** Events that a [BrowserEngine] reports, always on the main thread. */
 sealed interface EngineEvent {
     /** A page load for [url] started. */
@@ -91,8 +94,12 @@ sealed interface EngineEvent {
     /** The Back landing guard cancelled an attempted return; contains no URL. */
     data object BackLandingReturnCancelled : EngineEvent
 
-    /** The page did not consume the remote's Up key. */
-    data object UnhandledUp : EngineEvent
+    /** The page did not consume a fresh D-pad press; timing and navigation identify the original key. */
+    data class UnhandledDirection(
+        val direction: PageDirection,
+        val navigationId: Long,
+        val downTime: Long,
+    ) : EngineEvent
 
     /** A main-frame Google Accounts navigation was blocked by FR-56. */
     data object SignInBlocked : EngineEvent
