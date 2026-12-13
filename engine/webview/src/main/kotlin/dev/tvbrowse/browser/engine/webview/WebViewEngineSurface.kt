@@ -132,7 +132,7 @@ class WebViewEngineSurface @Inject constructor(private val owner: WebViewProcess
 
     override fun setPageFocusable(focusable: Boolean) = owner.setPageFocusable(focusable)
 
-    override fun requestPageFocus() = owner.focusPage()
+    override fun requestPageFocus(stillAllowed: () -> Boolean) = owner.focusPage(stillAllowed)
 
     private companion object {
         const val PAGE_FRACTION = 0.8f

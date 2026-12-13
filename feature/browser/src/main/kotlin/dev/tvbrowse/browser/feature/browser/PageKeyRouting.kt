@@ -21,6 +21,9 @@ internal fun pageKeyOwner(mode: PageInputMode, key: PageKey): PageKeyOwner = whe
     }
 }
 
-/** Page HUD shortcuts do not depend on a transient Android or Compose focus owner. */
+/** Page key capture does not depend on a transient Android or Compose focus owner. */
+fun pageKeysAllowed(onPage: Boolean, blocked: Boolean): Boolean = onPage && !blocked
+
+/** Opening HUD additionally requires the page not to be fullscreen. */
 fun pageHudKeysAllowed(onPage: Boolean, blocked: Boolean, fullscreen: Boolean): Boolean =
-    onPage && !blocked && !fullscreen
+    pageKeysAllowed(onPage, blocked) && !fullscreen

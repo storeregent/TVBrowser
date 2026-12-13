@@ -45,6 +45,7 @@ fun BrowserScreen(
             )
             else -> PageContent(
                 state = state,
+                currentState = { viewModel.state.value },
                 engineSurface = engineSurface,
                 inputController = inputController,
                 onIntent = viewModel::onIntent,

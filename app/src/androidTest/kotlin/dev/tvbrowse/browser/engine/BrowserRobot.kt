@@ -49,6 +49,7 @@ internal class BrowserRobot(private val compose: ComposeTestRule) {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     val hooks: DebugHooks = DebugHooks.from(instrumentation.targetContext)
     private var inputHooks: BrowserInputTestHooks? = null
+    private var edgeProbe: CursorEdgeProbe? = null
     private var inputHooksActivity: WeakReference<MainActivity>? = null
 
     val webViewVersion: String? get() = hooks.processOwner().currentWebViewVersion()
@@ -73,6 +74,13 @@ internal class BrowserRobot(private val compose: ComposeTestRule) {
     /** Enter an address through the same key path as the remote and keyboard (W1.3). */
     fun typeAddress(text: String) {
         if (text.endsWith("/cursor-horizontal.html")) {
+            instrumentation.runOnMainSync {
+                ensureInputHooks()
+                val activity = inputHooksActivity?.get()
+                if (activity != null) {
+                    edgeProbe = CursorEdgeProbe(activity, hooks, instrumentation) { inputHooks?.snapshot() }
+                }
+            }
             val major = webViewMajor(webViewVersion)
             val message = "F-10 horizontal wheel WebView major=$major sign=${horizontalWheelSign(major)}"
             val status = Bundle().apply { putString("cursor_result", message) }
@@ -117,8 +125,15 @@ internal class BrowserRobot(private val compose: ComposeTestRule) {
     fun exists(tag: String): Boolean = compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
 
     fun waitUntilFocused(tag: String, timeoutMillis: Long = PAGE_TIMEOUT_MS) {
-        await("focus on '$tag'", timeoutMillis) {
-            runCatching { compose.onNodeWithTag(tag).assertIsFocused() }.isSuccess
+        try {
+            await("focus on '$tag'", timeoutMillis) {
+                runCatching { compose.onNodeWithTag(tag).assertIsFocused() }.isSuccess
+            }
+        } catch (error: AssertionError) {
+            val input = runCatching { cursorDiagnostics().toString() }.getOrElse { "unavailable: $it" }
+            val trace = AtomicReference<List<String>>()
+            instrumentation.runOnMainSync { trace.set(hooks.diagnostics().inputTraceSnapshot()) }
+            throw AssertionError("${error.message}; input=$input; trace=${trace.get()}", error)
         }
     }
 
@@ -147,9 +162,13 @@ internal class BrowserRobot(private val compose: ComposeTestRule) {
         val activity = activities.filterIsInstance<MainActivity>().firstOrNull() ?: return
         if (activity !== inputHooksActivity?.get()) {
             val target = WeakReference(activity)
-            inputHooks = BrowserInputTestHooks(activity) { key, consumed ->
-                CursorInputInspector.snapshot(checkNotNull(target.get()), key, consumed)
-            }
+            inputHooks = BrowserInputTestHooks(
+                activity,
+                readSnapshot = { key, consumed ->
+                    CursorInputInspector.snapshot(checkNotNull(target.get()), key, consumed)
+                },
+                onKey = { event -> edgeProbe?.onKey(event) },
+            )
             inputHooksActivity = target
         }
     }

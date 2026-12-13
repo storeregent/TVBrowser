@@ -48,7 +48,13 @@ class InputController(
     private val pageModeCallbacks: PageModeCallbacks = PageModeCallbacks(),
     private val onIdleTrace: (String, Long?, Boolean) -> Unit = { _, _, _ -> },
     private val horizontalWheelSign: () -> Int = { -1 },
+    private val onTrace: ((String) -> Unit)? = null,
+    private val onEdgeTrace: ((String) -> Unit)? = null,
 ) {
+    internal fun trace(event: String) {
+        onTrace?.invoke(event)
+    }
+
     private val handler by lazy { Handler(Looper.getMainLooper()) }
     private val longPressMillis by lazy { ViewConfiguration.getLongPressTimeout().toLong() }
     private val okPress by lazy { OkPressClassifier(longPressMillis) }
@@ -220,13 +226,26 @@ class InputController(
 
     private fun scrollAtEdge(x: Float, y: Float, edge: CursorEdgeScroll) {
         val page = cursorSurface ?: return
+        val verticalWheel = when {
+            edge.vertical > 0 && !topStopped -> edge.vertical
+            edge.vertical < 0 -> edge.vertical
+            else -> 0
+        }
         if (edge.vertical > 0) {
-            if (!topStopped) page.cursorScroll(x, y, 0f, edge.vertical.toFloat())
+            if (verticalWheel > 0) page.cursorScroll(x, y, 0f, verticalWheel.toFloat())
             val queryDue = topQueryDue(topLastQuery, SystemClock.uptimeMillis())
             if (!freshTopPending && queryDue) queryTop(x, y, fresh = false)
         }
         val direction = horizontalCanScrollDirection(edge.horizontal, wheelSign)
-        val horizontal = if (edge.horizontal != 0 && page.canScroll(true, direction)) edge.horizontal else 0
+        // WebView's View scroll range can disagree with the DOM root or a nested scroller. Do not
+        // suppress a wheel event merely because that root-only query reports false.
+        val horizontal = edge.horizontal
+        if (onEdgeTrace != null) {
+            val canScroll = if (horizontal != 0) page.canScroll(true, direction).toString() else "not-queried"
+            onEdgeTrace.invoke(
+                "edge=$edge wheel=($horizontal,$verticalWheel) canScrollDir=$direction canScroll=$canScroll",
+            )
+        }
         if (horizontal != 0 || edge.vertical < 0) {
             page.cursorScroll(x, y, horizontal.toFloat(), minOf(edge.vertical, 0).toFloat())
         }
@@ -361,19 +380,20 @@ class InputController(
     fun handlePageKey(
         event: KeyEvent,
         captureAllowed: () -> Boolean,
+        hudAllowed: () -> Boolean,
         cursorAllowed: () -> Boolean,
         replay: (KeyEvent) -> Unit,
     ): Boolean = when {
-        event.keyCode == KeyEvent.KEYCODE_MENU -> handleMenuKey(event, captureAllowed())
+        event.keyCode == KeyEvent.KEYCODE_MENU -> handleMenuKey(event, hudAllowed())
         event.keyCode != KeyEvent.KEYCODE_DPAD_CENTER -> false
         event.action == KeyEvent.ACTION_DOWN && initialDown == null && captureAllowed() -> {
             initialDown = KeyEvent(event)
             okPress.down(SystemClock.uptimeMillis())
-            scheduleDeadline(captureAllowed)
+            scheduleDeadline(hudAllowed)
             true
         }
         initialDown == null -> false
-        else -> handlePendingOk(event, captureAllowed, cursorAllowed, replay)
+        else -> handlePendingOk(event, captureAllowed, hudAllowed, cursorAllowed, replay)
     }
 
     private fun handleMenuKey(event: KeyEvent, captureAllowed: Boolean): Boolean = when {
@@ -392,6 +412,7 @@ class InputController(
     private fun handlePendingOk(
         event: KeyEvent,
         captureAllowed: () -> Boolean,
+        hudAllowed: () -> Boolean,
         cursorAllowed: () -> Boolean,
         replay: (KeyEvent) -> Unit,
     ): Boolean = when (event.action) {
@@ -399,24 +420,25 @@ class InputController(
             // A fresh down with a new downTime means the preceding up was lost.
             if (event.repeatCount == 0 && event.downTime != initialDown?.downTime) {
                 clearPress()
-                handlePageKey(event, captureAllowed, cursorAllowed, replay)
+                handlePageKey(event, captureAllowed, hudAllowed, cursorAllowed, replay)
             } else {
                 okPress.down(SystemClock.uptimeMillis())
                 true
             }
         }
-        KeyEvent.ACTION_UP -> finishOk(event, captureAllowed, cursorAllowed, replay)
+        KeyEvent.ACTION_UP -> finishOk(event, captureAllowed, hudAllowed, cursorAllowed, replay)
         else -> false
     }
 
     private fun finishOk(
         event: KeyEvent,
         captureAllowed: () -> Boolean,
+        hudAllowed: () -> Boolean,
         cursorAllowed: () -> Boolean,
         replay: (KeyEvent) -> Unit,
     ): Boolean {
         val result = okPress.up(SystemClock.uptimeMillis())
-        if (result == OkPressResult.OpenMenu && captureAllowed()) onMenu()
+        if (result == OkPressResult.OpenMenu && hudAllowed()) onMenu()
         if (result == OkPressResult.Replay && captureAllowed()) {
             when {
                 cursorAllowed() && pageKeyOwner(pageMode, PageKey.ShortOk) == PageKeyOwner.Cursor -> clickCursor()

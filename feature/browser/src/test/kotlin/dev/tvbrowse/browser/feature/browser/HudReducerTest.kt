@@ -106,4 +106,17 @@ class HudReducerTest {
             assertEquals(Screen.Page, closed.screen)
         }
     }
+
+    @Test
+    fun aQueuedPageFocusChecksCurrentHudAndModalState() {
+        var state = home.copy(screen = Screen.Page, hudFocused = false)
+        val stillAllowed = { pageFocusAllowed(state) }
+        assertTrue(stillAllowed())
+        state = state.copy(hudFocused = true, hudMenuOpen = true)
+        assertFalse(stillAllowed())
+        state = state.copy(hudFocused = false, signInDialog = true)
+        assertFalse(stillAllowed())
+        state = state.copy(signInDialog = false, screen = Screen.Home)
+        assertFalse(stillAllowed())
+    }
 }

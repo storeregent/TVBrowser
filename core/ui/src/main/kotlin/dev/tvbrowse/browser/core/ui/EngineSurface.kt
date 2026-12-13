@@ -70,8 +70,8 @@ interface EngineSurface {
     /** Block page focus while a browser-owned error panel is visible. */
     fun setPageFocusable(focusable: Boolean)
 
-    /** Return focus to the live page after browser chrome or a dialog closes. */
-    fun requestPageFocus()
+    /** Return focus to the page only if [stillAllowed] remains true when the request executes. */
+    fun requestPageFocus(stillAllowed: () -> Boolean = { true })
 
     @Composable
     fun Content(modifier: Modifier)

@@ -180,7 +180,11 @@ class BrowserViewModel @Inject constructor(
     /** Input disarms the engine guard even if the event is subsequently handled by the page. */
     fun onUserInput() = engine.execute(EngineCommand.UserInput)
 
+    /** Optional debug observer; the production app does not install a trace sink. */
+    var traceIntent: ((String) -> Unit)? = null
+
     fun onIntent(intent: BrowserIntent) {
+        traceIntent?.invoke("intent:${intent.javaClass.simpleName}")
         if (intent == BrowserIntent.Back || intent == BrowserIntent.GoHome) submissionGeneration += 1
         if (intent is BrowserIntent.Engine && intent.event is EngineEvent.PageStarted) restorePageMode()
         val before = mutableState.value

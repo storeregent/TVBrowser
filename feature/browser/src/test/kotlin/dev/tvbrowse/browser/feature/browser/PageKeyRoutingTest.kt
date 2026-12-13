@@ -33,4 +33,15 @@ class PageKeyRoutingTest {
         assertFalse(pageHudKeysAllowed(onPage = true, blocked = true, fullscreen = false))
         assertFalse(pageHudKeysAllowed(onPage = true, blocked = false, fullscreen = true))
     }
+
+    @Test
+    fun fullscreenCapturesOkButDoesNotOpenHud() {
+        assertTrue(pageKeysAllowed(onPage = true, blocked = false))
+        assertEquals(PageKeyOwner.Cursor, pageKeyOwner(PageInputMode.Cursor, PageKey.ShortOk))
+        assertEquals(PageKeyOwner.Hud, pageKeyOwner(PageInputMode.Cursor, PageKey.LongOk))
+        assertFalse(pageHudKeysAllowed(onPage = true, blocked = false, fullscreen = true))
+        assertTrue(pageHudKeysAllowed(onPage = true, blocked = false, fullscreen = false))
+        assertFalse(pageKeysAllowed(onPage = true, blocked = true))
+        assertFalse(pageKeysAllowed(onPage = false, blocked = false))
+    }
 }

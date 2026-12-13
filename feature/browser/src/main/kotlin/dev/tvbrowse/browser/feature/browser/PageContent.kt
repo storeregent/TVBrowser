@@ -41,6 +41,7 @@ import kotlinx.coroutines.delay
 @Suppress("LongParameterList")
 internal fun PageContent(
     state: UiState,
+    currentState: () -> UiState,
     engineSurface: EngineSurface,
     inputController: InputController,
     onIntent: (BrowserIntent) -> Unit,
@@ -51,6 +52,12 @@ internal fun PageContent(
 ) {
     var overlayOrigin by remember { mutableStateOf(Offset.Unspecified) }
     val focusManager = LocalFocusManager.current
+    val pageAttached = remember { mutableStateOf(true) }
+    DisposableEffect(pageAttached) {
+        pageAttached.value = true
+        onDispose { pageAttached.value = false }
+    }
+    val focusAllowed = { pageAttached.value && pageFocusAllowed(currentState()) }
     ConfigureCursorPage(state, engineSurface, inputController, overlayOrigin)
     Box(
         modifier = modifier.fillMaxSize().background(TvColors.BgBase)
@@ -76,11 +83,14 @@ internal fun PageContent(
         TvSafeArea {
             Column(modifier = Modifier.align(Alignment.TopCenter)) {
                 if (state.hudVisible) {
-                    Hud(state, onIntent, onSubmit, onSettings) {
+                    Hud(state, onIntent, onSubmit, onSettings, inputController::trace) {
                         onToggleInputMode()
                         // A second MENU can arrive before Compose observes the intermediate HUD state.
-                        focusManager.clearFocus(force = true)
-                        engineSurface.requestPageFocus()
+                        if (focusAllowed()) {
+                            inputController.trace("page:toggle-clear")
+                            focusManager.clearFocus(force = true)
+                            requestPageFocus(engineSurface, focusAllowed, inputController)
+                        }
                     }
                 }
                 PageModeLabels(state)
@@ -92,11 +102,28 @@ internal fun PageContent(
         }
     }
     LaunchedEffect(state.hudFocused, state.signInDialog, state.externalTarget, state.pageError, state.pendingSearch) {
-        val modalVisible = state.signInDialog || state.externalTarget != null ||
-            state.pageError != null || state.pendingSearch != null
-        if (!state.hudFocused && !modalVisible) engineSurface.requestPageFocus()
+        requestPageFocus(engineSurface, focusAllowed, inputController)
     }
 }
+
+/** Recheck live state both before requesting and when an engine-posted request runs. */
+private fun requestPageFocus(
+    surface: EngineSurface,
+    stillAllowed: () -> Boolean,
+    input: InputController,
+) {
+    input.trace("page:request allowed=${stillAllowed()}")
+    if (stillAllowed()) {
+        surface.requestPageFocus {
+            val current = stillAllowed()
+            input.trace("page:execute allowed=$current")
+            current
+        }
+    }
+}
+
+internal fun pageFocusAllowed(state: UiState): Boolean =
+    state.screen == Screen.Page && !state.hudFocused && !state.hasBlockingModal()
 
 @Composable
 private fun ConfigureCursorPage(
@@ -113,6 +140,9 @@ private fun ConfigureCursorPage(
     val minimumInset = with(density) { TvLayout.CursorWallInset.toPx() }
     // Read during composition: a delegated read inside SideEffect would not subscribe to focus/fullscreen updates.
     val surfaceState = engineSurface.pageState.value
+    LaunchedEffect(surfaceState.focused, surfaceState.fullscreen) {
+        inputController.trace("page:focus=${surfaceState.focused} fullscreen=${surfaceState.fullscreen}")
+    }
     val imeVisible = inputController.imeVisible
     SideEffect {
         val page = surfaceState.bounds

@@ -61,11 +61,13 @@ import dev.tvbrowse.browser.core.ui.R as UiR
 
 /** Passive until explicitly focused; opening the menu moves focus to Home. */
 @Composable
+@Suppress("LongParameterList") // The HUD owns callbacks for both chrome actions and debug focus observations.
 internal fun Hud(
     state: UiState,
     onIntent: (BrowserIntent) -> Unit,
     onSubmit: (String) -> Unit,
     onSettings: () -> Unit,
+    trace: (String) -> Unit,
     onToggleInputMode: () -> Unit,
 ) {
     val backFocus = remember { FocusRequester() }
@@ -78,6 +80,7 @@ internal fun Hud(
             .hudFocusExit(state, onIntent)
             .onFocusChanged { focus ->
                 hadFocus = focus.hasFocus
+                trace("hud:focus=${focus.hasFocus}")
             }
             .background(TvColors.SurfaceElevated, RoundedCornerShape(TvLayout.RadiusTile))
             .padding(TvLayout.Space2),
@@ -89,13 +92,17 @@ internal fun Hud(
     val modalVisible = state.hasBlockingModal()
     LaunchedEffect(state.hudFocused, state.hudMenuOpen, modalVisible) {
         if (state.hudFocused && !modalVisible) {
+            trace("hud:request=${if (state.hudMenuOpen) "home" else "back"}")
             if (state.hudMenuOpen) homeFocus.requestFocus() else backFocus.requestFocus()
             // Do not interpret the previous HUD's focus loss as a loss of this new request.
             withFrameNanos { _ -> Unit }
             snapshotFlow { hadFocus }.first { it }
             snapshotFlow { hadFocus }.first { !it }
             withFrameNanos { _ -> Unit }
-            if (!hadFocus) onIntent(BrowserIntent.HudFocusLost)
+            if (!hadFocus) {
+                trace("hud:loss-dispatch")
+                onIntent(BrowserIntent.HudFocusLost)
+            }
         }
     }
 }
