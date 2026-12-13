@@ -74,10 +74,9 @@ internal class BrowserRobot(private val compose: ComposeTestRule) {
     fun typeAddress(text: String) {
         if (text.endsWith("/cursor-horizontal.html")) {
             val major = webViewMajor(webViewVersion)
-            instrumentation.sendStatus(0, Bundle().apply {
-                val message = "F-10 horizontal wheel WebView major=$major sign=${horizontalWheelSign(major)}"
-                putString("cursor_result", message)
-            })
+            val message = "F-10 horizontal wheel WebView major=$major sign=${horizontalWheelSign(major)}"
+            val status = Bundle().apply { putString("cursor_result", message) }
+            instrumentation.sendStatus(0, status)
         }
         typeText(text)
         pressKey("ENTER")
