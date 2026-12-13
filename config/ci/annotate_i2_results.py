@@ -10,6 +10,7 @@ PREFIX = "INSTRUMENTATION_STATUS: i2_result="
 CURSOR_PREFIX = "INSTRUMENTATION_STATUS: cursor_result="
 UA_CH_PREFIX = "INSTRUMENTATION_STATUS: ua_ch_result="
 UA_CH_HIGH_PREFIX = "INSTRUMENTATION_STATUS: ua_ch_high_result="
+I3_PREFIX = "INSTRUMENTATION_STATUS: i3_result="
 
 
 def annotations(api: str, out: Path) -> list[str]:
@@ -89,13 +90,55 @@ def ua_ch_annotations(api: str, out: Path) -> list[str]:
             + auxiliary_annotations(api, out, UA_CH_HIGH_PREFIX, "UA-CH high entropy"))
 
 
+def i3_annotations(api: str, out: Path) -> list[str]:
+    if api != "36":
+        return [f"::notice title=I-3 API {api}::I-3 live-site probes run on API 36 only."]
+    try:
+        text = (out / "instrumentation.txt").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ["::error title=I-3 - BLOCKED::No instrumentation output; P-1/P-2/P-3 were not observed."]
+    rows = [line[len(I3_PREFIX):] for line in text.splitlines() if line.startswith(I3_PREFIX)]
+    if not rows:
+        return ["::error title=I-3 - BLOCKED::No I-3 observations; P-1/P-2/P-3 were not observed."]
+
+    chunks: list[str] = []
+    current = ""
+    oversized = False
+    for row in rows:
+        if len(row) > MAX_LENGTH:
+            oversized = True
+            if current:
+                chunks.append(current)
+                current = ""
+            chunks.extend(row[index:index + MAX_LENGTH] for index in range(0, len(row), MAX_LENGTH))
+        elif current and len(current) + 1 + len(row) > MAX_LENGTH:
+            chunks.append(current)
+            current = row
+        else:
+            current = f"{current}\n{row}" if current else row
+    if current:
+        chunks.append(current)
+    notices = [f"::notice title=I-3 measurements (part {index})::" +
+               chunk.replace("%", "%25").replace("\r", "").replace("\n", "%0A")
+               for index, chunk in enumerate(chunks[:10], 1)]
+    expected = ("P1 DDG 213", "P1 DDG default", "P2", "P3")
+    missing = [label for label in expected if not any(row.startswith(label) for row in rows)]
+    if missing:
+        notices.append("::error title=I-3 - BLOCKED::Missing observations: " + ", ".join(missing))
+    if oversized:
+        notices.append("::error title=I-3 - BLOCKED::An observation exceeded the per-part limit and was split.")
+    if len(chunks) > 10:
+        notices.append("::error title=I-3 - BLOCKED::Observations exceed annotation capacity; see job log.")
+    return notices
+
+
 def main() -> int:
-    if len(sys.argv) != 4 or sys.argv[3] not in ("i2", "cursor", "ua-ch"):
+    if len(sys.argv) != 4 or sys.argv[3] not in ("i2", "cursor", "ua-ch", "i3"):
         return 2
     api, out, section = sys.argv[1], Path(sys.argv[2]), sys.argv[3]
     lines = (annotations(api, out) if section == "i2" else
              auxiliary_annotations(api, out, CURSOR_PREFIX, "Cursor measurement") if section == "cursor" else
-             ua_ch_annotations(api, out))
+             ua_ch_annotations(api, out) if section == "ua-ch" else i3_annotations(api, out))
     print("\n".join(lines))
     return 0
 
