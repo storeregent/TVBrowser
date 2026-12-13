@@ -229,16 +229,59 @@ internal class BrowserRobot(private val compose: ComposeTestRule) {
         moveCursorAxis(target, horizontal = false)
     }
 
-    private fun cursorTarget(id: String): Pair<Float, Float> {
-        val script = "JSON.stringify((()=>{const r=document.getElementById('$id').getBoundingClientRect();" +
-            "return {x:r.left+r.width/2,y:r.top+r.height/2,w:innerWidth,h:innerHeight}})())"
-        val raw = checkNotNull(evaluate(script)) { "Target #$id has no page" }
-        val target = JSONObject(JSONObject("{\"v\":$raw}").getString("v"))
+    /** Move the production cursor to a live page selector's center; activation remains a remote OK key. */
+    fun moveCursorToSelectorWithDpad(selector: String) {
+        if (!exists(BrowserTestTags.CURSOR)) {
+            pressKey("DPAD_RIGHT")
+            await("visible cursor") { exists(BrowserTestTags.CURSOR) }
+        }
+        val quotedSelector = JSONObject.quote(selector)
+        val target = pagePoint(
+            "JSON.stringify((()=>{const e=document.querySelector($quotedSelector);" +
+                "if(!e)return null;const r=e.getBoundingClientRect();" +
+                "return {x:r.left+r.width/2,y:r.top+r.height/2,w:innerWidth,h:innerHeight}})())",
+        )
+        moveCursorAxis(target, horizontal = true)
+        moveCursorAxis(target, horizontal = false)
+    }
+
+    private fun cursorTarget(id: String): Pair<Float, Float> = pagePoint(
+        "JSON.stringify((()=>{const r=document.getElementById('$id').getBoundingClientRect();" +
+            "return {x:r.left+r.width/2,y:r.top+r.height/2,w:innerWidth,h:innerHeight}})())",
+    )
+
+    private fun pagePoint(script: String): Pair<Float, Float> {
+        val raw = checkNotNull(evaluate(script)) { "Page target query returned no value" }
+        val encoded = JSONObject("{\"value\":$raw}").opt("value") as? String
+        check(!encoded.isNullOrBlank() && encoded != "null") { "Page target was not found" }
+        val target = JSONObject(encoded)
         val bounds = AtomicReference<Rect?>()
         instrumentation.runOnMainSync { bounds.set(hooks.webViewTestHooks().livePageBounds()) }
-        val page = checkNotNull(bounds.get()) { "Target #$id has no laid-out WebView" }
+        val page = checkNotNull(bounds.get()) { "No laid-out WebView" }
         return (page.left + target.getDouble("x") * page.width() / target.getDouble("w")).toFloat() to
             (page.top + target.getDouble("y") * page.height() / target.getDouble("h")).toFloat()
+    }
+
+    /** MainActivity's existing Back callback state, read through a debug-only test hook. */
+    fun backCallbackEnabled(): Boolean {
+        val enabled = AtomicReference<Boolean?>()
+        instrumentation.runOnMainSync {
+            ensureInputHooks()
+            enabled.set(inputHooks?.backCallbackEnabled())
+        }
+        return checkNotNull(enabled.get()) { "No resumed MainActivity Back callback" }
+    }
+
+    fun inputFocusState(): String {
+        val state = AtomicReference<String>()
+        instrumentation.runOnMainSync { state.set(hooks.webViewTestHooks().inputFocusState()) }
+        return state.get()
+    }
+
+    fun testFullscreenActive(): Boolean {
+        val active = AtomicReference<Boolean>()
+        instrumentation.runOnMainSync { active.set(hooks.webViewTestHooks().testFullscreenActive()) }
+        return active.get()
     }
 
     /** Physical screen coordinates come from the input owner, not a layout node's untransformed bounds. */

@@ -123,6 +123,15 @@ class WebViewTestHooks @Inject constructor(
         Rect(origin[0], origin[1], origin[0] + view.width, origin[1] + view.height)
     }
 
+    /** Probe-only focus ownership snapshot for fullscreen custom-view Back observations. */
+    fun inputFocusState(): String {
+        val target = owner.inputTargetView
+        val webView = owner.liveWebView
+        return "fullscreen=${owner.isFullscreen},target=${target?.javaClass?.name}," +
+            "targetHasFocus=${target?.hasFocus()},webViewHasFocus=${webView?.hasFocus()}," +
+            "pageHasFocus=${owner.pageHasFocus}"
+    }
+
     private var testFullscreenHiddenCount = 0
 
     /** Debug-only custom-view exercise; the production browser still owns the display and Back path. */

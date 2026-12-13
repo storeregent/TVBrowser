@@ -7,7 +7,7 @@ import dev.tvbrowse.browser.feature.browser.debug.CursorDiagnostics
 
 /** Installed explicitly by the instrumentation robot, never by an intent or by release builds. Main thread only. */
 class BrowserInputTestHooks(
-    activity: MainActivity,
+    private val activity: MainActivity,
     private val readSnapshot: (String, Boolean) -> BrowserInputDiagnostics,
     private val onKey: (KeyEvent) -> Unit = {},
 ) {
@@ -19,12 +19,8 @@ class BrowserInputTestHooks(
         activity.window.callback = object : Window.Callback by original {
             override fun dispatchKeyEvent(event: KeyEvent): Boolean {
                 val handled = original.dispatchKeyEvent(event)
-                if (event.keyCode in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_CENTER ||
-                    event.keyCode == KeyEvent.KEYCODE_MENU
-                ) {
-                    lastKey = "${KeyEvent.keyCodeToString(event.keyCode)}:${event.action}"
-                    consumed = handled
-                }
+                lastKey = "${KeyEvent.keyCodeToString(event.keyCode)}:${event.action}"
+                consumed = handled
                 onKey(event)
                 return handled
             }
@@ -32,6 +28,9 @@ class BrowserInputTestHooks(
     }
 
     fun snapshot(): BrowserInputDiagnostics = readSnapshot(lastKey, consumed)
+
+    /** The browser owns the Activity's only Back callback, so dispatcher state reads that callback directly. */
+    fun backCallbackEnabled(): Boolean = activity.onBackPressedDispatcher.hasEnabledCallbacks()
 }
 
 /** Main-thread input snapshot for instrumented failure reports. */

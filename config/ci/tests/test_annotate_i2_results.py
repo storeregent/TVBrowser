@@ -5,9 +5,11 @@ from pathlib import Path
 
 from config.ci.annotate_i2_results import (
     CURSOR_PREFIX,
+    I3_PREFIX,
     UA_CH_PREFIX,
     annotations,
     auxiliary_annotations,
+    i3_annotations,
     ua_ch_annotations,
 )
 
@@ -159,6 +161,46 @@ class I2AnnotationsTest(unittest.TestCase):
                           auxiliary_annotations("36", out, CURSOR_PREFIX, "Cursor measurement"),
                           auxiliary_annotations("36", out, UA_CH_PREFIX, "UA-CH")):
                 self.assertLessEqual(sum(line.startswith("::notice") for line in lines), 10)
+
+    def test_i3_probe_rows_are_reported_and_missing_phases_are_blocked(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory)
+            log = out / "instrumentation.txt"
+            labels = (
+                "P1 DDG 213 viewport", "P1 DDG 213 overflow", "P1 DDG default viewport",
+                "P1 DDG default overflow", "P2 before tap", "P2 cursor OK 1", "P3 before BACK",
+                "P3 after BACK 1",
+            )
+            log.write_text("".join(f"{I3_PREFIX}{label}: measured\n" for label in labels))
+            text = "\n".join(i3_annotations("36", out))
+            self.assertNotIn("BLOCKED", text)
+            for label in labels:
+                self.assertIn(label, text)
+            log.write_text(f"{I3_PREFIX}P1 DDG 213 viewport: only one phase\n")
+            self.assertIn("BLOCKED", "\n".join(i3_annotations("36", out)))
+
+    def test_i3_partial_block_keeps_other_probe_results_visible(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory)
+            log = out / "instrumentation.txt"
+            rows = (
+                "P1 DDG 213: BLOCKED: innerWidth was outside the geometry gate",
+                "P1 DDG default viewport: innerWidth=1280",
+                "P1 DDG default overflow: top=[]",
+                "P2 YouTube: cursor OK entered fullscreen",
+                "P3 Back: one BACK exited fullscreen",
+            )
+            log.write_text("".join(f"{I3_PREFIX}{row}\n" for row in rows))
+
+            notices = i3_annotations("36", out)
+            text = "\n".join(notices)
+            self.assertIn("P1 DDG 213: BLOCKED:", text)
+            for row in rows[1:]:
+                self.assertIn(row, text)
+            self.assertFalse(any("Missing observations" in line for line in notices))
+
+    def test_i3_api_26_is_not_mislabeled_missing(self):
+        self.assertIn("API 36", "\n".join(i3_annotations("26", Path("."))))
 
     def test_api_26_is_not_mislabeled_missing(self):
         self.assertIn("API 36", "\n".join(annotations("26", Path("."))))
