@@ -2,7 +2,6 @@ package dev.tvbrowse.browser.debug
 
 import android.view.KeyEvent
 import android.view.Window
-import androidx.activity.OnBackPressedCallback
 import dev.tvbrowse.browser.MainActivity
 import dev.tvbrowse.browser.feature.browser.debug.CursorDiagnostics
 
@@ -20,12 +19,8 @@ class BrowserInputTestHooks(
         activity.window.callback = object : Window.Callback by original {
             override fun dispatchKeyEvent(event: KeyEvent): Boolean {
                 val handled = original.dispatchKeyEvent(event)
-                if (event.keyCode in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_CENTER ||
-                    event.keyCode == KeyEvent.KEYCODE_MENU || event.keyCode == KeyEvent.KEYCODE_BACK
-                ) {
-                    lastKey = "${KeyEvent.keyCodeToString(event.keyCode)}:${event.action}"
-                    consumed = handled
-                }
+                lastKey = "${KeyEvent.keyCodeToString(event.keyCode)}:${event.action}"
+                consumed = handled
                 onKey(event)
                 return handled
             }
@@ -34,13 +29,8 @@ class BrowserInputTestHooks(
 
     fun snapshot(): BrowserInputDiagnostics = readSnapshot(lastKey, consumed)
 
-    /** Reads the single production callback's enabled state without installing another Back callback. */
-    fun backCallbackEnabled(): Boolean {
-        val accessor = activity.javaClass.getDeclaredMethod("getInputController").apply { isAccessible = true }
-        val controller = accessor.invoke(activity)
-        val field = controller.javaClass.getDeclaredField("backCallback").apply { isAccessible = true }
-        return (field.get(controller) as OnBackPressedCallback).isEnabled
-    }
+    /** The browser owns the Activity's only Back callback, so dispatcher state reads that callback directly. */
+    fun backCallbackEnabled(): Boolean = activity.onBackPressedDispatcher.hasEnabledCallbacks()
 }
 
 /** Main-thread input snapshot for instrumented failure reports. */
